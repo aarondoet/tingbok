@@ -88,6 +88,7 @@ import {
 } from "../server/protocols/planned.ts";
 import { instanceIndexerDeps } from "../server/indexer/index.ts";
 import { toPlainText } from "#lib/syntax/plain-text.ts";
+import { acting } from "./acting.ts";
 import {
 	activePluginIds,
 	hookEngine,
@@ -507,7 +508,7 @@ function contextFor(
 			policy: outboundPolicyOf(id),
 		}),
 		protocols: protocolReader(
-			protocols,
+			{ ...protocols, actor: acting.current },
 			parsedTreeOf,
 			frontMatterWriter(
 				protocols,

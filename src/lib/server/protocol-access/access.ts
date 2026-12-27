@@ -3,7 +3,7 @@
  * document text to a caller other than the collaboration room. It returns the public version unless
  * the actor may read internal parts, and an explicit request for the internal version without
  * `core:protocol.read-internal` is a 403, never a silent downgrade. The same policy decides the
- * plugin reader (`ctx.protocols`, run as the system actor) and the plugin access check
+ * plugin reader (`ctx.protocols`, for whoever the plugin acts for) and the plugin access check
  * (`ctx.access.canReadInternal`). The policy is the only code that looks at groups.
  */
 import { agendaOf } from "#lib/syntax/agenda.ts";
@@ -22,6 +22,7 @@ import {
 	asc,
 	desc,
 	eq,
+	gt,
 	inArray,
 	isNotNull,
 	type SQL,
@@ -31,7 +32,13 @@ import type { Database } from "../db/client.ts";
 import { meetingType, protocol } from "../db/schema/index.ts";
 import { raise } from "../errors.ts";
 import type { Policy } from "../permissions/policy.ts";
-import type { Actor, ProtocolRef } from "../permissions/types.ts";
+import { filterCondition } from "../permissions/filter.ts";
+import type {
+	Actor,
+	PermissionId,
+	ProtocolRef,
+	TypeFilter,
+} from "../permissions/types.ts";
 import { Temporal } from "#lib/time/temporal.ts";
 import { redactInternal } from "#lib/syntax/access.ts";
 import { typeSummaryOf } from "../meeting-types/readable.ts";
@@ -48,8 +55,8 @@ export type ProtocolAccessDeps = {
 /** The version of the text a caller asks for; without one, the internal version when the actor may read it. */
 export type TextVersion = "public" | "internal";
 
-/** The system actor: jobs and the plugin reader. It is not subject to groups. */
-const SYSTEM: Actor = { kind: "system" };
+/** What the plugin reader needs as well: who the plugin's code acts for now (ADR 0081). */
+export type ProtocolReaderDeps = ProtocolAccessDeps & { actor(): Actor };
 
 /** A protocol row as the access functions read it (all its columns). */
 type ProtocolRow = NonNullable<
@@ -331,6 +338,14 @@ function summaryOf(row: SummaryRow): ProtocolSummary {
 
 type FindInput = Parameters<ProtocolReader["find"]>[0];
 
+/** The protocols a list shows: those `policy.can` lets the actor read, decided by the database so that pages stay full. */
+function readableProtocols(filter: TypeFilter): SQL {
+	return filterCondition(filter, {
+		typeId: protocol.typeId,
+		published: inArray(protocol.status, ["publishing", "published"]),
+	});
+}
+
 /**
  * The summaries of the protocols that match (`find` in the SDK): ordered by listed date then id, or by the last
  * publish, newest first. The listed date is the start or, for a planned protocol without one, the date in its slug:
@@ -338,6 +353,7 @@ type FindInput = Parameters<ProtocolReader["find"]>[0];
  */
 async function findProtocols(
 	database: Database,
+	readable: TypeFilter,
 	{
 		typeId,
 		status,
@@ -354,7 +370,7 @@ async function findProtocols(
 	}
 	// raw-sql: the listed date (the start's date, else the slug's date) is an expression; db.query orders by columns only.
 	const listed = sql`COALESCE(${protocol.startsAtLocal}::date, substring(${protocol.slug} from ${SLUG_DATE}::text)::date)`;
-	const conditions: SQL[] = [];
+	const conditions: SQL[] = [readableProtocols(readable)];
 	if (typeId !== undefined) conditions.push(eq(protocol.typeId, typeId));
 	if (status !== undefined) conditions.push(eq(protocol.status, status));
 	if (dateFrom !== undefined) {
@@ -406,7 +422,7 @@ async function findProtocols(
 			dateOnly: protocol.dateOnly,
 		})
 		.from(protocol)
-		.where(conditions.length > 0 ? and(...conditions) : undefined)
+		.where(and(...conditions))
 		.orderBy(
 			...(byPublish
 				? [desc(protocol.publishedAt), desc(protocol.id)]
@@ -428,12 +444,13 @@ type BlocksInput = Parameters<ProtocolReader["editBlocks"]>[0];
 type PdfInput = Parameters<ProtocolReader["exportPdf"]>[0];
 
 /**
- * The protocol reader of plugins (`ctx.protocols`). It runs as the system actor, so the
- * text it returns for `version: "internal"` is the full text: a plugin keeps the `access` flag and
- * filters for readers without internal read.
+ * The protocol reader of plugins (`ctx.protocols`). It answers for whoever the plugin's code acts for: a
+ * protocol, a type or a part that actor may not read is left out as if it did not exist, and only an explicit
+ * `version: "internal"` without the permission is a 403. At system level it reads everything, so a plugin
+ * that shows such a text to somebody keeps the `access` flag and filters.
  */
 export function protocolReader(
-	deps: ProtocolAccessDeps,
+	deps: ProtocolReaderDeps,
 	/** Parses the text of a protocol into the tree plugins read (the core parser with the live registry). */
 	parseTree: (text: string) => SyntaxRoot,
 	/** The front-matter write (`front-matter-write.ts`): the checks and the structured edit. */
@@ -469,13 +486,29 @@ export function protocolReader(
 	readStoredExport: ProtocolReader["readStoredExport"],
 ): ProtocolReader {
 	const { database } = deps;
+	/** The protocol, when the actor may read it. */
+	const readable = async (protocolId: string) => {
+		const row = await protocolRow(database, protocolId);
+		if (!row) return undefined;
+		const actor = deps.actor();
+		// Not asked of the policy: its copy of the access lists may not know a new meeting type yet.
+		if (actor.kind === "system") return { row, internal: true };
+		const policy = await deps.loadPolicy();
+		const may = (permission: PermissionId) =>
+			policy.can(actor, permission, refOf(row));
+		return may("core:protocol.read")
+			? { row, internal: may("core:protocol.read-internal") }
+			: undefined;
+	};
+	const readableFilter = async () =>
+		(await deps.loadPolicy()).filter(deps.actor(), "core:protocol.read");
 	return {
 		async get(protocolId) {
-			const row = await protocolRow(database, protocolId);
-			return row ? summaryOf(row) : undefined;
+			const found = await readable(protocolId);
+			return found && summaryOf(found.row);
 		},
 		readText(protocolId, options) {
-			return readProtocolText(deps, protocolId, SYSTEM, options);
+			return readProtocolText(deps, protocolId, deps.actor(), options);
 		},
 		editFrontMatter: ({ protocolId, key, change, actor }) =>
 			writeFrontMatter(protocolId, key, change, actor),
@@ -485,13 +518,16 @@ export function protocolReader(
 		exportPdf: ({ protocolId, version, blockRef, actor }) =>
 			renderPdf(protocolId, { version, blockRef }, actor),
 		async readTree(protocolId, options) {
-			const text = await readProtocolText(deps, protocolId, SYSTEM, options);
+			const text = await readProtocolText(
+				deps,
+				protocolId,
+				deps.actor(),
+				options,
+			);
 			return text === undefined ? undefined : parseTree(text);
 		},
 		async readAgenda(protocolId) {
-			const text = await readProtocolText(deps, protocolId, SYSTEM, {
-				version: "internal",
-			});
+			const text = await readProtocolText(deps, protocolId, deps.actor());
 			if (text === undefined) return undefined;
 			return agendaOf(parseTree(text) as never).map(
 				({ position, anchor, title, internal }) => ({
@@ -504,9 +540,11 @@ export function protocolReader(
 		},
 		appendToItem: (input) => appendToItem(input),
 		async listAttachments(protocolId) {
+			const found = await readable(protocolId);
+			if (!found) return [];
 			return database.query.protocolAttachment.findMany({
 				columns: { id: true, name: true, access: true },
-				where: { protocolId },
+				where: { protocolId, ...(found.internal ? {} : { access: "public" }) },
 				orderBy: { name: "asc" },
 			});
 		},
@@ -521,7 +559,17 @@ export function protocolReader(
 				},
 				where: { id: typeId },
 			});
-			return row && typeSummaryOf(row);
+			if (!row) return undefined;
+			const actor = deps.actor();
+			// The type of a public page is public with it.
+			const visible =
+				actor.kind === "system" ||
+				row.anonymousRead ||
+				(await deps.loadPolicy()).can(actor, "core:meeting-type.read", {
+					kind: "type",
+					id: typeId,
+				});
+			return visible ? typeSummaryOf(row) : undefined;
 		},
 		createPlanned: (input) =>
 			planned.create({
@@ -531,14 +579,20 @@ export function protocolReader(
 			}),
 		deletePlanned: (protocolId) => planned.remove(protocolId),
 		async listIds({ after, limit }) {
-			const rows = await database.query.protocol.findMany({
-				columns: { id: true },
-				...(after === undefined ? {} : { where: { id: { gt: after } } }),
-				orderBy: { id: "asc" },
-				limit,
-			});
+			const rows = await database
+				.select({ id: protocol.id })
+				.from(protocol)
+				.where(
+					and(
+						readableProtocols(await readableFilter()),
+						after === undefined ? undefined : gt(protocol.id, after),
+					),
+				)
+				.orderBy(asc(protocol.id))
+				.limit(limit);
 			return rows.map((row) => row.id);
 		},
-		find: (options) => findProtocols(database, options),
+		find: async (options) =>
+			findProtocols(database, await readableFilter(), options),
 	};
 }

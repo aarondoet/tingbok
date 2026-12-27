@@ -259,7 +259,7 @@ describe("confidentiality of internal parts", () => {
 	it("the plugin reader gives a public reader no marker and reports no internal access to it", async () => {
 		const id = await fixtureProtocol();
 		const reader = protocolReader(
-			access,
+			{ ...access, actor: () => member },
 			parseFor,
 			notWired,
 			notWired,
@@ -300,7 +300,7 @@ describe("confidentiality of internal parts", () => {
 			timeZone: async () => "UTC",
 		};
 		const reader = protocolReader(
-			access,
+			{ ...access, actor: () => member },
 			parseFor,
 			notWired,
 			notWired,

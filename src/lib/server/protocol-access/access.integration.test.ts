@@ -387,7 +387,7 @@ describe("accessChecker", () => {
 
 describe("protocolReader", () => {
 	const reader = protocolReader(
-		deps,
+		{ ...deps, actor: () => SYSTEM },
 		parseFor,
 		notWired,
 		notWired,
@@ -402,7 +402,7 @@ describe("protocolReader", () => {
 		const writeBlocks = vi.fn(async () => ({ changed: false }));
 		const renderPdf = vi.fn(async () => undefined);
 		const wired = protocolReader(
-			deps,
+			{ ...deps, actor: () => SYSTEM },
 			parseFor,
 			writeFrontMatter,
 			writeBlocks,
@@ -446,7 +446,7 @@ describe("protocolReader", () => {
 			remove: vi.fn(async () => ({ deleted: true })),
 		};
 		const plannedReader = protocolReader(
-			deps,
+			{ ...deps, actor: () => SYSTEM },
 			parseFor,
 			notWired,
 			notWired,
@@ -509,7 +509,7 @@ describe("protocolReader", () => {
 	it("hands an append to an agenda item to the host's appender", async () => {
 		const append = vi.fn(async () => ({ changed: true }));
 		const wired = protocolReader(
-			deps,
+			{ ...deps, actor: () => SYSTEM },
 			parseFor,
 			notWired,
 			notWired,
@@ -589,9 +589,117 @@ describe("protocolReader", () => {
 	});
 });
 
+describe("protocolReader for somebody", () => {
+	const readerOf = (actor: Actor) =>
+		protocolReader(
+			{ ...deps, actor: () => actor },
+			parseFor,
+			notWired,
+			notWired,
+			notWired,
+			notPlanned,
+			notWired,
+			notWired,
+		);
+
+	const draftWithAttachments = async (typeId: string) => {
+		const id = await newProtocol(typeId, { status: "draft" });
+		await writeSource(id, SOURCE);
+		// raw-sql: attachment rows with their files; the reader lists names and never opens a file.
+		await database.sql`
+			WITH file AS (
+				INSERT INTO stored_file (storage_key, mime, kind, delete_after)
+				SELECT ${id} || name, 'text/plain', 'attachment', now()
+				FROM unnest(ARRAY['open.txt', 'secret.txt']) AS name
+				RETURNING id, storage_key
+			)
+			INSERT INTO protocol_attachment (protocol_id, name, access, file_id)
+			SELECT ${id}, substr(storage_key, 37),
+				CASE WHEN storage_key LIKE '%open.txt' THEN 'public' ELSE 'internal' END, id
+			FROM file`;
+		return id;
+	};
+	const names = (files: { name: string }[]) => files.map((file) => file.name);
+
+	it("shows nothing of a protocol the actor may not read, and lists neither it nor its type", async () => {
+		const typeId = closedId;
+		const id = await draftWithAttachments(typeId);
+		for (const actor of [user("outsider"), ANONYMOUS]) {
+			const reader = readerOf(actor);
+			expect(await reader.get(id)).toBeUndefined();
+			expect(await reader.readText(id, { version: "public" })).toBeUndefined();
+			expect(await reader.readTree(id, { version: "public" })).toBeUndefined();
+			expect(await reader.readAgenda(id)).toBeUndefined();
+			expect(await reader.listAttachments(id)).toEqual([]);
+			expect(await reader.getType(typeId)).toBeUndefined();
+			expect(await reader.listIds({ limit: 1000 })).not.toContain(id);
+			expect((await reader.find({ typeId, limit: 10 })).protocols).toEqual([]);
+			expect(await refused(reader.readText(id, { version: "internal" }))).toBe(
+				true,
+			);
+		}
+	});
+
+	it("shows a reader the public part only, and an internal reader everything", async () => {
+		const typeId = boardId;
+		const id = await draftWithAttachments(typeId);
+		const reader = readerOf(user("member"));
+		expect(await reader.get(id)).toMatchObject({ id });
+		expect(await reader.getType(typeId)).toMatchObject({ id: typeId });
+		expect(await reader.readText(id, { version: "public" })).not.toContain(
+			INTERNAL,
+		);
+		expect(await refused(reader.readTree(id, { version: "internal" }))).toBe(
+			true,
+		);
+		expect(JSON.stringify(await reader.readAgenda(id))).not.toContain(INTERNAL);
+		expect(names(await reader.listAttachments(id))).toEqual(["open.txt"]);
+		expect(await reader.listIds({ limit: 1000 })).toContain(id);
+		expect(
+			(await reader.find({ typeId, limit: 200 })).protocols.map((p) => p.id),
+		).toContain(id);
+
+		const internal = readerOf(user("board"));
+		expect(await internal.readText(id, { version: "internal" })).toContain(
+			INTERNAL,
+		);
+		expect(names(await internal.listAttachments(id))).toEqual([
+			"open.txt",
+			"secret.txt",
+		]);
+	});
+
+	it("shows a visitor the published protocols of an open type, and fills each page with them", async () => {
+		const frozen: Patch = {
+			status: "published",
+			publishedMarkdown: SOURCE,
+			publishedMarkdownPublic: "Public.",
+		};
+		const published = [
+			await newProtocol(boardId, frozen),
+			await newProtocol(boardId, frozen),
+		];
+		const draft = await newProtocol(boardId, { status: "draft" });
+		const visitor = readerOf(ANONYMOUS);
+		expect(await visitor.getType(boardId)).toMatchObject({ id: boardId });
+		expect(await visitor.get(published[0]!)).toBeDefined();
+		expect(await visitor.get(draft)).toBeUndefined();
+		const seen: string[] = [];
+		let after: string | undefined;
+		do {
+			const page = await visitor.find({ typeId: boardId, after, limit: 1 });
+			expect(page.protocols).toHaveLength(1);
+			seen.push(...page.protocols.map((p) => p.id));
+			after = page.next;
+		} while (after !== undefined);
+		expect(seen).toEqual(expect.arrayContaining(published));
+		expect(seen).not.toContain(draft);
+	});
+});
+
 describe("protocolReader.find", () => {
 	const finder = protocolReader(
-		deps,
+		{ ...deps, actor: () => SYSTEM },
 		parseFor,
 		notWired,
 		notWired,
