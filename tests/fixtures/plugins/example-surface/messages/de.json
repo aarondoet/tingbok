@@ -20,5 +20,7 @@
 	"greet_to": "Wer begrüßt wird",
 	"shelf": "Die Ablage des Oberflächenbeispiels",
 	"mailing_list": "Eine Liste des Oberflächenbeispiels",
-	"mailing_list_name": "Name der Liste"
+	"mailing_list_name": "Name der Liste",
+	"shelf_name": "Name der Ablage",
+	"shelf_ready": "bereit"
 }
