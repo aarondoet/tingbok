@@ -432,6 +432,7 @@ Solange dein Plugin ausgeschaltet ist, warten Regeln mit einem seiner Auslöser 
 - `builtin:people` zeigt außerdem, ob eine Person oder Gruppe Erinnerungen möchte (`reminders`).
 - `builtin:mail` versendet mit `sendMail` E-Mails, wenn der Versand laut `isConfigured()` eingerichtet ist. Ein Handler von `builtin:mail/mail.before-queue` sieht jede neue Mail mit dem Plugin, das sie sendet, und ändert Empfänger, Kopien, Antwortadresse, Text und Dateien oder lehnt sie ab. `registerTransport` ergänzt einen Versandweg und `registerRecipientType` eine Art von Empfängern, siehe unten.
 - `builtin:printer` druckt ein Protokoll oder einen Block (`printDocument`) oder ein beliebiges PDF von dir (`printPdf`), für denjenigen, für den dein Code handelt, oder als System für niemanden; `jobStatus` sagt, wie es um den Auftrag steht. Ein Handler von `builtin:printer/job.before-queue` sieht jeden neuen Auftrag mit dem Plugin, das druckt, und ändert Namen, Optionen und Dokument oder lehnt ihn ab. Die Ereignisse `builtin:printer/job.completed` und `job.failed` melden sein Ende. `registerTransport` ergänzt einen Weg zu Druckern, siehe unten.
+- `tingbok:online-meetings` (ein offizielles Plugin, das getrennt installiert wird) sagt mit `roomOf`, wann der Raum einer Sitzung offen ist, für denjenigen, für den dein Code handelt. Das Ereignis `tingbok:online-meetings/meeting.joined` meldet jede Person, die in einen Raum geleitet wurde. `registerProvider` ergänzt einen Videodienst, siehe unten.
 
 ### Ein Feld für Personen
 
@@ -513,6 +514,27 @@ ctx.plugins.get("builtin:printer")?.registerTransport({
 - `status` wird alle 30 Sekunden gefragt, höchstens einen Tag lang. Ein Dienst, den man nicht fragen kann, antwortet schon in `send` mit `completed`, sobald er den Auftrag übernommen hat.
 - Die Gründe stehen in der Auftragsliste; lass Geheimnisse darin weg.
 - Solange dein Plugin ausgeschaltet ist, werden seine Drucker nicht angeboten, und wartende Aufträge werden erneut versucht und schlagen dann fehl. Sie gehen nie an einen anderen Drucker.
+
+### Ein Videodienst
+
+`tingbok:online-meetings` hält Sitzungen auf Jitsi und BigBlueButton ab. Für jeden anderen Dienst registriere einen Anbieter in deinem Setup und noch einmal, wenn das Plugin später aktiviert wird:
+
+```ts
+ctx.plugins.get("tingbok:online-meetings")?.registerProvider({
+	id: "rooms",
+	label: m.service_name,
+	isReady: async (typeId) => (await accountOf(typeId)) !== undefined,
+	open: async (room) => createRoom(room.id, room.name),
+	joinUrl: async (room, person) => linkFor(room.id, person.name, person.moderator),
+});
+```
+
+- Ein Admin wählt den Dienst für jede Sitzungsart. Was deiner über eine Sitzungsart wissen muss, steht in den eigenen Einstellungen deines Plugins; `isReady` sagt, ob sie vollständig sind. Es wird für jede Sitzung einer Liste gefragt: Antworte aus deinen eigenen Daten und warte nie auf einen anderen Server. Ohne `isReady` ist der Dienst immer nutzbar.
+- `open` läuft, wenn jemand beitritt, einmal für alle, die innerhalb weniger Sekunden beitreten. Es läuft mit den Rechten eines Besuchers: Nimm `ctx.asSystem`, um mehr zu lesen oder zu speichern. Lass es weg, wenn Räume von selbst öffnen.
+- `joinUrl` läuft für die Person, die beitritt, und gibt den Link in den Raum zurück.
+- Bei einem Fehler in einem von beiden werden die Leute gebeten, es noch einmal zu versuchen, und das Log zeigt die Fehlermeldung; lass Geheimnisse darin weg.
+- `room.id`, `room.name`, `person.id` und `person.name` sind für den Dienst bestimmt. `room.protocolId`, `room.typeId` und `person.userId` sind zum Nachschlagen in Tingbok da: Sende sie nicht.
+- Solange dein Plugin ausgeschaltet ist, haben die Sitzungen, die es nutzen, keinen Raum. Sie wechseln nie zu einem anderen Dienst.
 
 ### Andere dein Plugin ergänzen lassen
 

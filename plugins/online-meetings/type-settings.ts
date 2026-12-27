@@ -8,6 +8,7 @@ import { bigBlueButtonUrlOf, jitsiUrlOf } from "./servers.ts";
 
 /** What keeps a form from being saved; the form explains each. */
 export const PROBLEMS = [
+	"provider",
 	"open-minutes",
 	"jitsi-url",
 	"jitsi-secret",
@@ -27,11 +28,13 @@ type Patch = Partial<{
 
 /**
  * Checks a form against the stored settings. A secret belongs to one server: with a new address it has to be
- * entered again, so that nobody can send what it signs to a server of their own.
+ * entered again, so that nobody can send what it signs to a server of their own. `offered` knows the services of
+ * other plugins; the stored one may stay while its plugin is off.
  */
 export function checkForm(
 	form: TypeForm,
 	stored: TypeSettings,
+	offered: (provider: string) => boolean,
 ): { problem: Problem } | { patch: Patch } {
 	const { provider, openMinutes } = form;
 	if (provider === "none") return { patch: { provider } };
@@ -59,6 +62,12 @@ export function checkForm(
 		return jitsiSecret === "" && !keeps
 			? { problem: "jitsi-secret" }
 			: { patch: { ...chosen, jitsiUrl, jitsiAppId, jitsiSecret } };
+	}
+
+	if (provider !== "bigbluebutton") {
+		return offered(provider) || provider === stored.provider
+			? { patch: chosen }
+			: { problem: "provider" };
 	}
 
 	const { bbbSecret } = form;

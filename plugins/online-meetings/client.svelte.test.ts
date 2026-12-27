@@ -279,6 +279,7 @@ describe("the join page", () => {
 describe("the section of a meeting type", () => {
 	const STORED = {
 		provider: "none",
+		services: [],
 		openMinutes: 15,
 		jitsiUrl: "",
 		jitsiAppId: "",
@@ -340,6 +341,45 @@ describe("the section of a meeting type", () => {
 			}
 			await screen.unmount();
 		});
+	});
+
+	it("offers the services of other plugins, which need nothing here but the minutes", async () => {
+		const services = [{ key: "example:talk/rooms", label: "Talk rooms" }];
+		const { screen, asked, save } = await section({ services });
+		await screen.getByLabelText("Video server").selectOptions("Talk rooms");
+		await expect
+			.element(screen.getByLabelText(/Minutes the room opens/))
+			.toBeVisible();
+		await expect
+			.element(screen.getByLabelText(/Address of/))
+			.not.toBeInTheDocument();
+		await expectNoAxeViolations(screen.container);
+		await expect(save()).resolves.toBe(true);
+		const [, sent] = asked.mock.calls.find(
+			([action]) => action === "saveTypeSettings",
+		)!;
+		expect(sent).toMatchObject({ provider: "example:talk/rooms" });
+		expect(sent).not.toHaveProperty("services");
+	});
+
+	it("keeps showing the chosen service while its plugin does not run", async () => {
+		const provider = "example:talk/rooms";
+		const { screen, asked, save } = await section({ provider });
+		await expect
+			.element(screen.getByLabelText("Video server"))
+			.toHaveValue(provider);
+		await expect
+			.element(
+				screen.getByRole("option", {
+					name: "example:talk/rooms (its plugin is not running)",
+				}),
+			)
+			.toBeInTheDocument();
+		await expect(save()).resolves.toBe(true);
+		expect(asked).toHaveBeenCalledWith(
+			"saveTypeSettings",
+			expect.objectContaining({ provider }),
+		);
 	});
 
 	it("saves everything that was entered for a server", async () => {
@@ -408,6 +448,7 @@ describe("the section of a meeting type", () => {
 
 	it("marks the field that keeps it from being saved", async () => {
 		for (const [provider, problem, label, text] of [
+			["jitsi", "provider", "Video server", /not offered any more/],
 			["jitsi", "open-minutes", /Minutes the room/, /a whole number from 0/],
 			["jitsi", "jitsi-url", /Address of the Jitsi/, /after the name of the/],
 			["jitsi", "jitsi-secret", "App secret", /this address and app ID/],

@@ -1,6 +1,6 @@
 /* The actions of the plugin: what the client sends and gets. */
 import * as v from "valibot";
-import { CREDENTIAL_MAX, PROVIDERS } from "./manifest.ts";
+import { CREDENTIAL_MAX, PROVIDER_MAX } from "./manifest.ts";
 import { URL_MAX } from "./servers.ts";
 import { PROBLEMS } from "./type-settings.ts";
 
@@ -37,7 +37,9 @@ export const declared = {
 	typeSettings: {
 		input: v.object({ typeId: v.string() }),
 		output: v.object({
-			provider: v.picklist(PROVIDERS),
+			provider: v.string(),
+			/** What other plugins offer, to choose from. */
+			services: v.array(v.object({ key: v.string(), label: v.string() })),
 			openMinutes: v.number(),
 			jitsiUrl: v.string(),
 			jitsiAppId: v.string(),
@@ -50,7 +52,7 @@ export const declared = {
 	saveTypeSettings: {
 		input: v.object({
 			typeId: v.string(),
-			provider: v.picklist(PROVIDERS),
+			provider: v.pipe(v.string(), v.maxLength(PROVIDER_MAX)),
 			openMinutes: v.number(),
 			jitsiUrl: v.pipe(text, v.maxLength(URL_MAX)),
 			jitsiAppId: v.pipe(text, v.maxLength(CREDENTIAL_MAX)),

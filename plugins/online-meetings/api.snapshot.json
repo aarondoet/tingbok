@@ -6,10 +6,15 @@
 			"typeSettings": "core:meeting-type.manage"
 		},
 		"components": {},
-		"events": {},
+		"events": {
+			"meeting.joined": "event"
+		},
 		"exports": {
 			"client": {},
-			"server": {}
+			"server": {
+				"registerProvider": "(provider: VideoProvider) => void",
+				"roomOf": "(protocolId: string) => Promise<{ state: \"none\"; } | { state: \"early\"; room: string; slug: string; opensAt: string; opensInSeconds: number; } | { state: \"open\"; room: string; slug: string; joinUrl: string; } | { state: \"ended\"; room: string; slug: string; }>"
+			}
 		},
 		"frontmatter": {},
 		"hookPoints": {},
@@ -58,12 +63,7 @@
 					"provider": {
 						"schema": "optional",
 						"wrapped": {
-							"options": [
-								"none",
-								"jitsi",
-								"bigbluebutton"
-							],
-							"schema": "picklist"
+							"schema": "string"
 						}
 					}
 				},

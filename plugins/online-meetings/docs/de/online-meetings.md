@@ -44,6 +44,8 @@ Eine **url** im Sitzungsblock eines Protokolls geht vor. Eine solche Sitzung hat
 
 Räume auf BigBlueButton werden mit ausgeschalteter Aufzeichnung angelegt.
 
+Ein Dienst, den ein anderes Plugin ergänzt, erfährt möglicherweise mehr. Was genau, steht in der Anleitung dieses Plugins.
+
 ## Für die Administration
 
 Jeder Sitzungstyp hat seinen eigenen Videoserver. Öffne den Sitzungstyp, gehe zu **Online-Sitzungen** und wähle den **Videoserver**. Trage dann die Minuten vor Beginn und die Adresse des Servers ein. Die Einstellungen werden mit dem Sitzungstyp gespeichert. Ein Secret wird verschlüsselt gespeichert und nie wieder angezeigt: Lass sein Feld leer, um es zu behalten. Wenn du die Adresse änderst, gib das Secret erneut ein.
@@ -86,6 +88,10 @@ Einen BigBlueButton-Server ruft Tingbok selbst auf, und zwar nur unter öffentli
 
 Mehrere Einträge werden mit Kommas getrennt. Einen Jitsi-Server ruft Tingbok nie auf, das tun nur die Browser der Teilnehmenden, deshalb braucht er keinen Eintrag.
 
+### Dienste anderer Plugins
+
+Andere Plugins können einen Videodienst ergänzen. Er steht dann in der Liste unter **Videoserver** und hat eigene Einstellungen in seinem Plugin. Wird dieses Plugin ausgeschaltet, haben die Sitzungen des Sitzungstyps keinen Raum, bis es wieder läuft oder du einen anderen Server wählst. Sie wechseln nie von selbst zu einem anderen Server.
+
 ## Grenzen
 
-Das Plugin legt keine Räume bei Zoom, Microsoft Teams oder anderen Diensten an: Trage den Link einer solchen Sitzung als **url** in ihren Block ein. Es zeichnet keine Sitzungen auf und füllt die Anwesenheit nicht danach aus, wer beigetreten ist.
+Das Plugin selbst legt keine Räume bei Zoom, Microsoft Teams oder anderen Diensten an. Ohne ein Plugin, das den Dienst ergänzt, trage den Link einer solchen Sitzung als **url** in ihren Block ein. Es zeichnet keine Sitzungen auf und füllt die Anwesenheit nicht danach aus, wer beigetreten ist.

@@ -17,7 +17,7 @@ import {
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import { decodeJwt } from "jose";
 import { fileURLToPath } from "node:url";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	ALL_INTERNAL_MARKERS,
 	SOURCE_FIXTURE,
@@ -30,6 +30,7 @@ import { joinPage } from "./paths.ts";
 import { readRoomKey } from "./room.ts";
 import { roomKey } from "./schema.ts";
 import server from "./server.ts";
+import type { OnlineMeetingsExports, VideoProvider } from "./types.ts";
 
 const ID = "tingbok:online-meetings" as PluginId;
 const MEETINGS = "builtin:meetings" as PluginId;
@@ -71,6 +72,53 @@ const meetings: TestPlugin = {
 				})),
 		}),
 	} as never,
+};
+
+const TALK = "example:talk" as PluginId;
+
+/** A plugin with a video service of its own, and what the service is asked. */
+const talk = (service: Partial<VideoProvider> = {}): TestPlugin => ({
+	manifest: definePlugin({
+		id: TALK,
+		version: "1.0.0",
+		apiVersion: ">=0.0.0",
+		title: manifest.title,
+		description: manifest.description,
+		dependencies: { required: { [ID]: ">=0.0.0" } },
+	}),
+	server: {
+		actions: {},
+		setup: (ctx: ServerContext) => {
+			ctx.plugins.get("tingbok:online-meetings")!.registerProvider({
+				id: "rooms",
+				label: (() => "Talk rooms") as never,
+				joinUrl: async ({ id }) => `https://talk.example.org/${id}`,
+				...service,
+			});
+		},
+	} as never,
+});
+
+/** Forgets the events of the tests before: they share a database. */
+async function forgetEarlier(joined: unknown[]): Promise<void> {
+	await host!.deliverEvents();
+	joined.length = 0;
+}
+
+/** A plugin that notes who joins. */
+const listener = (joined: unknown[]): TestPlugin => {
+	const { manifest: base } = talk();
+	return {
+		manifest: { ...base, id: "example:listener" as PluginId },
+		server: {
+			actions: {},
+			setup: (ctx: ServerContext) => {
+				ctx.hooks.after("tingbok:online-meetings/meeting.joined", (event) => {
+					joined.push(event);
+				});
+			},
+		} as never,
+	};
 };
 
 for (const check of conformanceChecks({
@@ -125,10 +173,16 @@ const meeting = (over: Partial<TestProtocol> = {}): TestProtocol => ({
 async function start(
 	settings: Partial<TypeSettings>,
 	protocols: TestProtocol[] = [meeting()],
-	options: Partial<TestHostOptions> = {},
+	{
+		more = [],
+		...options
+	}: Partial<TestHostOptions> & {
+		/** Plugins that add a video service. */
+		more?: TestPlugin[];
+	} = {},
 ): Promise<TestHost> {
 	host = await createTestHost({
-		plugins: [meetings, plugin],
+		plugins: [meetings, plugin, ...more],
 		database: databaseFromEnv(env),
 		baseUrl: BASE,
 		types: [{ id: BOARD, name: "Board" }],
@@ -393,6 +447,7 @@ describe("the settings of a meeting type", () => {
 		const read = () => run("typeSettings", { typeId: BOARD }, EDITOR);
 		expect(await read()).toEqual({
 			provider: "jitsi",
+			services: [],
 			openMinutes: 15,
 			jitsiUrl: "https://meet.example.org",
 			jitsiAppId: "app",
@@ -416,6 +471,122 @@ describe("the settings of a meeting type", () => {
 			problem: "jitsi-url",
 		});
 		expect(await urlOf()).toBeUndefined();
+	});
+});
+
+describe("a video service of another plugin", () => {
+	const CHOSEN = { provider: "example:talk/rooms" };
+
+	it("opens the rooms and leads into them, for the person who joins", async () => {
+		const open = vi.fn(async () => {});
+		const joinUrl = vi.fn(async () => "https://talk.example.org/in");
+		await start(CHOSEN, undefined, { more: [talk({ open, joinUrl })] });
+		expect(await urlOf()).toBe(
+			`${BASE}/api/v1/plugins/tingbok/online-meetings/join/${P1}`,
+		);
+		expect(await status()).toMatchObject({ state: "open" });
+		expect(await join(EDITOR)).toBe("https://talk.example.org/in");
+		const room = {
+			id: expect.stringMatching(/^tingbok-[0-9a-f]{32}$/),
+			name: expect.stringMatching(/^Board \d{4}-\d\d-\d\d$/),
+			leaveUrl: `${BASE}/protocols/board-1`,
+			failedUrl: `${BASE}${joinPage(P1, true)}`,
+			protocolId: P1,
+			typeId: BOARD,
+		};
+		expect(open).toHaveBeenCalledExactlyOnceWith(room);
+		expect(joinUrl).toHaveBeenCalledExactlyOnceWith(
+			room,
+			{
+				id: expect.stringMatching(/^[0-9a-f]{32}$/),
+				name: "Eda Editor",
+				moderator: true,
+				userId: "editor",
+			},
+			{
+				now: expect.any(Temporal.Instant),
+				opens: expect.any(Temporal.Instant),
+				closes: expect.any(Temporal.Instant),
+			},
+		);
+	});
+
+	it("is offered to whoever sets a meeting type up, and only a known one is stored", async () => {
+		await start({}, undefined, { more: [talk()] });
+		expect(await run("typeSettings", { typeId: BOARD }, EDITOR)).toMatchObject({
+			provider: "none",
+			services: [{ key: "example:talk/rooms", label: "Talk rooms" }],
+		});
+		const save = (provider: string) =>
+			run("saveTypeSettings", { ...FORM, provider }, EDITOR);
+		expect(await save("example:gone/rooms")).toEqual({ problem: "provider" });
+		expect(await save("example:talk/rooms")).toEqual({});
+		expect(await join()).toMatch(/^https:\/\/talk\.example\.org\/tingbok-/);
+	});
+
+	it("gives a meeting no room while it is not ready for the type, or its plugin is off", async () => {
+		const isReady = vi.fn(() => false);
+		await start(CHOSEN, undefined, { more: [talk({ isReady })] });
+		expect(await urlOf()).toBeUndefined();
+		expect(await status()).toEqual({ state: "none" });
+		expect(isReady).toHaveBeenCalledWith(BOARD);
+		isReady.mockReturnValue(true);
+		expect(await status()).toMatchObject({ state: "open" });
+		await host!.close();
+
+		// Nothing is left to choose from, but the setting stays, and no other server takes over.
+		await start({ ...JITSI, ...CHOSEN });
+		expect(await urlOf()).toBeUndefined();
+		expect(await status()).toEqual({ state: "none" });
+		expect(await join()).toBe(joinPage(P1));
+		expect(await run("typeSettings", { typeId: BOARD }, EDITOR)).toMatchObject({
+			...CHOSEN,
+			services: [],
+		});
+	});
+
+	it("leads back to the join page when it gives no link", async () => {
+		const joinUrl = () => Promise.reject(new Error("no seat left"));
+		const joined: unknown[] = [];
+		await start(CHOSEN, undefined, {
+			more: [talk({ joinUrl }), listener(joined)],
+		});
+		await forgetEarlier(joined);
+		expect(await join()).toBe(joinPage(P1, true));
+		expect(host!.logs.filter(({ level }) => level === "warn")).toEqual([
+			expect.objectContaining({
+				details: { protocolId: P1, reason: "no seat left" },
+			}),
+		]);
+		await host!.deliverEvents();
+		expect(joined).toEqual([]);
+	});
+});
+
+describe("what other plugins get", () => {
+	it("is an event for each person who was sent into the room", async () => {
+		const joined: unknown[] = [];
+		const protocols = [meeting(), meeting({ id: P2, date: inMinutes(60) })];
+		await start(JITSI, protocols, { more: [listener(joined)] });
+		await forgetEarlier(joined);
+		await join(EDITOR);
+		await join(MEMBER);
+		await join(READER);
+		await join(MEMBER, P2);
+		await join({ kind: "anonymous" });
+		await host!.deliverEvents();
+		const event = { protocolId: P1, typeId: BOARD };
+		expect(joined).toEqual([
+			{ ...event, userId: "editor", moderator: true },
+			{ ...event, userId: "member", moderator: false },
+		]);
+	});
+
+	it("is the room of a meeting, for whoever they act for", async () => {
+		await start(JITSI);
+		const { roomOf } = host!.exportsOf(ID) as OnlineMeetingsExports;
+		expect(await roomOf(P1)).toMatchObject({ state: "open", slug: "board-1" });
+		expect(await roomOf(P2)).toEqual({ state: "none" });
 	});
 });
 

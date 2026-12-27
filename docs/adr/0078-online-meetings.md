@@ -30,6 +30,8 @@ Four facts shaped the design:
 
 **Providers** implement one interface: an optional `open(room)` and `joinUrl(room, person, times)`.
 
+Since B33 other plugins can add providers of their own (`registerProvider`); an administrator chooses them like the two below, and there is no fallback while their plugin is off.
+
 - *Jitsi* is never called. With an app ID and a secret, each link carries an HS256 token for one room, valid for four hours at most and never longer than the window.
 - *BigBlueButton* gets a `create` call for whoever joins, because a repeated call changes nothing. Its answer is shared through `ctx.cache` for ten seconds, so that a group that joins together costs one call, and so that a server that is down is not asked by each of them. Recording is switched off.
 

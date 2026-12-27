@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as v from "valibot";
 import { type TypeSettings, typeSettings } from "./manifest.ts";
-import { checkForm, type TypeForm } from "./type-settings.ts";
+import { checkForm as check, type TypeForm } from "./type-settings.ts";
 
 const stored = (values: Partial<TypeSettings> = {}) =>
 	v.parse(typeSettings, values);
@@ -15,6 +15,10 @@ const form = (values: Partial<TypeForm>): TypeForm => ({
 	bbbSecret: "",
 	...values,
 });
+/** The services other plugins offer. */
+const TALK = "example:talk/rooms";
+const checkForm = (sent: TypeForm, saved: TypeSettings) =>
+	check(sent, saved, (provider) => provider === TALK);
 const jitsi = (values: Partial<TypeForm> = {}) =>
 	form({ provider: "jitsi", jitsiUrl: "https://j.example/", ...values });
 const bbb = (values: Partial<TypeForm> = {}) =>
@@ -105,5 +109,18 @@ describe("the form of a meeting type", () => {
 		expect(checkForm(bbb({ bbbUrl: "https://evil.example" }), saved)).toEqual({
 			problem: "bbb-secret",
 		});
+	});
+
+	it("stores a service of another plugin while it is offered, and keeps the stored one", () => {
+		// The addresses belong to the servers, so they stay as they are.
+		const talk = form({ provider: TALK, openMinutes: 5, jitsiUrl: "x" });
+		expect(checkForm(talk, stored())).toEqual({
+			patch: { provider: TALK, openMinutes: 5 },
+		});
+		const gone = form({ provider: "example:gone/rooms" });
+		expect(checkForm(gone, stored())).toEqual({ problem: "provider" });
+		expect(
+			checkForm(gone, stored({ provider: "example:gone/rooms" })),
+		).toMatchObject({ patch: { provider: "example:gone/rooms" } });
 	});
 });
