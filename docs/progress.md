@@ -225,6 +225,7 @@ A plugin contract that external plugins do not have to wait for, decided 2026-12
 | B31 | Calendar events of other plugins | ✅ done | `createEvent` creates a single event for whoever the code acts for; `event.before-write` changes or refuses every event before it is written; events have reminders, in calendars and feeds; todos and meetings register their kinds of events on every instance. |
 | B32 | Ballots for other plugins | ✅ done | Free options with counts by option, `find` by the caller's own reference, `forVoter`, and the shared `VoteBox`, which handles the papers of a secret ballot itself (ADR 0088). |
 | B33 | Video services of other plugins | ✅ done | `tingbok:online-meetings` takes video services from other plugins (`registerProvider`), and the settings of a meeting type offer them beside Jitsi and BigBlueButton. `roomOf` says when a room is open, and the event `meeting.joined` reports who was sent into one. |
+| B34 | Feeds of other plugins | ✅ done | `registerFeed` offers a plugin's entries as Atom and RSS, loaded with the rights of a visitor; the point `tingbok:feeds/entry` changes entries or leaves them out; `refresh` clears the caches of every instance. |
 
 ## Official plugins
 
