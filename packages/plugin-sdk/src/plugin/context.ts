@@ -29,7 +29,7 @@ import type { PluginId } from "./id.ts";
 import type {
 	PluginAccess,
 	PluginClientExports,
-	PluginExports,
+	ServerPluginAccess,
 } from "./exports.ts";
 import type { PermissionId } from "./permissions.ts";
 import type { Datasets } from "./datasets.ts";
@@ -893,7 +893,7 @@ export interface ServerContext<
 	/** The one outgoing HTTP client (see `OutboundHttp`). */
 	http: OutboundHttp;
 	/** Version-aware access to other plugins' exports. */
-	plugins: PluginAccess<PluginExports>;
+	plugins: ServerPluginAccess;
 	/**
 	 * The server part of this plugin's identity contribution (its manifest `syntax.identity`): the ID
 	 * pass calls the handler for nodes without an ID, and the manifest's `assign` is the fallback.

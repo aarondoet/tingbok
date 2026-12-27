@@ -103,7 +103,7 @@ export interface PrinterExports {
 	listPrinters(): Promise<PrinterChoice[]>;
 	/** Whether they may print at all (`builtin:printer.print`). */
 	canPrint(): Promise<boolean>;
-	/** Adds a way to reach printers. Call it in your setup. */
+	/** Adds a way to reach printers. Call it with `ctx.plugins.extend` in your setup. */
 	registerTransport(transport: PrintTransport): void;
 }
 

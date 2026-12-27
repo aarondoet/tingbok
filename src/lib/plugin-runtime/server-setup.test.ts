@@ -94,6 +94,70 @@ describe("the exports of the running plugins", () => {
 		expect(plugins.access(consumer).get(beta)).toEqual({ fixed: true });
 	});
 
+	it("lets a plugin register with another one that is off, as soon as its exports are there", () => {
+		const plugins = new ServerPlugins(deps({ isActive: () => false }));
+		const seen: unknown[] = [];
+		const access = plugins.access(consumer);
+		access.extend(alpha, (exported) => seen.push(exported));
+		expect(seen).toEqual([]);
+		plugins.setExports(alpha, { first: true });
+		expect(seen).toEqual([{ first: true }]);
+		expect(access.get(alpha)).toBeUndefined();
+		access.extend(alpha, () => seen.push("later"));
+		expect(seen).toEqual([{ first: true }, "later"]);
+
+		// A setup that runs again registers anew, and its earlier registrations are forgotten.
+		seen.length = 0;
+		plugins.reset(alpha);
+		plugins.setExports(alpha, { second: true });
+		expect(seen).toEqual([{ second: true }, "later"]);
+		seen.length = 0;
+		plugins.reset(consumer);
+		plugins.setExports(alpha, { third: true });
+		expect(seen).toEqual([]);
+	});
+
+	it("registers nothing with a plugin that is not installed or not in the declared range", () => {
+		const undeclared = vi.fn();
+		const plugins = new ServerPlugins(
+			deps({
+				undeclared,
+				versionOf: (id) => (id === alpha ? "2.0.0" : undefined),
+			}),
+		);
+		plugins.setExports(alpha, {});
+		plugins.setExports(beta, {});
+		const register = vi.fn();
+		plugins.access(consumer).extend(alpha, register);
+		plugins.access(consumer).extend(beta, register);
+		expect(register).not.toHaveBeenCalled();
+		expect(undeclared).toHaveBeenCalledExactlyOnceWith(consumer, beta);
+		plugins.access(beta).extend(alpha, register);
+		expect(register).toHaveBeenCalledOnce();
+	});
+
+	it("reports a registration that fails late, and lets the others go on", () => {
+		const extensionFailed = vi.fn();
+		const plugins = new ServerPlugins(deps({ extensionFailed }));
+		const register = vi.fn();
+		plugins.access(consumer).extend(alpha, () => {
+			throw new Error("bad id");
+		});
+		plugins.access(beta).extend(alpha, register);
+		plugins.setExports(alpha, {});
+		expect(register).toHaveBeenCalledOnce();
+		expect(extensionFailed).toHaveBeenCalledExactlyOnceWith(
+			consumer,
+			alpha,
+			new Error("bad id"),
+		);
+		const silent = new ServerPlugins(deps());
+		silent.access(consumer).extend(alpha, () => {
+			throw new Error("bad id");
+		});
+		expect(() => silent.setExports(alpha, {})).not.toThrow();
+	});
+
 	it("reports the version and whether it satisfies a range, only while the plugin runs", () => {
 		const plugins = new ServerPlugins(deps());
 		const access = plugins.access(consumer);

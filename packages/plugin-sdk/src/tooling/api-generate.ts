@@ -115,6 +115,7 @@ export async function setupRegistrations(
 			get: () => undefined,
 			version: () => undefined,
 			satisfies: () => false,
+			extend: () => {},
 		},
 		localeOf: async () => "en",
 		timeZone: async () => "UTC",

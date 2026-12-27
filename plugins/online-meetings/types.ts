@@ -66,7 +66,7 @@ export interface VideoProvider {
 
 /** The server-side exports of `tingbok:online-meetings`. */
 export interface OnlineMeetingsExports {
-	/** Adds a video service. Call it in the setup, and again when this plugin is enabled later. */
+	/** Adds a video service. Call it with `ctx.plugins.extend` in your setup. */
 	registerProvider(provider: VideoProvider): void;
 	/** The room of a protocol's meeting as whoever the calling code acts for may use it. */
 	roomOf(protocolId: string): Promise<RoomAnswer>;

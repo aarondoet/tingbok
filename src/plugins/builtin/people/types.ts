@@ -191,8 +191,8 @@ export interface PeopleExports {
 	addMember(groupId: string, member: GroupMember): Promise<void>;
 	removeMember(groupId: string, personId: string): Promise<void>;
 	/**
-	 * Adds a field to people. Call it from the plugin's setup, and again when `builtin:people` is enabled later
-	 * (`plugin.enable`); registering a field again replaces it.
+	 * Adds a field to people. Call it with `ctx.plugins.extend` in your setup; registering a field again replaces
+	 * it.
 	 */
 	registerField(field: PersonField): void;
 	/** The extra fields of these people that are filled in, those of every plugin. */

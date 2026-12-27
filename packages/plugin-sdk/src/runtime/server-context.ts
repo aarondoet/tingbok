@@ -8,7 +8,7 @@
  */
 import { sql } from "drizzle-orm";
 import { AUDIT_TABLE, pluginSchemaName } from "./database.ts";
-import type { PluginAccess, PluginExports } from "../plugin/exports.ts";
+import type { ServerPluginAccess } from "../plugin/exports.ts";
 import type { Attachments } from "../plugin/attachments.ts";
 import type { Rules } from "../plugin/rules.ts";
 import type { PluginId } from "../plugin/id.ts";
@@ -150,7 +150,7 @@ export type ContextServices = {
 	settings: ServerContext["settings"];
 	hooks: ServerContext["hooks"];
 	registrations: ContextRegistrations;
-	plugins: PluginAccess<PluginExports>;
+	plugins: ServerPluginAccess;
 	/** The user's saved language. */
 	localeOf(userId: string): Promise<string>;
 	/** The user directory (`ctx.users`); unavailable when the host does not provide one. */
