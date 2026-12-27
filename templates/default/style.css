@@ -70,6 +70,13 @@ pre {
 	text-overflow: ellipsis;
 	break-inside: avoid;
 }
+/* A task's status, before its text. */
+.task-status {
+	padding: 0 1mm;
+	border: 0.2mm solid #888;
+	border-radius: 0.5mm;
+	font-size: 8pt;
+}
 .missing-image {
 	font-style: italic;
 }

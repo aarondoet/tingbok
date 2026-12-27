@@ -21,7 +21,11 @@ import {
 import { startStorage } from "../server/storage/index.ts";
 import { closePluginPools, provisionPlugin } from "#lib/plugin-runtime/db.ts";
 import { startPluginActivation } from "#lib/plugin-runtime/live.ts";
-import { disablePlugin, enablePlugin } from "#lib/plugin-runtime/admin.ts";
+import {
+	disablePlugin,
+	enablePlugin,
+	PluginCommandError,
+} from "#lib/plugin-runtime/admin.ts";
 import { callRemote } from "../../../tests/helpers/remote-functions.ts";
 import { allAdminSettings } from "#lib/plugin-runtime/admin-settings.ts";
 import { bundled } from "#lib/plugin-runtime/bundled.ts";
@@ -215,6 +219,39 @@ describe("plugin admin remote functions", () => {
 		await expect(
 			submitForm(enable, { id: "fixture:alpha" }, { locals: admin }),
 		).rejects.toThrow("database gone");
+	});
+
+	it("answers with the reason of the plugin that refuses the change, and passes the admin's insisting on", async () => {
+		const refusal = () =>
+			new PluginCommandError("hook-aborted", [], [], "Not on a Sunday");
+		vi.mocked(enablePlugin).mockRejectedValueOnce(refusal());
+		await expect(
+			submitForm(enable, { id: "fixture:settings" }, { locals: admin }),
+		).rejects.toMatchObject({
+			status: 409,
+			body: { code: "hook-aborted", message: "Not on a Sunday" },
+		});
+		vi.mocked(disablePlugin).mockRejectedValueOnce(refusal());
+		const answer = await submitForm(
+			disable,
+			{ id: "fixture:settings" },
+			{ locals: admin },
+		);
+		expect(answer).toMatchObject({ result: { refused: "Not on a Sunday" } });
+		expect(vi.mocked(disablePlugin).mock.lastCall![1]).toMatchObject({
+			force: false,
+		});
+		vi.mocked(disablePlugin).mockResolvedValueOnce({ epoch: 2, cascade: [] });
+		await expect(
+			submitForm(
+				disable,
+				{ id: "fixture:settings", force: "yes" },
+				{ locals: admin },
+			),
+		).rejects.toMatchObject({ status: 303 });
+		expect(vi.mocked(disablePlugin).mock.lastCall![1]).toMatchObject({
+			force: true,
+		});
 	});
 
 	it("redirects an enable and a disable to the page that reports the change", async () => {

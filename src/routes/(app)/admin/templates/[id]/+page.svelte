@@ -57,6 +57,7 @@
 		["frontmatter", m.admin_templates_var_frontmatter],
 		["intro", m.admin_templates_var_intro],
 		["agenda", m.admin_templates_var_agenda],
+		["sections", m.admin_templates_var_sections],
 		["body", m.admin_templates_var_body],
 		["attendance", m.admin_templates_var_attendance],
 		["generated_at", m.admin_templates_var_generated_at],

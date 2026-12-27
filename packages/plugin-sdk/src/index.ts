@@ -75,6 +75,7 @@ export {
 	satisfiesRange,
 } from "./plugin/version.ts";
 export type * from "./syntax/types.ts";
+export { referenceLink } from "./syntax/nodes.ts";
 export {
 	type Attendee,
 	attendanceOf,

@@ -404,6 +404,8 @@
 				{protocolId}
 				{ytext}
 				{registry}
+				{locale}
+				{timeZone}
 				{folds}
 				{publicFolds}
 				{publicView}

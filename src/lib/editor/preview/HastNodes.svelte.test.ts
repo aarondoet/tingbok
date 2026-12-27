@@ -1,7 +1,9 @@
 import type { RootContent } from "hast";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-svelte";
+import { icons } from "@tingbok/plugin-sdk/ui";
 import { ATTACHMENT_BASE } from "#lib/attachments.ts";
+import { expectNoAxeViolations } from "../../../../tests/helpers/axe.ts";
 import { forEachPointer } from "../../../../tests/helpers/pointer.ts";
 import HastNodes from "./HastNodes.svelte";
 
@@ -117,5 +119,31 @@ describe("links in the rendered text", () => {
 		});
 		for (const one of screen.getByRole("link").elements())
 			expect(getComputedStyle(one).display).toBe("inline");
+	});
+});
+
+describe("the status of a task", () => {
+	const status = (properties: object): RootContent => ({
+		type: "element",
+		tagName: "span",
+		properties: { className: ["task-status"], ...properties },
+		children: [{ type: "text", value: "Done" }],
+	});
+
+	it("shows its label, with its icon when it has one", async () => {
+		await forEachPointer(async () => {
+			const screen = await render(HastNodes, {
+				nodes: [status({ dataIcon: "square-check" }), status({})],
+			});
+			expect(screen.container.textContent!.replace(/\s+/g, " ").trim()).toBe(
+				"Done Done",
+			);
+			const paths = [...screen.container.querySelectorAll("svg path")];
+			expect(paths.map((path) => path.getAttribute("d"))).toEqual([
+				icons["square-check"],
+			]);
+			await expectNoAxeViolations(screen.container);
+			await screen.unmount();
+		});
 	});
 });

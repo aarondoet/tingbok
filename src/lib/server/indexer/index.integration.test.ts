@@ -302,6 +302,33 @@ describe("plugin projections", () => {
 		expect(seen[0]).toContain("Visible");
 	});
 
+	it("gives the handlers the tree with the plugins' transforms, and stores the text's own agenda", async () => {
+		const titles: unknown[] = [];
+		const transforming = createSyntaxRegistry([
+			{
+				pluginId: "test:titles",
+				contribution: {
+					transforms: [
+						(tree, ctx) => {
+							tree.children[0]!.children = [
+								{ type: "text", access: "public", value: ctx.timeZone },
+							];
+						},
+					],
+					index: async (tree) => {
+						titles.push(tree.children[0]!.children![0]!.value);
+					},
+				},
+			},
+		]);
+		const id = await newProtocol("## A\n");
+
+		await indexProtocol(deps({ registry: () => transforming }), id);
+
+		expect(titles).toEqual(["Europe/Berlin"]);
+		expect(await agenda(id)).toMatchObject([{ title: "A" }]);
+	});
+
 	it("skips the handlers of compile-activated namespaces in a live run", async () => {
 		const calls: string[] = [];
 		const compiled = createSyntaxRegistry([

@@ -1,4 +1,5 @@
-import { redirect } from "@sveltejs/kit";
+import { error as httpError, redirect } from "@sveltejs/kit";
+import { ERROR_STATUS } from "#lib/errors.ts";
 import { changePath } from "#lib/plugin-runtime/admin-change.ts";
 import {
 	disablePlugin,
@@ -15,13 +16,25 @@ import { raise } from "#lib/server/errors.ts";
 import type { PluginId } from "@tingbok/plugin-sdk";
 import { remoteCommand, remoteForm } from "#lib/server/remote-functions.ts";
 import { config } from "#lib/server/startup.ts";
-import { PluginRef, SavePluginSettings } from "./plugins.schema.ts";
+import {
+	DisablePlugin,
+	PluginRef,
+	SavePluginSettings,
+} from "./plugins.schema.ts";
 
 /**
  * Maps a command's refusal to the typed error of the request. Any other error propagates unchanged.
  */
 function refused(error: unknown): never {
-	if (error instanceof PluginCommandError) raise(error.code);
+	if (error instanceof PluginCommandError) {
+		if (error.refusal !== undefined) {
+			httpError(ERROR_STATUS["hook-aborted"], {
+				code: "hook-aborted",
+				message: error.refusal,
+			});
+		}
+		raise(error.code);
+	}
 	throw error;
 }
 
@@ -50,17 +63,27 @@ export const enable = remoteForm(
 
 /**
  * Disables a plugin on every instance (`core:plugin.manage`); its data is kept. Plugins that depend
- * on it stop with it, and the page it redirects to names them.
+ * on it stop with it, and the page it redirects to names them. When another plugin refuses the change,
+ * the form gets its reason (`refused`), and the admin may send it again with `force`.
  */
 export const disable = remoteForm(
-	PluginRef,
+	DisablePlugin,
 	{ permission: "core:plugin.manage", write: false },
-	async ({ id }, { event }) => {
-		const { cascade } = await disablePlugin(commandDeps(config()), {
-			id,
-			actor: adminOf(event.locals.user),
-			request: auditRequestOf(event),
-		}).catch(refused);
+	async ({ id, force }, { event }) => {
+		let cascade: PluginId[];
+		try {
+			({ cascade } = await disablePlugin(commandDeps(config()), {
+				id,
+				actor: adminOf(event.locals.user),
+				request: auditRequestOf(event),
+				force: force !== undefined,
+			}));
+		} catch (error) {
+			if (error instanceof PluginCommandError && error.refusal !== undefined) {
+				return { refused: error.refusal };
+			}
+			return refused(error);
+		}
 		redirect(303, changePath({ id, enabled: false, also: cascade }));
 	},
 );

@@ -42,6 +42,11 @@ export const NAVIGATION_STUB = fileURLToPath(
 	new URL("./app-navigation.js", import.meta.url),
 );
 
+/** SvelteKit's paths (`$app/paths`), for the same guard. */
+export const PATHS_STUB = fileURLToPath(
+	new URL("./app-paths.js", import.meta.url),
+);
+
 /** The theme's stylesheet, processed by Vitest so the components get its tokens. */
 export const THEME_STYLESHEET = /theme\.css$/;
 
@@ -67,7 +72,10 @@ export function testingConfig(): UserConfig {
 	// components and the form they use ship `.svelte` files, which Node cannot load: Vite compiles them.
 	return {
 		resolve: {
-			alias: [{ find: /^\$app\/navigation$/, replacement: NAVIGATION_STUB }],
+			alias: [
+				{ find: /^\$app\/navigation$/, replacement: NAVIGATION_STUB },
+				{ find: /^\$app\/paths$/, replacement: PATHS_STUB },
+			],
 		},
 		test: {
 			css: { include: [THEME_STYLESHEET] },

@@ -27,7 +27,7 @@ votes: 2/0/0
 The training budget for the second half of the year is 6,000 EUR.
 </code></pre>
 <ul>
-<li>Publish the shift plan on the intranet</li>
+<li><span class="task-status" data-icon="square">Open</span> Publish the shift plan on the intranet</li>
 </ul>
 
 </section>

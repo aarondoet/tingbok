@@ -28,7 +28,7 @@ import {
 	personSource,
 	SEARCH_KINDS,
 } from "./search.ts";
-import type { PeopleExports } from "./types.ts";
+import type { PeopleExports, PersonBadge } from "./types.ts";
 import manifest from "./manifest.ts";
 
 /** The accounts one backfill page visits. */
@@ -70,6 +70,9 @@ const groupSummary = v.object({
 });
 const personCard = v.object({
 	...summary.entries,
+	badges: v.array(
+		v.object({ label: v.string(), text: v.optional(v.string()) }),
+	),
 	email: v.nullable(v.string()),
 	locale: v.nullable(v.string()),
 	note: v.nullable(v.string()),
@@ -841,8 +844,15 @@ export default defineServer({
 				.from(peopleGroupMember)
 				.innerJoin(peopleGroup, eq(peopleGroup.id, peopleGroupMember.groupId))
 				.where(eq(peopleGroupMember.personId, found.personId));
+			const badges = (await ctx.hooks.run(points.resolveExtra, {
+				personId: found.personId,
+			})) as unknown as PersonBadge[];
 			return {
 				...found,
+				badges: badges.map(({ label, text }) => ({
+					label: (label as unknown as () => string)(),
+					...(text === undefined ? {} : { text }),
+				})),
 				email: row!.email,
 				locale: row!.locale,
 				note: row!.note,

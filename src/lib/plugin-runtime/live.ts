@@ -5,6 +5,7 @@
  * re-reads the enablement then. Requests also re-read it after a safety-net time to live, so a lost
  * message cannot leave the instance behind for long.
  */
+import { displayOf } from "#lib/editor/preview/display.ts";
 import type {
 	PluginId,
 	ServerContext,
@@ -275,6 +276,7 @@ export function commandDeps(config: Config): CommandDeps {
 		registry: pluginRegistry(),
 		bundled: (id: PluginId) => bundledInfo(id),
 		provision: (id, folder) => provisionPlugin(config, id, folder),
+		ask: (name, pluginId) => hookEngine.run(name, { pluginId }),
 		hook: (name, pluginId, tx) => hookEngine.run(name, { pluginId }, { tx }),
 		publish: async (tx, epoch) => {
 			await bus().publish(tx, "plugin", String(epoch));
@@ -386,6 +388,7 @@ export function livePluginPdfDeps(): PluginPdfDeps {
 		pool: pdfPool(),
 		attachments: (protocolId) => attachmentSource(db(), storage(), protocolId),
 		parseOptions: liveSyntaxRegistry().parseOptions,
+		display: (context) => displayOf(liveSyntaxRegistry(), context),
 		clock: () => Temporal.Now.instant(),
 		template: (typeId) => resolveTemplate(db(), storage(), typeId),
 		timeZone: (protocolId) => getTimezone({ protocol: { id: protocolId } }),

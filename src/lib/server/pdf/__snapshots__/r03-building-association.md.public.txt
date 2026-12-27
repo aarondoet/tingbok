@@ -30,8 +30,8 @@ tags: [heating]
 We sign the three-year contract with the regional provider.
 </code></pre>
 <ul>
-<li>Sign the contract and send a copy to the housing office</li>
-<li>Waiting for the bank guarantee</li>
+<li><span class="task-status" data-icon="square">Open</span> Sign the contract and send a copy to the housing office</li>
+<li><span class="task-status" data-icon="clock">Waiting</span> Waiting for the bank guarantee</li>
 </ul>
 
 </section>

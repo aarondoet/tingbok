@@ -10,6 +10,7 @@
 	import { labelsOf, summaryTexts } from "#lib/editor/fold-summary.ts";
 	import type { FoldStore } from "#lib/editor/fold.svelte.ts";
 	import type { SyntaxRegistry } from "#lib/syntax/registry.ts";
+	import { displayOf } from "./display.ts";
 	import { debounce, PREVIEW_DELAY_MS } from "./debounce.ts";
 	import type { PublicFolds } from "./public-folds.svelte.ts";
 	import { collapsedIndices, previewRows, shownText } from "./rows.ts";
@@ -33,6 +34,9 @@
 		/** The protocol's Yjs text. */
 		ytext: Y.Node;
 		registry: SyntaxRegistry;
+		/** The page's locale and the protocol's time zone, for what the plugins show. */
+		locale: string;
+		timeZone: string;
 		/** The page's fold state, shared with the editing panes. */
 		folds: FoldStore;
 		/** The fold state of the public view. */
@@ -49,6 +53,8 @@
 		protocolId,
 		ytext,
 		registry,
+		locale,
+		timeZone,
 		folds,
 		publicFolds,
 		publicView,
@@ -99,7 +105,10 @@
 			publicView ? [...publicFolds.starts] : snapshot.starts,
 		),
 	);
-	const rows = $derived(previewRows(shown, registry, collapsed));
+	const display = $derived(
+		displayOf(registry, { locale, timeZone, inApp: !publicView }),
+	);
+	const rows = $derived(previewRows(shown, registry, collapsed, display));
 
 	/** Collapses or expands one foldable heading, in the public view or in the editing panes. */
 	function toggle(start: number, isCollapsed: boolean): void {

@@ -15,6 +15,8 @@ const outcomes = vi.hoisted(() => ({
 	submitted: [] as string[],
 	// What the next submit rejects with, if anything (a refused enable answers with the typed error).
 	rejection: undefined as unknown,
+	// The answer of a plugin's disable form (a refusal of another plugin), by plugin.
+	disabled: {} as Record<string, { refused: string }>,
 	// The settings saved, in order, and the issues the next save answers with.
 	saves: [] as { id: string; patch: Record<string, unknown> }[],
 	saveIssues: [] as { path: string; message: string }[],
@@ -31,6 +33,9 @@ vi.mock("#lib/remote/plugins.remote.ts", () => {
 				id: {
 					as: (type: string, value: string) => ({ type, name: "id", value }),
 				},
+				force: {
+					as: (type: string, value: string) => ({ type, name: "force", value }),
+				},
 			},
 			// As SvelteKit's: the submit event goes to the callback instead of the server.
 			enhance: (callback: (instance: unknown) => unknown) => ({
@@ -42,7 +47,10 @@ vi.mock("#lib/remote/plugins.remote.ts", () => {
 					void callback({
 						element: form,
 						submit: () => {
-							outcomes.submitted.push(String(new FormData(form).get("id")));
+							const sent = new FormData(form);
+							outcomes.submitted.push(
+								[sent.get("id"), ...sent.getAll("force")].join(" "),
+							);
 							const answer =
 								outcomes.rejection === undefined
 									? Promise.resolve(true)
@@ -61,7 +69,7 @@ vi.mock("#lib/remote/plugins.remote.ts", () => {
 	});
 	return {
 		enable: keyed({}),
-		disable: keyed({}),
+		disable: keyed(outcomes.disabled),
 		purge: keyed(outcomes.purge),
 		saveGlobalSettings: async (input: {
 			id: string;
@@ -289,6 +297,34 @@ describe("the plugin admin page", () => {
 		await button.click();
 		await dialog.getByRole("button", { name: "Disable plugin" }).click();
 		await expect.poll(() => outcomes.submitted).toEqual(["fixture:gamma"]);
+	});
+
+	it("shows why another plugin refuses a disable, and lets the admin disable it anyway", async () => {
+		outcomes.disabled["fixture:gamma"] = { refused: "Beta needs its data" };
+		outcomes.submitted.length = 0;
+		try {
+			const screen = await render(WithConfirmations, {
+				component: Page,
+				data: { epoch: 3, plugins, settings: {} },
+			});
+			await expect
+				.element(screen.getByRole("alert"))
+				.toHaveTextContent("Another plugin objects: Beta needs its data");
+			await expectNoAxeViolationsInBothThemes(screen.container);
+			await screen
+				.getByRole("button", { name: "Disable anyway: Gamma reports" })
+				.click();
+			const dialog = screen.getByRole("dialog");
+			await expect
+				.element(dialog.getByText("Beta needs its data"))
+				.toBeVisible();
+			await dialog.getByRole("button", { name: "Disable plugin" }).click();
+			await expect
+				.poll(() => outcomes.submitted)
+				.toEqual(["fixture:gamma yes"]);
+		} finally {
+			delete outcomes.disabled["fixture:gamma"];
+		}
 	});
 
 	it("warns that optional plugins will degrade before disabling a plugin they use", async () => {

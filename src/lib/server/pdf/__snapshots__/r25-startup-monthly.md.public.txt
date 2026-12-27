@@ -33,9 +33,9 @@ tags: [pricing]
 The new price takes effect for all new contracts from 1 August.
 </code></pre>
 <ul>
-<li>Update the pricing page</li>
-<li>Prepare the funding deck</li>
-<li>Tell existing customers about the change</li>
+<li><span class="task-status" data-icon="square-half">In progress</span> Update the pricing page</li>
+<li><span class="task-status" data-icon="square">Open</span> Prepare the funding deck</li>
+<li><span class="task-status" data-icon="square">Open</span> Tell existing customers about the change</li>
 </ul>
 
 </section>

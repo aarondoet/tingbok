@@ -905,7 +905,6 @@ export interface SlotProps {
 	"settings.user": NoSlotProps;
 	/** The control of a setting (see `ui.settingWidget`). */
 	[settingWidget: `settings.widget:${string}`]: SettingWidgetProps;
-	"pdf.section": NoSlotProps;
 	/** The end of the documentation's sidebar. */
 	"docs.sidebar": NoSlotProps;
 	/** The header of the public pages. */

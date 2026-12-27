@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { PluginId, PluginManifest } from "@tingbok/plugin-sdk";
+import { HookAbort } from "@tingbok/plugin-sdk";
 import { asc, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { configFor } from "../../../tests/helpers/db.ts";
@@ -86,6 +87,7 @@ function harness() {
 	const { db, close } = connect(dbConnectionOptions(config.db), 1);
 	const published: number[] = [];
 	const hooks: string[] = [];
+	const asked: string[] = [];
 	const refreshed = vi.fn(async () => undefined);
 	const closed: PluginId[] = [];
 	const provisioned: PluginId[] = [];
@@ -103,6 +105,9 @@ function harness() {
 		provision: async (id, folder) => {
 			provisioned.push(id);
 			return provisionPlugin(config, id, folder);
+		},
+		ask: async (name, pluginId) => {
+			asked.push(`${name} ${pluginId}`);
 		},
 		hook: async (name, pluginId) => {
 			hooks.push(`${name} ${pluginId}`);
@@ -129,6 +134,7 @@ function harness() {
 		close,
 		published,
 		hooks,
+		asked,
 		refreshed,
 		closed,
 		provisioned,
@@ -208,6 +214,50 @@ describe("plugin enablement commands", () => {
 			});
 			expect(result).toEqual({ epoch: before, cascade: [] });
 			expect(h.published).toEqual([before]);
+		} finally {
+			await h.close();
+		}
+	});
+
+	it("asks the other plugins first, and changes nothing when one refuses, unless the admin insists", async () => {
+		const h = harness();
+		try {
+			const refusing = {
+				...h.deps,
+				ask: async () => {
+					throw new HookAbort((() => "Not on a Sunday") as never);
+				},
+			};
+			const refusal = { code: "hook-aborted", refusal: "Not on a Sunday" };
+			await expect(
+				enablePlugin(refusing, { id: "fixture:alpha", actor: admin }),
+			).rejects.toMatchObject(refusal);
+			expect(h.provisioned).toEqual([]);
+			await enablePlugin(h.deps, { id: "fixture:alpha", actor: admin });
+			await expect(
+				disablePlugin(refusing, { id: "fixture:alpha", actor: admin }),
+			).rejects.toMatchObject(refusal);
+			expect(h.published).toEqual([1]);
+			await disablePlugin(refusing, {
+				id: "fixture:alpha",
+				actor: admin,
+				force: true,
+			});
+			expect(h.published).toEqual([1, 2]);
+			await enablePlugin(h.deps, { id: "fixture:alpha", actor: admin });
+			await disablePlugin(h.deps, { id: "fixture:alpha", actor: admin });
+			expect(h.asked).toEqual([
+				"plugin.enable fixture:alpha",
+				"plugin.enable fixture:alpha",
+				"plugin.disable fixture:alpha",
+			]);
+			// A failure that is no refusal is not turned into one.
+			await expect(
+				enablePlugin(
+					{ ...h.deps, ask: () => Promise.reject(new Error("boom")) },
+					{ id: "fixture:alpha", actor: admin },
+				),
+			).rejects.toThrow("boom");
 		} finally {
 			await h.close();
 		}

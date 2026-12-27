@@ -77,9 +77,18 @@ export interface ArchiveDenial {
 	reason: I18nKey;
 }
 
-/** What a `person.resolve-extra` handler returns: a badge for the person card. */
+/**
+ * What a `person.resolve-extra` handler returns: a badge on the person's card, which only managers of the
+ * people directory see. The label is shown in the reader's language, with `text` as its value.
+ */
 export interface PersonBadge {
 	label: I18nKey;
+	text?: string;
+}
+
+/** A person's badge as the card and `PersonChip` (`badges`) show it. */
+export interface PersonBadgeView {
+	label: string;
 	text?: string;
 }
 

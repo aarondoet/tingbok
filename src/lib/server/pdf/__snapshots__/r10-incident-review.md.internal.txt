@@ -43,9 +43,9 @@ tags: [operations]
 Certificate expiry alerts go to the on-call channel with a 30-day warning.
 </code></pre>
 <ul>
-<li>Re-enable the renewal job and add an alert test</li>
-<li>Write the runbook for the load balancer</li>
-<li>Post the summary to the status page</li>
+<li><span class="task-status" data-icon="square">Open</span> Re-enable the renewal job and add an alert test</li>
+<li><span class="task-status" data-icon="square">Open</span> Write the runbook for the load balancer</li>
+<li><span class="task-status" data-icon="square-check">Done</span> Post the summary to the status page</li>
 </ul>
 
 </section>

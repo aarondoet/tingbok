@@ -239,6 +239,7 @@ ctx.hooks.before("protocol.create", (_payload, context) => {
 | `protocol.publish` | before, after | publishing: `before` after the lint gate and before the status moves to `publishing` (a veto ends the publish, the protocol stays a draft); `after` in the commit of the publish | `protocolId`, `typeId`. The todos and motions plugins clear the draft flag of the protocol's items in their `after` handlers |
 | `protocol.unpublish` | before, after | unpublishing | `protocolId`, `typeId`. Handlers flag the protocol's items as drafts again |
 | `export.publish.extra` | before | publishing, when the PDFs are rendered | `protocolId`, `typeId`, `extras`: push `{ kind, filename, html }` entries; each page is printed under the export's content security policy (no script, no network) and stored as a public export of the given `kind` in the publish commit |
+| `export.pdf.section` | collect | every PDF export of a protocol | `protocolId`, `typeId`, `version` (`public` or `internal`), `locale`; answer with a list of `{ id, title?, html }`. Templates print the sections as `sections`, the built-in one after the agenda. The page runs no script and loads nothing from the network. Escape what comes from users, and show internal parts only when `version` is `internal` |
 | `protocol.delete` | before, after | deleting a protocol | `protocolId`, `typeId` |
 | `document.before-store` | before | every update a person sends to the editor (not the server's own edits, such as the indexer's IDs) | `protocolId`, `typeId`, `text` (the text the update would produce). A patched `text` is stored as a further edit by the server; `HookAbort` refuses the update, which then stays unsaved in the editor |
 | `document.indexed` | after | the end of an indexing run | `protocolId`, `typeId`, `upToId` |
@@ -248,9 +249,14 @@ ctx.hooks.before("protocol.create", (_payload, context) => {
 | `attachment.delete` | after | removing an attachment | `protocolId`, `attachmentId` |
 | `settings.changed` | after | a plugin's settings change in a scope, in the transaction that stores them; the outbox event is `core:settings.changed` | `pluginId`, `scope` (`global`, `user` or `meetingType`), `scopeId?`, `changed` (the names of the keys, never their values). A plugin receives it for its own settings and those of the plugins it declares as dependencies |
 | `protocol.badges` | collect | the protocol page (for the signed-in reader) and the public page (for the anonymous actor, since that page is the same for everyone), on every view | `protocolId`, `typeId`, `actor`; answer with a list of `{ label, tone, protocolId? }`: `label` is the whole meaning in the reader's language, `tone` (`neutral`, `success`, `warning`) only supports it. Core renders the badges under the title on the server. For `protocolId`, core adds a link with that protocol's public label only when the reader may read it there. A badge is public metadata, never internal text; keep the handler quick |
+| `auth.login` | before, after | a sign-in: `before` ahead of the session (`HookAbort` refuses it, and the sign-in page shows your message), `after` once it exists | `userId` |
+| `plugin.enable` | before, after | an admin enabling a plugin; `HookAbort` refuses it | `pluginId` |
+| `plugin.disable` | before, after | an admin disabling a plugin. After a refusal the admin sees your message and can disable the plugin anyway. A plugin is not asked about itself | `pluginId` |
 | `time.timezone` | resolve | `getTimezone()` | `protocolId?`, `typeId?`, `userId?`; return an IANA zone, or nothing to leave it to the next handler and the instance zone |
 | `seo.head` | wrap | the head of a public page, and of the start and the sign-in page of the app | `page` (`protocol`, `plugin-page` or `app-page`), `locale`; call `next()` and return its head with your changes, such as `links` to a feed (`rel: "alternate"`, a media type, an absolute address and a title). Core checks the result and uses its own head when it is invalid. Whether a page is indexed is not part of it |
 | `seo.indexing-changed` | after | a change of a search-engine setting: a protocol's, a meeting type's or the site's | `scope` (`protocol`, `type` or `settings`), `id?` |
+
+**Nobody is locked out by a mistake.** At `auth.login` and `plugin.disable` only a `HookAbort` refuses. A `before` handler that fails there in another way, or takes too long, is logged and skipped.
 
 **Other plugins' events.** A plugin observes an event another plugin emits with `ctx.hooks.after("<ns>:<name>/<event>", handler)`, through the same outbox delivery. It may observe its own events and those of the plugins it declares as dependencies (required, optional or recommended); any other event is refused when the plugin starts. The producer types its payload by augmenting `PluginEvents`.
 
@@ -581,6 +587,16 @@ syntax: {
 ```
 
 `description` is a message, `example` is the Markdown someone would write, and `shorthand` is an optional line for a block type that has an `abbreviation`. The fields are read from the schema. Mark a field that only the app writes with `v.metadata({ undocumented: true })`, and it stays out of the list.
+
+## What readers see of your syntax
+
+These fields of a `syntax` contribution work wherever a protocol is shown: the preview, the read-only pages and the PDF.
+
+- **`checkboxStates`** add statuses to task lines: `{ char: ">", status: "deferred", label: m.deferred, icon: "clock" }` makes `- [>] Call Max` a task that starts with the icon and the label. The PDF prints the label alone.
+- **`identity.resolve(id)`** answers what stands for a reference `[[ID]]` of your namespace, usually `referenceLink(id, href)` from the SDK. Without an answer the reference stays as written. It only knows the ID, for every reader alike, so do not put anything confidential into it. On the public page and in the PDF a link into the app is shown as its text, because the reader may have no account.
+- **`transforms`** are passes over the parsed text, for example for a total that a block shows. They get a copy: the text never changes, and `ctx.protocols.readTree` does not see them. Your `index` handler does. A pass may change what the top-level nodes hold, but not add, remove, move or retype top-level nodes. In the public version the tree holds the public parts only.
+
+What fails here is logged and left out, and the protocol is shown without it.
 
 ## Lint rules
 

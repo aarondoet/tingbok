@@ -30,9 +30,9 @@ tags: [insurance, safety]
 Every walk above 1,500 metres needs a qualified leader and a written risk assessment.
 </code></pre>
 <ul>
-<li>Wait for the insurer's answer</li>
-<li>Print the walk leaflets</li>
-<li>Book the cabin for the autumn weekend</li>
+<li><span class="task-status" data-icon="clock">Waiting</span> Wait for the insurer's answer</li>
+<li><span class="task-status" data-icon="square">Open</span> Print the walk leaflets</li>
+<li><span class="task-status" data-icon="square">Open</span> Book the cabin for the autumn weekend</li>
 </ul>
 
 </section>

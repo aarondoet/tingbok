@@ -4,6 +4,8 @@
  * a fake pool (the Chromium pool has its own tests); the policy answers the two permissions the export
  * checks.
  */
+import { displayOf } from "#lib/editor/preview/display.ts";
+import { createSyntaxRegistry } from "#lib/syntax/registry.ts";
 import { isHttpError } from "@sveltejs/kit";
 import * as Y from "@y/y";
 import { Readable } from "node:stream";
@@ -130,6 +132,7 @@ const deps: PluginPdfDeps = {
 	pool: { render: async () => PDF },
 	attachments: () => ({ read: async () => undefined }),
 	parseOptions: BLOCK_OPTIONS as never,
+	display: (context) => displayOf(createSyntaxRegistry([]), context),
 	clock: () => Temporal.Instant.from("2027-01-02T10:00:00Z"),
 	template: async () => ({ template: DEFAULT_TEMPLATE, version: 1 }),
 	timeZone: async () => "UTC",

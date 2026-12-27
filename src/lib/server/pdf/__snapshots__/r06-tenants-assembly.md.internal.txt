@@ -33,8 +33,8 @@ tags: [repairs, lift]
 We ask the landlord in writing for a fixed repair date and a daily update until it is done.
 </code></pre>
 <ul>
-<li>Write the letter to the landlord</li>
-<li>Collect signatures for the letter</li>
+<li><span class="task-status" data-icon="square">Open</span> Write the letter to the landlord</li>
+<li><span class="task-status" data-icon="square">Open</span> Collect signatures for the letter</li>
 </ul>
 
 </section>

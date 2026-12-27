@@ -101,6 +101,7 @@ describe("PeoplePage", () => {
 		await expect.element(screen.getByText("jane@example.org")).toBeVisible();
 		await expect.element(screen.getByText("Linked account: u-1")).toBeVisible();
 		await expect.element(screen.getByText("Executive (chair)")).toBeVisible();
+		await expect.element(screen.getByText("Desk: 12")).toBeVisible();
 		await screen.getByRole("button", { name: "Edit" }).click();
 		await screen
 			.getByRole("region", { name: /^Person P-/ })

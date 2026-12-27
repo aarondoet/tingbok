@@ -67,6 +67,15 @@ const SUBJECT_FIELD: Partial<Record<keyof CoreHookPoints, string>> = {
 	"settings.changed": "pluginId",
 };
 
+/**
+ * The `before` points that go on when a handler crashes or takes too long: only a deliberate `HookAbort` refuses
+ * them. A broken plugin could otherwise keep everybody out, or keep an admin from switching it off.
+ */
+const OPEN_POINTS: ReadonlySet<PointKey> = new Set([
+	"auth.login",
+	"plugin.disable",
+]);
+
 /** The modes of every core point (the SDK types them; this table is what the engine checks at runtime). */
 export const CORE_MODES: Record<keyof CoreHookPoints, readonly HookMode[]> = {
 	"protocol.create": ["before", "after"],
@@ -89,6 +98,7 @@ export const CORE_MODES: Record<keyof CoreHookPoints, readonly HookMode[]> = {
 	"rule.action": ["after"],
 	"export.pdf.context": ["before"],
 	"export.pdf.block": ["wrap"],
+	"export.pdf.section": ["collect"],
 	"export.publish.extra": ["before"],
 	"time.timezone": ["resolve"],
 	"webhook.dispatch": ["before"],
@@ -491,8 +501,26 @@ export function createHookEngine<Tx>(deps: HookEngineDeps<Tx>) {
 	): Promise<Record<string, unknown>> {
 		let current = payload;
 		for (const reg of active(point, "before")) {
+			// A plugin has no say in its own disabling.
+			if (point === "plugin.disable" && reg.owner === payload.pluginId) {
+				continue;
+			}
 			const snapshot = Object.freeze({ ...current });
-			const patch = await guarded(reg, () => reg.handler(snapshot, context));
+			let patch: unknown;
+			try {
+				patch = await guarded(reg, () => reg.handler(snapshot, context));
+			} catch (error) {
+				if (error instanceof HookAbort || !OPEN_POINTS.has(point)) throw error;
+				log.error(
+					{
+						hook: point,
+						owner: reg.owner,
+						handler: reg.id,
+						error: describe(error),
+					},
+					"A before hook failed; it is skipped, so that nobody is locked out",
+				);
+			}
 			if (patch !== undefined && patch !== null) {
 				current = { ...current, ...(patch as Record<string, unknown>) };
 			}

@@ -74,5 +74,10 @@
 	"protocol_delete_publishing": "Dieses Protokoll wird gerade veröffentlicht. Es kann danach gelöscht werden.",
 	"protocol_delete_back": "Zurück zum Protokoll",
 	"protocols_deleted": "Das Protokoll wurde gelöscht.",
-	"protocol_badges_label": "Status"
+	"protocol_badges_label": "Status",
+	"task_status_open": "Offen",
+	"task_status_in_progress": "In Arbeit",
+	"task_status_waiting": "Wartet",
+	"task_status_resolved": "Erledigt",
+	"task_status_cancelled": "Verworfen"
 }

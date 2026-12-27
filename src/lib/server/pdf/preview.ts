@@ -3,6 +3,8 @@
  * edited. It reads no protocol, so it needs no confidentiality check; the result is the page that
  * Chromium would print (the editor shows it in a sandboxed frame).
  */
+import { displayOf } from "#lib/editor/preview/display.ts";
+import { createSyntaxRegistry } from "#lib/syntax/registry.ts";
 import type { Database } from "../db/client.ts";
 import type { CoreHooks } from "../hook-points.ts";
 import { checkTemplate, renderExport, type PdfTemplate } from "./render.ts";
@@ -22,6 +24,7 @@ The treasurer reported on the budget for the next year.
 
 - Income is stable
 - Costs rise by 3 %
+- [x] Order the new printer
 
 \`\`\`internal
 ---
@@ -54,6 +57,7 @@ export async function previewTemplate(input: {
 	texts: Pick<PdfTemplate, "html" | "css" | "header" | "footer">;
 	generatedAt: string;
 	lang: string;
+	timeZone: string;
 }): Promise<PreviewResult> {
 	const problem = checkTemplate(input.texts);
 	if (problem) return { ok: false, ...problem };
@@ -75,6 +79,11 @@ export async function previewTemplate(input: {
 			},
 			type: { id: "sample", name: "Sample", shortName: "SMP" },
 			template: { ...input.texts, assets },
+			display: displayOf(createSyntaxRegistry([]), {
+				locale: input.lang,
+				timeZone: input.timeZone,
+				inApp: false,
+			}),
 			attachments: { read: async () => undefined },
 			hooks: input.hooks,
 			generatedAt: input.generatedAt,

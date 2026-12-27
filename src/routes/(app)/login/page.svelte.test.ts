@@ -30,6 +30,21 @@ it("offers signing in by keyboard, announces a problem, and is accessible in bot
 	await expectNoAxeViolationsInBothThemes(screen.container);
 });
 
+it("shows why a plugin refused the sign-in, as plain text", async () => {
+	const screen = await render(Page, {
+		data: {
+			redirect: "/",
+			problem: "refused",
+			reason: "Nur <b>Mitglieder</b>",
+		},
+	} as never);
+	await expect
+		.element(screen.getByRole("alert"))
+		.toHaveTextContent(
+			"Die Anmeldung ist hier nicht möglich: Nur <b>Mitglieder</b>",
+		);
+});
+
 it("shows the rate-limit notice", async () => {
 	const screen = await render(Page, {
 		data: { redirect: "/", problem: "rate-limited" },

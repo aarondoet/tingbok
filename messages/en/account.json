@@ -27,6 +27,10 @@
 		"message": "Signing in did not work. Try again, or ask an administrator if it keeps failing.",
 		"description": "Shown on the sign-in page after signing in at the identity provider failed or was cancelled"
 	},
+	"login_refused": {
+		"message": "You cannot sign in here: {$reason}",
+		"description": "Shown on the sign-in page when a plugin refused the sign-in; the reason is that plugin's text"
+	},
 	"login_rate_limited": {
 		"message": "Too many sign-in attempts. Wait a few seconds and try again.",
 		"description": "Shown on the sign-in page when sign-in attempts from this address came too quickly"

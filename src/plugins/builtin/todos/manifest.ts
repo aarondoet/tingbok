@@ -1,4 +1,4 @@
-import { definePlugin } from "@tingbok/plugin-sdk";
+import { definePlugin, referenceLink } from "@tingbok/plugin-sdk";
 import * as v from "valibot";
 import { m } from "./i18n.gen.js";
 import {
@@ -8,6 +8,7 @@ import {
 	todosBlock,
 	TODOS_LANG,
 } from "./block.ts";
+import { todoHref } from "./labels.ts";
 
 /** A count of whole days. */
 const days = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(3650));
@@ -151,7 +152,7 @@ export const userSettings = v.object({
 
 export default definePlugin({
 	id: "builtin:todos",
-	version: "0.11.0",
+	version: "0.12.0",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,
@@ -218,6 +219,8 @@ export default definePlugin({
 				taskLines: true,
 				activation: "compile",
 				assign: async () => undefined,
+				resolve: (id) =>
+					/^T-\d+$/.test(id) ? referenceLink(id, todoHref(id)) : undefined,
 			},
 		},
 		{

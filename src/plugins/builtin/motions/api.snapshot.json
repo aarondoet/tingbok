@@ -404,7 +404,8 @@
 				"identity": {
 					"activation": "compile",
 					"assign": "function",
-					"namespace": "M"
+					"namespace": "M",
+					"resolve": "function"
 				},
 				"insert": {
 					"defaultData": {},
@@ -586,5 +587,5 @@
 		]
 	},
 	"id": "builtin:motions",
-	"version": "0.8.0"
+	"version": "0.9.0"
 }

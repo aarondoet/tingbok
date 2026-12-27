@@ -1,5 +1,6 @@
 import { error, redirect } from "@sveltejs/kit";
 import { liveSyntaxRegistry } from "#lib/plugin-runtime/syntax.ts";
+import { displayOf } from "#lib/editor/preview/display.ts";
 import { previewBlocks } from "#lib/editor/preview/render.ts";
 import { outlineOf } from "#lib/protocols/outline.ts";
 import { listAttachments } from "#lib/server/attachments/index.ts";
@@ -86,8 +87,17 @@ export const load: PageServerLoad = async ({ locals, url, params }) => {
 		version: showPublic ? "public" : "internal",
 	});
 	if (text === undefined) error(404);
+	const registry = liveSyntaxRegistry();
 	const outline = outlineOf(
-		previewBlocks(text, liveSyntaxRegistry().parseOptions),
+		previewBlocks(
+			text,
+			registry.parseOptions,
+			displayOf(registry, {
+				locale: locals.i18n.locale,
+				timeZone: await getTimezone({ protocol: { id: row.id } }),
+				inApp: true,
+			}),
+		),
 		{
 			planned: row.status === "planned",
 		},

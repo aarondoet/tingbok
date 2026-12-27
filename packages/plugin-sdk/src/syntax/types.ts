@@ -252,9 +252,13 @@ export interface LintRuleDef {
 }
 
 export interface CheckboxState {
+	/** The character between the brackets: `- [>] …`. */
 	char: string;
+	/** The identifier, in kebab-case. */
 	status: string;
+	/** Shown before the text of a task with this status. */
 	label: I18nKey;
+	/** Shown beside the label: a name of the SDK's icon set, or the path data of your own drawing. */
 	icon?: string;
 }
 
@@ -290,6 +294,11 @@ export interface Identity {
 	assign(ctx: SaveContext): Promise<string | undefined>;
 	/** This namespace owns every task line without an `{#id}` (core owns the status characters). */
 	taskLines?: boolean;
+	/**
+	 * What a reader sees for a reference `[[ID]]` of this namespace, such as `referenceLink(id, href)`.
+	 * `undefined` leaves the reference as written. It runs on the server and in the browser, for every
+	 * reader, so it only knows the ID: it cannot tell whether the item exists or who may see it.
+	 */
 	resolve?(id: string, ctx: Context): SyntaxNode | undefined;
 	/** `compile`: items exist only from a compile of their protocol onwards. Default `live`. */
 	activation?: "live" | "compile";
@@ -357,7 +366,12 @@ export interface SyntaxContribution {
 	// Lint rules
 	lintRules?: LintRuleDef[];
 
-	// Post-parse passes: aggregates
+	/**
+	 * Post-parse passes, such as a total that a block shows. They change a copy of the tree that is displayed
+	 * (the preview, the read-only pages, the PDF) or given to `index`; the text never changes. A pass may
+	 * change what the top-level nodes hold, but not add, remove, move or retype top-level nodes. For the
+	 * public version the tree holds the public parts only.
+	 */
 	transforms?: ((tree: SyntaxRoot, ctx: Context) => void)[];
 }
 

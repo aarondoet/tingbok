@@ -117,7 +117,7 @@ secrets:
 
 ## Enabling a plugin
 
-A plugin you add starts disabled, on a new installation as on an existing one. An admin enables it on the plugin administration page, `<PUBLIC_URL>/admin/plugins`, which also shows why a plugin cannot run, such as a missing dependency. The choice is stored in the database, so it survives rebuilds and upgrades.
+A plugin you add starts disabled, on a new installation as on an existing one. An admin enables it on the plugin administration page, `<PUBLIC_URL>/admin/plugins`, which also shows why a plugin cannot run, such as a missing dependency. The choice is stored in the database, so it survives rebuilds and upgrades. Another plugin can object to a change and gives its reason; if it objects to disabling a plugin, **Disable anyway** does it regardless.
 
 The plugins that come with Tingbok are different: a new installation enables them at its first start. One that a later release adds starts disabled.
 

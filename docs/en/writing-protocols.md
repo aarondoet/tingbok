@@ -70,7 +70,7 @@ A task line is a todo. The character in the brackets is its status, and the brac
 - [x] Book the room
 ```
 
-Quote a value that contains a space. The [cheat sheet](cheat-sheet.md#todo-statuses) lists the statuses.
+Quote a value that contains a space. The [cheat sheet](cheat-sheet.md#todo-statuses) lists the statuses. Where the protocol is read, a todo starts with its status in words.
 
 ## Names, tags and references
 
@@ -78,7 +78,7 @@ Quote a value that contains a space. The [cheat sheet](cheat-sheet.md#todo-statu
 | --- | --- |
 | `@anna` | A person or a group of people, by handle. |
 | `#finances` | A tag. Inside a block it is one of the block's tags. |
-| `[[T-17]]` | A link to a todo, a motion or a meeting, without changing it. |
+| `[[T-17]]` | A reference to a todo, a motion or a meeting, without changing it. In the app, a todo or a motion becomes a link. |
 
 ## Numbers and later protocols
 

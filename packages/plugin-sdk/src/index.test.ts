@@ -36,6 +36,7 @@ it("exports the authoring helpers and runtime values", () => {
 			"grantFor",
 			"parseOutboundPolicy",
 			"readOutboundPolicy",
+			"referenceLink",
 			"satisfiesRange",
 			"summarySection",
 			"summaryText",

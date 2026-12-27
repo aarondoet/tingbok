@@ -7,7 +7,7 @@ import { votesSchema } from "./block.ts";
 import { isWeighted, legacyToRule, populationsOf } from "./category.ts";
 import { votesText } from "./labels.ts";
 import manifest from "./manifest.ts";
-import { syntaxContributions } from "@tingbok/plugin-sdk";
+import { referenceLink, syntaxContributions } from "@tingbok/plugin-sdk";
 import * as schema from "./schema.ts";
 import { sheetPage } from "./sheet.ts";
 import { comparePlaces } from "./view.ts";
@@ -141,5 +141,18 @@ describe("the plugin's declarations", () => {
 			}
 		});
 		expect(tables.flatMap((table) => table.indexes).length).toBeGreaterThan(0);
+	});
+});
+
+describe("a reference to a motion", () => {
+	it("is a link to the motion's page; what is no motion's ID stays as written", () => {
+		const { identity } = syntaxContributions(manifest).find(
+			({ lang }) => lang === "motion",
+		)!;
+		const context = { locale: "en", timeZone: "UTC" };
+		expect(identity!.resolve!("M-4", context)).toEqual(
+			referenceLink("M-4", "/x/builtin/motions/M-4"),
+		);
+		expect(identity!.resolve!("M-", context)).toBeUndefined();
 	});
 });

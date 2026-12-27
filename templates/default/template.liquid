@@ -18,4 +18,12 @@
 {{ item.html | raw }}
 </section>
 {%- endfor %}
+{%- for section in sections %}
+<section class="plugin-section">
+{%- if section.title %}
+<h2>{{ section.title }}</h2>
+{%- endif %}
+{{ section.html | raw }}
+</section>
+{%- endfor %}
 </main>

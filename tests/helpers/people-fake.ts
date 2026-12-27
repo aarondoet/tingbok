@@ -132,6 +132,7 @@ export function createPeopleFake() {
 				if (!p) return null;
 				return {
 					...p,
+					badges: [{ label: "Desk", text: "12" }],
 					groups: groups
 						.filter((g) =>
 							g.members.some((member) => member.personId === p.personId),

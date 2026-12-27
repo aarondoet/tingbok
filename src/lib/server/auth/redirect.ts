@@ -21,7 +21,8 @@ export function returnPath(value: unknown): string {
 }
 
 /**
- * What the sign-in page explains: signing in did not complete (`failed`, `rate-limited`), or the
+ * What the sign-in page explains: signing in did not complete (`failed`, `rate-limited`, or `refused` by a
+ * plugin, whose reason is in `LOGIN_REFUSED_COOKIE`), or the
  * session ended because the provider no longer confirms the user (`session-ended`) or could not be
  * reached for too long (`session-expired`), or it ended earlier for a reason that is no longer known
  * (`signed-out`).
@@ -29,16 +30,35 @@ export function returnPath(value: unknown): string {
 export type LoginProblem =
 	| "failed"
 	| "rate-limited"
+	| "refused"
 	| "session-ended"
 	| "session-expired"
 	| "signed-out";
 
 const PROBLEMS: ReadonlySet<string> = new Set([
 	"rate-limited",
+	"refused",
 	"session-ended",
 	"session-expired",
 	"signed-out",
 ]);
+
+/** Holds the reason a plugin gave for refusing a sign-in, until the sign-in page has shown it. */
+export const LOGIN_REFUSED_COOKIE = "tingbok.login-refused";
+
+/** The longest reason the cookie takes: a browser refuses cookies above 4 KB, and the text is encoded. */
+export const MAX_REFUSAL = 300;
+
+/** The cookie's attributes: only the sign-in page reads it, and only right after the refusal. */
+export function loginRefusedOptions(secure: boolean) {
+	return {
+		path: "/login",
+		httpOnly: true,
+		sameSite: "lax",
+		secure,
+		maxAge: 60,
+	} as const;
+}
 
 /** The sign-in page, returning to `to` afterwards, with a problem to show. */
 export function loginPath(to: string, problem?: LoginProblem): string {

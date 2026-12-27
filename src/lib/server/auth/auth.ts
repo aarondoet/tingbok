@@ -18,7 +18,7 @@ import {
 	LOCALE_COOKIE,
 	localeCookieOptions,
 } from "../i18n.ts";
-import { emitLogin, type LoginListener } from "./events.ts";
+import { emitLogin, type LoginGate, type LoginListener } from "./events.ts";
 import {
 	createGroups,
 	GROUPS_PROVIDER_ID,
@@ -26,7 +26,13 @@ import {
 	tokenCipher,
 } from "./groups.ts";
 import { createProvider } from "./provider.ts";
-import { returnPath } from "./redirect.ts";
+import {
+	LOGIN_REFUSED_COOKIE,
+	loginPath,
+	loginRefusedOptions,
+	MAX_REFUSAL,
+	returnPath,
+} from "./redirect.ts";
 
 /** The provider id, part of the redirect URI `<PUBLIC_URL>/api/auth/callback/oidc`. */
 export const PROVIDER_ID = GROUPS_PROVIDER_ID;
@@ -92,6 +98,8 @@ type AuthOptions = {
 	db: Database;
 	/** Receives every successful sign-in; by default the `auth.login` hook. */
 	onLogin?: LoginListener;
+	/** Asks the plugins before a session is created; the reason of the one that refuses, in a language. */
+	refuseLogin?: LoginGate;
 	/** The locales a new user's language is chosen from (default: the available locales). */
 	locales?: string[];
 	log?: Pick<Logger, "debug" | "info" | "warn" | "error">;
@@ -103,6 +111,7 @@ export function createAuth({
 	config,
 	db,
 	onLogin = emitLogin,
+	refuseLogin = async () => undefined,
 	locales,
 	log = logger,
 	groups: groupOptions = {},
@@ -179,6 +188,20 @@ export function createAuth({
 			},
 			session: {
 				create: {
+					// A plugin may refuse the sign-in. The sign-in page shows its reason, which travels in a
+					// cookie: in the address, anybody could put a text of their own on the page.
+					before: async (session, ctx) => {
+						const locale = anonymousLocale(new Headers(ctx?.headers), locales);
+						const reason = await refuseLogin(session.userId, locale);
+						if (reason === undefined || ctx === null)
+							return reason === undefined;
+						ctx.setCookie(
+							LOGIN_REFUSED_COOKIE,
+							reason.slice(0, MAX_REFUSAL),
+							loginRefusedOptions(secure),
+						);
+						throw ctx.redirect(loginPath("/", "refused"));
+					},
 					// Sessions are created only by signing in.
 					after: async (session) => {
 						await onLogin({ userId: session.userId, sessionId: session.id });

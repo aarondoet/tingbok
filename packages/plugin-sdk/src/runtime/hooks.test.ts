@@ -268,6 +268,36 @@ describe("before hooks", () => {
 		);
 	});
 
+	it("skips a failing handler where refusing would lock people out, and still takes a refusal", async () => {
+		const { engine, log } = setup({ timeoutMs: 5 });
+		const asked = vi.fn();
+		engine.hooksFor(A).before("auth.login", () => {
+			throw new Error("boom");
+		});
+		engine.hooksFor(A).before("auth.login", () => new Promise(() => {}));
+		engine.hooksFor(B).before("auth.login", asked);
+		await engine.run("auth.login", { userId: "u" });
+		expect(asked).toHaveBeenCalledWith({ userId: "u" }, expect.anything());
+		expect(log.error).toHaveBeenCalledTimes(2);
+		engine.hooksFor(B).before("auth.login", () => {
+			throw new HookAbort(reason);
+		});
+		await expect(
+			engine.run("auth.login", { userId: "u" }),
+		).rejects.toBeInstanceOf(HookAbort);
+	});
+
+	it("does not ask a plugin about its own disabling", async () => {
+		const { engine } = setup();
+		const own = vi.fn();
+		const other = vi.fn();
+		engine.hooksFor(A).before("plugin.disable", own);
+		engine.hooksFor(B).before("plugin.disable", other);
+		await engine.run("plugin.disable", { pluginId: A });
+		expect(own).not.toHaveBeenCalled();
+		expect(other).toHaveBeenCalledTimes(1);
+	});
+
 	it("fails the operation when a handler times out", async () => {
 		const { engine } = setup({ timeoutMs: 5 });
 		engine.hooksFor(A).before("protocol.delete", () => new Promise(() => {}));

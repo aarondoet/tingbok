@@ -33,9 +33,9 @@ The parental leave policy is adopted with the example from Rebekka's proposal.
 <section class="agenda-item">
 <h2>Next steps</h2>
 <ul>
-<li>Publish the remote working policy to staff</li>
-<li>Translate the leave policy</li>
-<li>Review the policy again in January</li>
+<li><span class="task-status" data-icon="square">Open</span> Publish the remote working policy to staff</li>
+<li><span class="task-status" data-icon="square">Open</span> Translate the leave policy</li>
+<li><span class="task-status" data-icon="square">Open</span> Review the policy again in January</li>
 </ul>
 
 </section>

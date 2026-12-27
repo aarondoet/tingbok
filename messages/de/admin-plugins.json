@@ -67,6 +67,9 @@
 		"message": "{$title} ist aktiviert.",
 		"description": "Confirmation after enabling a plugin"
 	},
+	"admin_plugins_disable_force": "Trotzdem deaktivieren",
+	"admin_plugins_disable_force_label": "Trotzdem deaktivieren: {$title}",
+	"admin_plugins_disable_refused": "Ein anderes Plugin widerspricht: {$reason}",
 	"admin_plugins_disabled": {
 		"message": "{$title} ist deaktiviert.",
 		"description": "Confirmation after disabling a plugin"

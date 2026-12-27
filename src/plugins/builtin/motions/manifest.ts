@@ -1,4 +1,4 @@
-import { definePlugin } from "@tingbok/plugin-sdk";
+import { definePlugin, referenceLink } from "@tingbok/plugin-sdk";
 import * as v from "valibot";
 import {
 	COMPACT_VOTES,
@@ -51,7 +51,7 @@ export const typeSettings = v.object({
 
 export default definePlugin({
 	id: "builtin:motions",
-	version: "0.8.0",
+	version: "0.9.0",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,
@@ -97,6 +97,10 @@ export default definePlugin({
 				namespace: "M",
 				activation: "compile",
 				assign: async () => undefined,
+				resolve: (id) =>
+					/^M-\d+$/.test(id)
+						? referenceLink(id, `/x/builtin/motions/${id}`)
+						: undefined,
 			},
 			docs: {
 				description: m.docs_motion,

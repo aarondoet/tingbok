@@ -20,6 +20,10 @@
 		<Alert kind="warning" role="alert">{m.login_session_expired()}</Alert>
 	{:else if data.problem === "signed-out"}
 		<Alert kind="warning" role="alert">{m.login_signed_out()}</Alert>
+	{:else if data.problem === "refused"}
+		<Alert kind="danger" role="alert">
+			{m.login_refused({ reason: data.reason! })}
+		</Alert>
 	{:else if data.problem === "failed"}
 		<Alert kind="danger" role="alert">{m.login_failed()}</Alert>
 	{/if}

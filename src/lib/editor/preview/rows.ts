@@ -14,6 +14,7 @@ import {
 } from "#lib/editor/fold-model.ts";
 import { redactInternal } from "#lib/syntax/access.ts";
 import type { SyntaxRegistry } from "#lib/syntax/registry.ts";
+import type { Display } from "./display.ts";
 import { previewBlocks, type PreviewBlock } from "./render.ts";
 
 /** One block of the preview, with its folding. */
@@ -40,14 +41,16 @@ export function shownText(text: string, publicView: boolean): string {
 
 /**
  * The rows of the preview. `collapsed` holds the indices of the collapsed headings in the shown text
- * (the editing panes' fold state converted to indices, or the public view's own state).
+ * (the editing panes' fold state converted to indices, or the public view's own state). `display` prepares
+ * the blocks for the reader.
  */
 export function previewRows(
 	text: string,
 	registry: SyntaxRegistry,
 	collapsed: ReadonlySet<number>,
+	display?: Display,
 ): PreviewRow[] {
-	const blocks = previewBlocks(text, registry.parseOptions);
+	const blocks = previewBlocks(text, registry.parseOptions, display);
 	const projected = blocksOf(text, registry);
 	const hidden = hiddenBlocks(projected, collapsed);
 	return blocks.map((block, index) => {

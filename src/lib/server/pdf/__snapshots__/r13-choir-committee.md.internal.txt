@@ -35,8 +35,8 @@ The choir pays the full coach fare for the tour.
 </code></pre>
 <p>Members will pay half; the committee will look at a sponsor for the rest.</p>
 <ul>
-<li>Contact two accompanists</li>
-<li>Find a sponsor for the coach</li>
+<li><span class="task-status" data-icon="square">Open</span> Contact two accompanists</li>
+<li><span class="task-status" data-icon="square">Open</span> Find a sponsor for the coach</li>
 </ul>
 
 </section>

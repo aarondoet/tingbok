@@ -35,8 +35,8 @@ The rent rises by 10 % from next year.
 </code></pre>
 <p>The meeting prefers a rise of 4 % and a review in autumn.</p>
 <ul>
-<li>Send the rent letter with the 4 % proposal</li>
-<li>Order the gravel for the main path</li>
+<li><span class="task-status" data-icon="square">Open</span> Send the rent letter with the 4 % proposal</li>
+<li><span class="task-status" data-icon="square">Open</span> Order the gravel for the main path</li>
 </ul>
 
 </section>

@@ -15,6 +15,9 @@ const NAMES: Readonly<Record<string, string>> = {
 	htmlFor: "for",
 };
 
+/** The class of a task's status (`display.ts`); its icon, if it has one, is named in `data-icon`. */
+export const STATUS_CLASS = "task-status";
+
 /** The HTML attributes of an element: names mapped, class lists joined, empty values dropped. */
 export function attributesOf(
 	element: HastElement,

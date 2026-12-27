@@ -48,8 +48,8 @@ tags: [fees, membership]
 The membership fee stays at 20 EUR for the next year.
 </code></pre>
 <ul>
-<li>Publish the accounts on the members' page</li>
-<li>Invite the candidates for the next round</li>
+<li><span class="task-status" data-icon="square">Open</span> Publish the accounts on the members' page</li>
+<li><span class="task-status" data-icon="square">Open</span> Invite the candidates for the next round</li>
 </ul>
 
 </section>

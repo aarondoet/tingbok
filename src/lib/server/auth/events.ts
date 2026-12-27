@@ -1,4 +1,4 @@
-import type { Hooks } from "@tingbok/plugin-sdk";
+import { HookAbort, type Hooks } from "@tingbok/plugin-sdk";
 import { type Logger, logger } from "../log.ts";
 import type { Transaction } from "../db/client.ts";
 
@@ -23,6 +23,28 @@ export function emitLogin(
 	log: Pick<Logger, "info"> = logger,
 ): void {
 	log.info({ hook: "auth.login", ...payload }, "User signed in");
+}
+
+/** Asks whether `userId` may sign in: the reason they may not, in `locale`, or `undefined`. */
+export type LoginGate = (
+	userId: string,
+	locale: string,
+) => Promise<string | undefined>;
+
+/**
+ * The `before` step of `auth.login`: the reason of the first plugin that refuses the sign-in. A plugin that
+ * fails refuses nothing (the hook engine skips it), so it cannot keep everybody out.
+ */
+export function hookLoginGate(core: Pick<Hooks, "run">): LoginGate {
+	return async (userId, locale) => {
+		try {
+			await core.run("auth.login", { userId });
+			return undefined;
+		} catch (caught) {
+			if (!(caught instanceof HookAbort)) throw caught;
+			return caught.reason({}, { locale });
+		}
+	};
 }
 
 /** The fields of a user that `user.updated` reports. */

@@ -11,6 +11,8 @@ export function beforeNavigate(): void {}
 
 export function afterNavigate(): void {}
 
+export function onNavigate(): void {}
+
 export function invalidateAll(): Promise<void> {
 	return Promise.resolve();
 }

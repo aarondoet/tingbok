@@ -30,10 +30,10 @@ tags: [governance]
 Changes to the governance file need a two-week public comment period.
 </code></pre>
 <ul>
-<li>Fix the import regression</li>
-<li>Draft the migration guide</li>
-<li>Sponsor answer on hosting</li>
-<li>Tag release candidate 1</li>
+<li><span class="task-status" data-icon="square-half">In progress</span> Fix the import regression</li>
+<li><span class="task-status" data-icon="square">Open</span> Draft the migration guide</li>
+<li><span class="task-status" data-icon="clock">Waiting</span> Sponsor answer on hosting</li>
+<li><span class="task-status" data-icon="square-check">Done</span> Tag release candidate 1</li>
 </ul>
 
 </section>

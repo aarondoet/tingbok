@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { displayOf } from "#lib/editor/preview/display.ts";
+import { createSyntaxRegistry } from "#lib/syntax/registry.ts";
 import { DEFAULT_TEMPLATE } from "./default-template.ts";
 import {
 	checkTemplate,
@@ -24,12 +26,14 @@ type Options = { inner(payload: Payload): Promise<string> };
 function hooks(
 	blocks: Record<string, string> = {},
 	variables?: Record<string, unknown>,
+	sections: unknown[] = [],
 ) {
 	return {
 		run: async (point: string, payload: Payload, options?: Options) => {
 			if (point === "export.pdf.context") {
 				return variables ? { ...payload, variables } : payload;
 			}
+			if (point === "export.pdf.section") return sections;
 			return blocks[payload.block] ?? options!.inner(payload);
 		},
 	} as never;
@@ -47,6 +51,11 @@ function input(text: string, extra: Partial<RenderInput> = {}): RenderInput {
 		},
 		type: { id: "t1", name: "Board", shortName: "BRD" },
 		template: DEFAULT_TEMPLATE,
+		display: displayOf(createSyntaxRegistry([]), {
+			locale: "en",
+			timeZone: "UTC",
+			inApp: false,
+		}),
 		attachments: { read: async (name) => files[name] },
 		hooks: hooks(),
 		generatedAt: "2026-12-12 10:00",
@@ -101,6 +110,51 @@ describe("renderExport", () => {
 		expect(html).toContain("Internal version, not for distribution");
 		expect(header).toContain("Internal version");
 		expect(html.match(/data:image\/png/g)).toHaveLength(2);
+	});
+
+	it("prints the sections the plugins add after the agenda, and drops what is not a section", async () => {
+		const plan = { id: "acme:rooms/plan", title: "Plan <1>", html: "<b>A</b>" };
+		const { html } = await renderExport(
+			input("## One", {
+				hooks: hooks({}, undefined, [
+					[plan, { id: "", html: "no name" }, { id: "acme:rooms/x" }],
+					"no list",
+					[{ id: "acme:rooms/note", html: "<p>Untitled</p>" }],
+				]),
+			}),
+		);
+		const printed = html.slice(html.indexOf("<h2>One</h2>"));
+		expect(printed).toContain("<h2>Plan &lt;1&gt;</h2>\n<b>A</b>");
+		expect(printed).toContain("<p>Untitled</p>");
+		expect(printed.match(/<section class="plugin-section">/g)).toHaveLength(2);
+		expect(html).not.toContain("no name");
+	});
+
+	it("asks for the sections of the version and language it prints", async () => {
+		const asked: unknown[] = [];
+		await renderExport(
+			input("x", {
+				version: "internal",
+				lang: "de",
+				hooks: {
+					run: async (point: string, payload: unknown) => {
+						if (point !== "export.pdf.section") return payload;
+						asked.push(payload);
+						return [];
+					},
+				} as never,
+			}),
+		);
+		expect(asked).toEqual([
+			{ protocolId: "p1", typeId: "t1", version: "internal", locale: "de" },
+		]);
+	});
+
+	it("prints the status of a task before its text", async () => {
+		const { html } = await renderExport(input("- [x] Book the room"));
+		expect(html).toMatch(
+			/<li><span class="task-status"[^>]*>Done<\/span> Book the room<\/li>/,
+		);
 	});
 
 	it("watermarks protocols that are not published", async () => {
@@ -178,6 +232,7 @@ describe("renderExport", () => {
 		const spy = {
 			run: async (point: string, payload: Payload, options?: Options) => {
 				if (point === "export.pdf.context") return payload;
+				if (point === "export.pdf.section") return [];
 				seen.push(payload.attributes);
 				return options!.inner(payload);
 			},

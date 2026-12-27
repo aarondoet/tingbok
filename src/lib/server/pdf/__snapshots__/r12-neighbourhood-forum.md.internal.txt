@@ -30,8 +30,8 @@ tags: [garden]
 We accept the free repair offer and thank the contact in the next newsletter.
 </code></pre>
 <ul>
-<li>Print the bin calendar for the leaflets</li>
-<li>Ask the council about the shed permit</li>
+<li><span class="task-status" data-icon="square-half">In progress</span> Print the bin calendar for the leaflets</li>
+<li><span class="task-status" data-icon="square">Open</span> Ask the council about the shed permit</li>
 </ul>
 
 </section>

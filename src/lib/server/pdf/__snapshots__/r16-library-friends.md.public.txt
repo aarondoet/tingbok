@@ -34,8 +34,8 @@ The reading hour stays on Saturdays at 10:00 for the next six months.
 <h2>Volunteers</h2>
 <p>Dieter needs a replacement for the Tuesday desk from May. He will write a short handover note.</p>
 <ul>
-<li>Ask the local school for helpers</li>
-<li>Write the handover note for the Tuesday desk</li>
+<li><span class="task-status" data-icon="square">Open</span> Ask the local school for helpers</li>
+<li><span class="task-status" data-icon="square">Open</span> Write the handover note for the Tuesday desk</li>
 </ul>
 
 </section>

@@ -183,6 +183,8 @@
 					protocolId="test-protocol"
 					{ytext}
 					{registry}
+					locale="en"
+					timeZone="UTC"
 					{folds}
 					{publicFolds}
 					{publicView}

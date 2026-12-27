@@ -1,4 +1,4 @@
-import { definePlugin } from "@tingbok/plugin-sdk";
+import { definePlugin, referenceLink } from "@tingbok/plugin-sdk";
 import { m } from "./i18n.gen.js";
 
 /** Uses each extension point of the SDK once, in the smallest way that shows it works. */
@@ -11,5 +11,21 @@ export default definePlugin({
 	permissions: [
 		{ id: "example:surface.use", scope: "global", label: m.permission_use },
 	],
+	syntax: {
+		checkboxStates: [
+			{ char: "*", status: "starred", label: m.starred, icon: "star" },
+		],
+		identity: {
+			namespace: "SURFACE",
+			assign: async () => undefined,
+			resolve: (id) => referenceLink(id, `/x/example/surface#${id}`),
+		},
+		transforms: [
+			(tree) => {
+				// Counts the parts of the text for whoever reads the tree after it.
+				tree.parts = tree.children.length;
+			},
+		],
+	},
 	hookPoints: [{ name: "saved", modes: ["after"] }],
 });

@@ -125,6 +125,19 @@ export interface ProtocolBadge {
 	protocolId?: string;
 }
 
+/** A part a plugin adds to the PDF exports of a protocol. The template decides where it stands. */
+export interface PdfSection {
+	/** Names the section to templates, such as `acme:rooms/plan`: the plugin's ID and a name. */
+	id: string;
+	/** Printed escaped, as a heading. */
+	title?: string;
+	/**
+	 * The content. The page runs no script and loads nothing from the network, so an image must be a `data:`
+	 * URL. Escape what comes from users.
+	 */
+	html: string;
+}
+
 /** The hook points core exposes, with typed payloads. */
 export interface CoreHookPoints {
 	"protocol.create": HookSpec<
@@ -227,7 +240,8 @@ export interface CoreHookPoints {
 	>;
 	/**
 	 * Renders a block of a registered type for a PDF export: `inner` is core's rendering, and a
-	 * handler returns the block's HTML (it is sanitised again), or calls `next()` for core's.
+	 * handler returns the block's HTML, or calls `next()` for core's. The page runs no script and loads
+	 * nothing from the network; escape what comes from users.
 	 */
 	"export.pdf.block": HookSpec<
 		ProtocolRefPayload & {
@@ -241,13 +255,26 @@ export interface CoreHookPoints {
 		},
 		"wrap"
 	>;
+	/**
+	 * Adds sections to a PDF export: every handler answers with its list, in the order they are printed. They
+	 * may show internal parts only when `version` is `internal`. Templates get them as `sections`.
+	 */
+	"export.pdf.section": HookSpec<
+		ProtocolRefPayload & {
+			version: "public" | "internal";
+			/** The language of the export. */
+			locale: string;
+		},
+		"collect",
+		PdfSection[]
+	>;
 	/** Additional exports stored at publish. */
 	"export.publish.extra": HookSpec<
 		ProtocolRefPayload & {
 			/**
 			 * Handlers add their exports (always public): `kind` names the stored export (such as
-			 * `builtin:motions/decision:M-4`), `html` is the page body, which core sanitises and prints
-			 * with the pool, and `filename` is the download name.
+			 * `builtin:motions/decision:M-4`), `html` is the page body (no script runs and nothing loads
+			 * from the network; escape what comes from users), and `filename` is the download name.
 			 */
 			extras?: { kind: string; filename: string; html: string }[];
 		},

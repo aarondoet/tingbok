@@ -70,7 +70,7 @@ Eine Aufgabenzeile ist eine Aufgabe. Das Zeichen in den eckigen Klammern ist ihr
 - [x] Raum buchen
 ```
 
-Setze einen Wert mit Leerzeichen in Anführungszeichen. Die Status stehen im [Spickzettel](cheat-sheet.md#status-von-aufgaben).
+Setze einen Wert mit Leerzeichen in Anführungszeichen. Die Status stehen im [Spickzettel](cheat-sheet.md#status-von-aufgaben). Wo das Protokoll gelesen wird, beginnt eine Aufgabe mit ihrem Status in Worten.
 
 ## Namen, Schlagwörter und Verweise
 
@@ -78,7 +78,7 @@ Setze einen Wert mit Leerzeichen in Anführungszeichen. Die Status stehen im [Sp
 | --- | --- |
 | `@anna` | Eine Person oder Personengruppe, über ihr Handle. |
 | `#finanzen` | Ein Schlagwort. In einem Block gehört es zu den Schlagwörtern des Blocks. |
-| `[[T-17]]` | Ein Verweis auf eine Aufgabe, einen Antrag oder eine Sitzung, ohne etwas daran zu ändern. |
+| `[[T-17]]` | Ein Verweis auf eine Aufgabe, einen Antrag oder eine Sitzung, ohne etwas daran zu ändern. In der App wird daraus bei einer Aufgabe oder einem Antrag ein Link. |
 
 ## Nummern und spätere Protokolle
 

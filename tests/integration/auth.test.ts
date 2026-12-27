@@ -38,7 +38,11 @@ import {
 	CREDENTIAL_PATHS,
 	createAuth,
 } from "../../src/lib/server/auth/auth.ts";
-import type { UserEvents } from "../../src/lib/server/auth/events.ts";
+import { LOGIN_REFUSED_COOKIE } from "../../src/lib/server/auth/redirect.ts";
+import type {
+	LoginGate,
+	UserEvents,
+} from "../../src/lib/server/auth/events.ts";
 
 const database = await useTestDatabase();
 const PUBLIC_URL = "http://localhost:4173";
@@ -46,6 +50,7 @@ let mock: RunningMockOidc;
 let connection: Connection;
 let auth: Auth;
 const onLogin = vi.fn();
+const refuseLogin = vi.fn<LoginGate>(async () => undefined);
 const quietUserEvents: UserEvents = {
 	userCreated: async () => {},
 	userUpdated: async () => {},
@@ -72,6 +77,7 @@ beforeAll(async () => {
 		config,
 		db: connection.db,
 		onLogin,
+		refuseLogin,
 		locales: ["de", "en"],
 		log: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 		// The outbox needs the job queue, which these tests do not start.
@@ -252,6 +258,36 @@ describe("signing in through the OpenID Connect provider", () => {
 		});
 		expect(rows).toHaveLength(1);
 		expect(onLogin).toHaveBeenCalledTimes(2);
+	});
+
+	it("sends a visitor whom a plugin refuses back to the sign-in page with the reason, without a session", async () => {
+		mock.mock.upsertUser("rita", {
+			name: "Rita Refused",
+			email: "rita@example.org",
+			groups: [],
+		});
+		refuseLogin.mockResolvedValueOnce("Nur für Mitglieder, 100 %");
+		const cookies = await signIn("rita", {
+			acceptLanguage: "de",
+			location: "/login?error=refused",
+		});
+		const user = await connection.db.query.user.findFirst({
+			where: { email: "rita@example.org" },
+		});
+		expect(refuseLogin).toHaveBeenLastCalledWith(user!.id, "de");
+		expect(decodeURIComponent(cookies.get(LOGIN_REFUSED_COOKIE)!)).toBe(
+			"Nur für Mitglieder, 100 %",
+		);
+		expect(await sessionOf(cookies)).toBeNull();
+		expect(
+			await connection.db.query.session.findMany({
+				where: { userId: user!.id },
+			}),
+		).toEqual([]);
+		expect(onLogin).not.toHaveBeenCalled();
+		// Asked again at the next sign-in.
+		const later = await signIn("rita");
+		expect((await sessionOf(later))?.user.id).toBe(user!.id);
 	});
 
 	it("ends the session on sign-out", async () => {

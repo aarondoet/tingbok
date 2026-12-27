@@ -2,6 +2,7 @@
  * The publishing dependencies of this instance (P7-4): the database, the hook engine, the storage,
  * the PDF pool and the lint of the core syntax, resolved when a request or a job runs.
  */
+import { displayOf } from "#lib/editor/preview/display.ts";
 import { lintDirectoryFrom } from "../../plugin-runtime/directory.ts";
 import { lintOccurrencesFrom } from "../../plugin-runtime/occurrences.ts";
 import { loadPolicy } from "../permissions/index.ts";
@@ -90,6 +91,7 @@ export async function instancePublishDeps(
 				storage(),
 				row.typeId,
 			);
+			const registry = liveSyntaxRegistry();
 			const rendered = await renderExport({
 				text,
 				version,
@@ -101,7 +103,12 @@ export async function instancePublishDeps(
 				},
 				type: row.type,
 				template,
-				parseOptions: liveSyntaxRegistry().parseOptions,
+				parseOptions: registry.parseOptions,
+				display: displayOf(registry, {
+					locale,
+					timeZone: zone,
+					inApp: false,
+				}),
 				attachments: attachmentSource(database, storage(), protocolId),
 				hooks: hookEngine.core,
 				generatedAt: clock()
