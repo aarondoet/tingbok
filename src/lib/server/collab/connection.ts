@@ -16,6 +16,7 @@ import { encodeAwarenessUpdate } from "@y/protocols/awareness";
 import { HookAbort } from "@tingbok/plugin-sdk";
 import type { Temporal } from "#lib/time/temporal.ts";
 import type { Logger } from "../log.ts";
+import { startHeartbeat } from "../ws/heartbeat.ts";
 import { AgendaLocked, type CollabStore } from "./store.ts";
 import { accessOf, type Access, type AccessDeps } from "./access.ts";
 import type { CollabLimits } from "./limits.ts";
@@ -57,7 +58,6 @@ export class Connection implements Peer {
 	private access: Granted;
 	private room!: Room;
 	private started = false;
-	private alive = true;
 	private closed = false;
 	private finished = false;
 	/**
@@ -71,7 +71,7 @@ export class Connection implements Peer {
 	private lastAwareness = Number.NEGATIVE_INFINITY;
 	private pendingAwareness: Uint8Array | undefined;
 	private flushTimer: ReturnType<typeof setTimeout> | undefined;
-	private heartbeatTimer: ReturnType<typeof setTimeout> | undefined;
+	private stopHeartbeat: (() => void) | undefined;
 
 	constructor(
 		private readonly socket: WebSocket,
@@ -88,9 +88,6 @@ export class Connection implements Peer {
 		this.socket.on("message", (data: RawData, isBinary: boolean) =>
 			this.receive(data, isBinary),
 		);
-		this.socket.on("pong", () => {
-			this.alive = true;
-		});
 		this.socket.on("close", () => this.finish());
 		this.socket.on("error", (error: Error) =>
 			this.deps.log.warn(
@@ -113,7 +110,15 @@ export class Connection implements Peer {
 			this.deps.rooms.leave(room, this);
 			return;
 		}
-		this.scheduleBeat();
+		// The heartbeat also checks the groups and the access (SPEC §6.6).
+		this.stopHeartbeat = startHeartbeat(
+			this.socket,
+			this.deps.heartbeatMs,
+			() =>
+				this.guard(async () => {
+					await this.refresh(this.deps.heartbeatWithin);
+				}),
+		);
 		this.send(step1Frame(this.room.doc));
 		const present = [...this.room.awareness.getStates().keys()];
 		if (present.length > 0) {
@@ -304,36 +309,11 @@ export class Connection implements Peer {
 		this.send(errorFrame(code));
 	}
 
-	/**
-	 * The heartbeat: a ping, then the groups and the access (SPEC §6.6). Each beat schedules the
-	 * next one, so a connection never has two; the timer belongs to this connection only (like the
-	 * bus heartbeat, it guards the socket and holds no shared state).
-	 */
-	private async beat(): Promise<void> {
-		if (!this.alive) {
-			this.socket.terminate();
-			return;
-		}
-		this.alive = false;
-		this.socket.ping();
-		await this.guard(async () => {
-			await this.refresh(this.deps.heartbeatWithin);
-		});
-		this.scheduleBeat();
-	}
-
-	private scheduleBeat(): void {
-		if (this.closed) return;
-		this.heartbeatTimer = setTimeout(() => {
-			void this.beat();
-		}, this.deps.heartbeatMs);
-	}
-
 	private finish(): void {
 		if (this.finished) return;
 		this.finished = true;
 		this.closed = true;
-		if (this.heartbeatTimer !== undefined) clearTimeout(this.heartbeatTimer);
+		this.stopHeartbeat?.();
 		if (this.flushTimer !== undefined) clearTimeout(this.flushTimer);
 		this.pendingAwareness = undefined;
 		if (this.started) this.deps.rooms.leave(this.room, this);

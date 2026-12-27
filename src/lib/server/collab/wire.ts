@@ -36,14 +36,7 @@ export const ERROR_CODES = [
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
-export const CLOSE = {
-	normal: 1000,
-	draining: 1001,
-	protocol: 1002,
-	binary: 1003,
-	policy: 1008,
-	failure: 1011,
-} as const;
+export { CLOSE } from "../ws/close.ts";
 
 /** A sync frame from the server: `write` writes the sub-message after the frame type. */
 export function syncFrame(

@@ -21,6 +21,7 @@ import { COLLAB_LIMITS, type CollabLimits } from "./limits.ts";
 import type { CollabStore } from "./store.ts";
 import { createRooms } from "./rooms.ts";
 import { CLOSE } from "./wire.ts";
+import { headersOf, isForeign, refuse } from "../ws/handshake.ts";
 
 export type CollabServerDeps = {
 	bus: Bus;
@@ -60,12 +61,6 @@ export type CollabServer = {
 
 const PROTOCOL_PATH = /^\/collab\/([^/]+)$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const STATUS_TEXT = {
-	401: "Unauthorized",
-	403: "Forbidden",
-	404: "Not Found",
-	500: "Internal Server Error",
-} as const;
 
 export function createCollabServer(deps: CollabServerDeps): CollabServer {
 	const limits = deps.limits ?? COLLAB_LIMITS;
@@ -124,9 +119,7 @@ export function createCollabServer(deps: CollabServerDeps): CollabServer {
 		protocolId: string,
 	): Promise<void> {
 		if (!UUID.test(protocolId)) return refuse(socket, 404);
-		const origin = req.headers.origin;
-		if (origin !== undefined && origin !== deps.origin)
-			return refuse(socket, 403);
+		if (isForeign(req, deps.origin)) return refuse(socket, 403);
 		const userId = await deps.session(headersOf(req));
 		if (userId === undefined) return refuse(socket, 401);
 		const access = await accessOf(deps.access, userId, protocolId);
@@ -175,16 +168,4 @@ export function createCollabServer(deps: CollabServerDeps): CollabServer {
 		count: () => connections.size,
 		notifyRooms: (protocolId) => rooms.notify(protocolId),
 	};
-}
-
-/** Answers an upgrade request with an HTTP status and closes the socket. */
-function refuse(socket: Duplex, status: keyof typeof STATUS_TEXT): void {
-	socket.end(
-		`HTTP/1.1 ${status} ${STATUS_TEXT[status]}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`,
-	);
-}
-
-/** The request's headers as a `Headers` object, for the session lookup. */
-function headersOf(req: IncomingMessage): Headers {
-	return new Headers(req.headers as Record<string, string>);
 }

@@ -9,6 +9,7 @@ import type { PluginId, ViewBlock, ViewDefinition } from "@tingbok/plugin-sdk";
 import type { BlockItem, OutlineItem } from "#lib/protocols/outline.ts";
 import { transport } from "../../../hooks.ts";
 import type { Actor } from "../permissions/types.ts";
+import { withTimeout } from "../with-timeout.ts";
 
 /** How long a page waits for one loader. */
 export const VIEW_TIMEOUT_MS = 3_000;
@@ -39,23 +40,6 @@ function blocksOf(items: readonly OutlineItem[]): BlockItem[] {
 		if (item.kind === "block") return [item];
 		return "items" in item ? blocksOf(item.items) : [];
 	});
-}
-
-async function withTimeout<T>(run: Promise<T>, ms: number): Promise<T> {
-	let timer: ReturnType<typeof setTimeout> | undefined;
-	try {
-		return await Promise.race([
-			run,
-			new Promise<never>((_, reject) => {
-				timer = setTimeout(
-					() => reject(new Error(`no answer within ${ms} ms`)),
-					ms,
-				);
-			}),
-		]);
-	} finally {
-		clearTimeout(timer);
-	}
 }
 
 /**
