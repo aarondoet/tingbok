@@ -140,6 +140,18 @@ describe("planned protocols of a plugin", () => {
 		expect(text).toBe("---\ndate: 2026-12-24\n---\n");
 	});
 
+	it("writes any value of a key, and a given text in place of the type's agenda", () => {
+		const text = plannedMarkdown(type, {
+			date: DATE,
+			frontMatter: { attendees: ["anna"], place: undefined, public: true },
+			agenda: [],
+			markdown: "\n\nIntro\n\n## One\n\nText\n\n",
+		});
+		expect(text).toBe(
+			'---\ndate: 2026-12-24\nattendees: ["anna"]\npublic: true\n---\n\nIntro\n\n## One\n\nText\n',
+		);
+	});
+
 	it("refuses a claimed key that is not a plain name, or one of the core keys", () => {
 		const input = { date: DATE, agenda: [] };
 		expect(() =>

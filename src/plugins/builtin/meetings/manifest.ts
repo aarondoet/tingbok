@@ -72,6 +72,8 @@ export default definePlugin({
 	description: m.description,
 	// Calendar events are written through the calendar plugin only; without it meetings work as before. Without
 	// motions an approval is set by hand only (no approval motion).
+	// A compile creates and moves the planned protocol of the next meeting, and recurrence creates more.
+	protocolAccess: ["edit", "create"],
 	dependencies: {
 		optional: {
 			"builtin:calendar": "^0.7.0",

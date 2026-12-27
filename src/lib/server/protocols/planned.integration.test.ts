@@ -20,6 +20,7 @@ import {
 	type PlannedDeps,
 	plannedProtocolsOf,
 } from "./planned.ts";
+import { currentSource } from "../protocol-access/document.ts";
 import { liveSyntaxRegistry } from "../../plugin-runtime/syntax.ts";
 
 useLocale("en");
@@ -66,6 +67,7 @@ const loadPolicy = async () =>
 	}) as unknown as Policy;
 const deps: PlannedDeps = {
 	database: db,
+	pluginId: "test:planner",
 	hooks: noHooks,
 	reconcile: async () => {},
 	loadPolicy,
@@ -96,6 +98,33 @@ describe("createPlannedFor under concurrency", () => {
 				where: { typeId },
 			}),
 		).toHaveLength(1);
+	});
+});
+
+describe("createPlannedFor with a text", () => {
+	it("creates one per call without an origin key, from the given text, and audits the plugin", async () => {
+		const typeId = await newType("Text");
+		const input = {
+			typeId,
+			date: DATE,
+			frontMatter: { attendees: ["anna"] },
+			markdown: "## Imported\n\nFrom a file.\n",
+		};
+		const first = await createPlannedFor(deps, input, SYSTEM);
+		const second = await createPlannedFor(deps, input, SYSTEM);
+		expect([first.created, second.created]).toEqual([true, true]);
+		expect(second.protocolId).not.toBe(first.protocolId);
+		const text = await currentSource(db, first.protocolId);
+		expect(text).toBe(
+			'---\ndate: 2026-12-24\nattendees: ["anna"]\n---\n\n## Imported\n\nFrom a file.\n',
+		);
+		const [entry] = await db.query.auditLog.findMany({
+			where: { targetId: first.protocolId, action: "core:protocol.created" },
+		});
+		expect(entry).toMatchObject({
+			actorKind: "plugin",
+			actorId: "test:planner",
+		});
 	});
 });
 
@@ -205,9 +234,11 @@ describe("plannedProtocolsOf", () => {
 		const typeId = await newType("Wired");
 		const planned = plannedProtocolsOf(() => ({
 			database: db,
+			pluginId: "test:planner",
 			hooks: noHooks,
 			loadPolicy,
 			actor: () => SYSTEM,
+			demand: () => {},
 			indexer,
 		}));
 		const created = await planned.create({

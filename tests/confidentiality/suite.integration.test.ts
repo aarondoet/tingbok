@@ -77,6 +77,10 @@ const refuse = async () => {
 };
 /** The writes and the PDF of a plugin, for readers that never use them. */
 const notWired = {
+	edit: refuse,
+	changeStatus: refuse,
+	publish: refuse,
+	unpublish: refuse,
 	editFrontMatter: refuse,
 	editBlocks: refuse,
 	appendToItem: refuse,

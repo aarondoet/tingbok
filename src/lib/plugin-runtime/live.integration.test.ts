@@ -34,7 +34,7 @@ import { closePluginPools, pluginSchemas } from "./db.ts";
 import { connectTimezoneHook, registrations } from "./instance.ts";
 import { getTimezone, setTimezoneResolver } from "../../lib/time/timezone.ts";
 import { Temporal } from "#lib/time/temporal.ts";
-import { meetingType } from "../server/db/schema/index.ts";
+import { meetingType, protocol } from "../server/db/schema/index.ts";
 import {
 	commandDeps,
 	currentActivation,
@@ -44,6 +44,7 @@ import {
 	liveActingContext,
 	livePermissionsAllows,
 	livePluginFileDeps,
+	livePluginLifecycle,
 	livePluginPdfDeps,
 	livePluginPdfs,
 	pluginCatalogue,
@@ -259,7 +260,11 @@ describe("the plugin servers of this instance", () => {
 		{
 			id: ok,
 			version: "1.0.0",
-			manifest: { ...manifestOf(ok), datasetAccess: "purge" },
+			manifest: {
+				...manifestOf(ok),
+				datasetAccess: "purge",
+				protocolAccess: ["create"],
+			},
 			entry: {
 				actions: { ping: {} as never },
 				setup: (ctx) => {
@@ -400,7 +405,7 @@ describe("the plugin servers of this instance", () => {
 				agendaEnd: [],
 			})
 			.returning({ id: meetingType.id });
-		const created = await ctx.protocols!.createPlanned({
+		const created = await ctx.protocols!.create({
 			typeId: type!.id,
 			originKey: "live-planned-1",
 			date: Temporal.PlainDate.from("2027-01-05"),
@@ -411,6 +416,42 @@ describe("the plugin servers of this instance", () => {
 		).resolves.toEqual({
 			deleted: true,
 		});
+	});
+
+	it("hands a plugin the lifecycle of this instance, for what its manifest declares", async () => {
+		const missing = { protocolId: "00000000-0000-4000-8000-000000000000" };
+		await expect(captured.ctx!.protocols!.publish(missing)).rejects.toThrow(
+			'protocolAccess: ["lifecycle"]',
+		);
+		const calls = livePluginLifecycle({
+			id: ok,
+			manifest: { ...manifestOf(ok), protocolAccess: ["lifecycle"] },
+		});
+		// The refusal of a missing protocol: outside a request its message finds no language.
+		await expect(calls.publish(missing)).rejects.toThrow(
+			"error_code_protocol_not_found",
+		);
+		const [type] = await db()
+			.insert(meetingType)
+			.values({
+				name: "Live lifecycle",
+				shortName: "lli",
+				agendaStart: [],
+				agendaEnd: [],
+			})
+			.returning({ id: meetingType.id });
+		const [row] = await db()
+			.insert(protocol)
+			.values({
+				slug: "lli-2027-01-05",
+				typeId: type!.id,
+				status: "in-progress",
+			})
+			.returning({ id: protocol.id });
+		await calls.changeStatus({ protocolId: row!.id, to: "draft" });
+		await expect(
+			db().query.protocol.findFirst({ where: { id: row!.id } }),
+		).resolves.toMatchObject({ status: "draft" });
 	});
 
 	it("purges a dataset of this instance for a plugin that declares it, and audits which plugin did", async () => {
@@ -424,7 +465,7 @@ describe("the plugin servers of this instance", () => {
 				agendaEnd: [],
 			})
 			.returning({ id: meetingType.id });
-		const { protocolId } = await ctx.protocols!.createPlanned({
+		const { protocolId } = await ctx.protocols!.create({
 			typeId: type!.id,
 			originKey: "live-purge-1",
 			date: Temporal.PlainDate.from("2027-01-05"),

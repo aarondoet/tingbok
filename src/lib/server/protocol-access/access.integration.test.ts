@@ -36,6 +36,10 @@ const refuse = async () => {
 };
 /** The writes and the PDF of a plugin, for readers that never use them. */
 const notWired = {
+	edit: refuse,
+	changeStatus: refuse,
+	publish: refuse,
+	unpublish: refuse,
 	editFrontMatter: refuse,
 	editBlocks: refuse,
 	appendToItem: refuse,
@@ -364,7 +368,7 @@ describe("protocolReader", () => {
 		notPlanned,
 	);
 
-	it("hands planned protocols to the planned operations, with an empty front matter and agenda by default", async () => {
+	it("hands planned protocols to the planned operations", async () => {
 		const planned = {
 			create: vi.fn(async () => ({ protocolId: "planned-1", created: true })),
 			remove: vi.fn(async () => ({ deleted: true })),
@@ -376,7 +380,7 @@ describe("protocolReader", () => {
 			planned,
 		);
 		await expect(
-			plannedReader.createPlanned({
+			plannedReader.create({
 				typeId: "type-1",
 				originKey: "builtin:meetings/meeting:N-1",
 				date: Temporal.PlainDate.from("2027-02-01"),
@@ -386,8 +390,6 @@ describe("protocolReader", () => {
 			typeId: "type-1",
 			originKey: "builtin:meetings/meeting:N-1",
 			date: Temporal.PlainDate.from("2027-02-01"),
-			frontMatter: {},
-			agenda: [],
 		});
 		await expect(plannedReader.deletePlanned("planned-1")).resolves.toEqual({
 			deleted: true,

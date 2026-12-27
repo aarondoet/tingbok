@@ -49,6 +49,8 @@ const CALENDAR = "builtin:calendar" as PluginId;
 const MAIL = "builtin:mail" as PluginId;
 const ADMIN = { kind: "user", id: "u-admin" } as const;
 const SYSTEM = { kind: "system" } as const;
+/** Edits every protocol, and so reads its internal parts. */
+const EDITOR = { kind: "user", id: "u-editor" } as const;
 
 /** What the fake calendar holds and the fake mail queued. */
 const events = new Map<string, Record<string, unknown>>();
@@ -150,6 +152,7 @@ const host: TestHost = await createTestHost({
 	],
 	database: databaseFromEnv(database.env),
 	protocols,
+	protocolAccess: { edit: ["u-editor"] },
 	types: [
 		{ id: "board", name: "Board", shortName: "BM" },
 		{ id: "club", name: "Club", shortName: "CL" },
@@ -644,7 +647,12 @@ describe("carry-over", () => {
 			count: 3,
 		});
 		await expect(
-			call(TODOS, "carryOver", { protocolId: "p-5", anchor: "old-business" }),
+			call(
+				TODOS,
+				"carryOver",
+				{ protocolId: "p-5", anchor: "old-business" },
+				EDITOR,
+			),
 		).resolves.toEqual({ added: 3 });
 		expect(host.itemAppends.at(-1)).toMatchObject({
 			protocolId: "p-5",
@@ -652,12 +660,12 @@ describe("carry-over", () => {
 			markdown: "- [ ] {#T-10}\n- [/] {#T-11}\n- [ ] {#T-14}",
 		});
 		await expect(
-			call(TODOS, "carryOver", { protocolId: "p-5", anchor: "gone" }),
+			call(TODOS, "carryOver", { protocolId: "p-5", anchor: "gone" }, EDITOR),
 		).rejects.toThrow();
 		const empty = protocol("p-6", "2000-01-01");
 		write(empty, "## Item");
 		await expect(
-			call(TODOS, "carryOver", { protocolId: "p-6", anchor: "item" }),
+			call(TODOS, "carryOver", { protocolId: "p-6", anchor: "item" }, EDITOR),
 		).resolves.toEqual({ added: 0 });
 		await expect(
 			call(TODOS, "carryOptions", { protocolId: "missing" }),

@@ -57,8 +57,10 @@ import {
 	PluginActivation,
 	type PluginRow,
 	refreshInBackground,
+	requireProtocolAccess,
 	unownedSourcesOf,
 } from "@tingbok/plugin-sdk/runtime";
+import type { ProtocolAccessRight } from "@tingbok/plugin-sdk";
 import {
 	type BundledManifest,
 	bundled,
@@ -111,6 +113,11 @@ import {
 import { createDatasetConsumer } from "@tingbok/plugin-sdk/runtime/server";
 import { auditDatasetPurged } from "../server/audit/core.ts";
 import { auditActorOf } from "../server/export/core-datasets.ts";
+import { enqueueCompile } from "../server/indexer/compile.ts";
+import { jobs } from "../server/jobs/index.ts";
+import { DEFAULT_LOCALE } from "../server/pdf/plugin-export.ts";
+import { pluginLifecycle } from "../server/protocols/plugin-lifecycle.ts";
+import { instancePublishDeps } from "../server/protocols/publish-instance.ts";
 import { instanceDatasets } from "../server/export/index.ts";
 import { pluginSeo } from "../server/seo/plugin.ts";
 import { instanceNoindex, seoSettings } from "../server/seo/index.ts";
@@ -375,19 +382,22 @@ export function livePluginFileDeps(): PluginFileDeps {
 	};
 }
 
+/** The language a user saved; `undefined` for an unknown user. */
+async function savedLocale(userId: string): Promise<string | undefined> {
+	const row = await db().query.user.findFirst({
+		columns: { locale: true },
+		where: { id: userId },
+	});
+	return row?.locale;
+}
+
 /** The instance's services a plugin's PDF export uses (read at each call). */
 export function livePluginPdfDeps(): PluginPdfDeps {
 	return {
 		database: db(),
 		access: protocolAccessDeps(),
 		loadPolicy,
-		userLocale: async (userId) =>
-			(
-				await db().query.user.findFirst({
-					columns: { locale: true },
-					where: { id: userId },
-				})
-			)?.locale,
+		userLocale: savedLocale,
 		hooks: hookEngine.core,
 		storage: storage(),
 		pool: pdfPool(),
@@ -417,17 +427,46 @@ export function livePluginPdfs(
 	};
 }
 
+/** Refuses a plugin's change at system level that its manifest does not declare (`protocolAccess`). */
+function protocolAccessOf({
+	id,
+	manifest,
+}: Pick<SetupEntry, "id" | "manifest">) {
+	return (right: ProtocolAccessRight, actor: { readonly kind: string }) =>
+		requireProtocolAccess(id, manifest.protocolAccess, right, actor);
+}
+
 /**
- * The planned protocols of plugins (`ctx.protocols.createPlanned` and `deletePlanned`), on this instance's
+ * The planned protocols of one plugin (`ctx.protocols.create` and `deletePlanned`), on this instance's
  * database. A deletion reconciles the protocol's items against an empty text, as a protocol deletion does.
  */
-function plannedProtocols(): PlannedProtocols {
+function plannedProtocols(entry: SetupEntry): PlannedProtocols {
 	return plannedProtocolsOf(() => ({
 		database: db(),
+		pluginId: entry.id,
 		hooks: hookEngine.core,
 		loadPolicy,
 		actor: acting.current,
+		demand: protocolAccessOf(entry),
 		indexer: instanceIndexerDeps,
+	}));
+}
+
+/** The lifecycle changes of one plugin (`ctx.protocols.changeStatus`, `publish` and `unpublish`). */
+export function livePluginLifecycle(
+	entry: Pick<SetupEntry, "id" | "manifest">,
+): ReturnType<typeof pluginLifecycle> {
+	return pluginLifecycle(() => ({
+		database: db(),
+		pluginId: entry.id,
+		hooks: hookEngine.core,
+		loadPolicy,
+		actor: acting.current,
+		demand: protocolAccessOf(entry),
+		enqueueCompile: (tx, protocolId) => enqueueCompile(jobs(), tx, protocolId),
+		publishing: instancePublishDeps,
+		userLocale: savedLocale,
+		defaultLocale: DEFAULT_LOCALE,
 	}));
 }
 
@@ -524,10 +563,12 @@ function contextFor(
 					registry: liveSyntaxRegistry,
 					appendIn: appendUpdateIn,
 					afterCommit: notifyOpenRooms,
+					demand: protocolAccessOf(entry),
 				}),
+				...livePluginLifecycle(entry),
 				...livePluginPdfs(id),
 			},
-			plannedProtocols(),
+			plannedProtocols(entry),
 		),
 		datasets: createDatasetConsumer({
 			plugin: id,

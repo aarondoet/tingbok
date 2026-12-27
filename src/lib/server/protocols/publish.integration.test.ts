@@ -39,6 +39,9 @@ import {
 	type PublishStep,
 } from "./publish.ts";
 import { transaction } from "../db/index.ts";
+import { requireProtocolAccess } from "@tingbok/plugin-sdk/runtime";
+import type { Actor } from "../permissions/types.ts";
+import { pluginLifecycle } from "./plugin-lifecycle.ts";
 import { protocolLintOptions } from "./lint-options.ts";
 import { failBack } from "./publish.ts";
 import { freezeText, readFinalText } from "../protocol-access/frozen.ts";
@@ -727,5 +730,131 @@ describe("the edges of the freeze", () => {
 			}),
 		);
 		expect((await read(id))!.status).toBe("draft");
+	});
+});
+
+describe("the lifecycle calls of a plugin", () => {
+	const PLUGIN = "test:lifecycle";
+	const EDITOR: Actor = {
+		kind: "user",
+		id: actor.id,
+		groups: new Set(["editors"]),
+	};
+	const locales: string[] = [];
+	const enqueueCompile = vi.fn(async () => "job");
+	/** The calls for an actor; the members of `editors` may do everything. */
+	const callsOf = (
+		current: Actor,
+		{
+			declared = [],
+			saved = async () => "de",
+		}: {
+			declared?: "lifecycle"[];
+			saved?: () => Promise<string | undefined>;
+		} = {},
+	) =>
+		pluginLifecycle(() => ({
+			database: db(),
+			pluginId: PLUGIN,
+			hooks: noHooks,
+			loadPolicy: async () =>
+				({
+					can: (who: Actor) => who.kind === "user" && who.groups.has("editors"),
+				}) as never,
+			actor: () => current,
+			demand: (right, who) =>
+				requireProtocolAccess(PLUGIN, declared, right, who),
+			enqueueCompile,
+			publishing: async (language) => {
+				locales.push(language);
+				return deps();
+			},
+			userLocale: saved,
+			defaultLocale: "en",
+		}));
+	const statusOf = async (id: string) => (await read(id))!.status;
+	const changesOf = (id: string) =>
+		db().query.auditLog.findMany({
+			columns: { actorKind: true, actorId: true, metadata: true },
+			where: { targetId: id, action: "core:protocol.status-changed" },
+			orderBy: { seq: "asc" },
+		});
+
+	it("start, compile, reopen, publish and unpublish a protocol for a user, and the audit log names both", async () => {
+		const id = await draft(TEXT, "planned");
+		const calls = callsOf(EDITOR);
+		await calls.changeStatus({ protocolId: id, to: "in-progress" });
+		expect(await statusOf(id)).toBe("in-progress");
+		await calls.changeStatus({ protocolId: id, to: "draft" });
+		expect(await statusOf(id)).toBe("draft");
+		expect(enqueueCompile).toHaveBeenCalledTimes(1);
+		await calls.changeStatus({ protocolId: id, to: "in-progress" });
+		await calls.changeStatus({ protocolId: id, to: "draft" });
+		await calls.changeStatus({ protocolId: id, to: "draft" });
+		expect(enqueueCompile).toHaveBeenCalledTimes(3);
+		locales.length = 0;
+		await calls.publish({ protocolId: id });
+		expect(await statusOf(id)).toBe("published");
+		await calls.unpublish(id);
+		await calls.publish({ protocolId: id, locale: "fr" });
+		await calls.unpublish(id);
+		await callsOf(EDITOR, { saved: async () => undefined }).publish({
+			protocolId: id,
+		});
+		expect(locales).toEqual(["de", "fr", "en"]);
+		for (const entry of await changesOf(id)) {
+			expect(entry).toMatchObject({
+				actorKind: "user",
+				actorId: actor.id,
+				metadata: { plugin: PLUGIN },
+			});
+		}
+	});
+
+	it("refuse somebody without the right, a missing protocol and a move the lifecycle does not have", async () => {
+		const id = await draft();
+		for (const [who, code] of [
+			[{ ...EDITOR, groups: new Set<string>() }, "forbidden"],
+			[{ kind: "anonymous" }, "unauthenticated"],
+		] as [Actor, string][]) {
+			const calls = callsOf(who);
+			for (const refused of [
+				() => calls.changeStatus({ protocolId: id, to: "in-progress" }),
+				() => calls.publish({ protocolId: id }),
+				() => calls.unpublish(id),
+			]) {
+				await expect(refused()).rejects.toMatchObject({ body: { code } });
+			}
+		}
+		const calls = callsOf(EDITOR);
+		await expect(
+			calls.publish({ protocolId: "00000000-0000-4000-8000-000000000000" }),
+		).rejects.toMatchObject({ body: { code: "protocol-not-found" } });
+		await expect(calls.unpublish(id)).rejects.toMatchObject({
+			body: { code: "invalid-transition" },
+		});
+		expect(await statusOf(id)).toBe("draft");
+	});
+
+	it("need the declaration at system level, and the plugin is then the actor", async () => {
+		const id = await draft();
+		const undeclared = callsOf({ kind: "system" });
+		for (const refused of [
+			() => undeclared.changeStatus({ protocolId: id, to: "in-progress" }),
+			() => undeclared.publish({ protocolId: id }),
+			() => undeclared.unpublish(id),
+		]) {
+			await expect(refused()).rejects.toThrow('protocolAccess: ["lifecycle"]');
+		}
+		locales.length = 0;
+		await callsOf({ kind: "system" }, { declared: ["lifecycle"] }).publish({
+			protocolId: id,
+		});
+		expect(locales).toEqual(["en"]);
+		expect(await statusOf(id)).toBe("published");
+		expect((await changesOf(id)).at(-1)).toMatchObject({
+			actorKind: "plugin",
+			actorId: PLUGIN,
+		});
 	});
 });

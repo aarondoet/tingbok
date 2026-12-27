@@ -27,6 +27,8 @@ export default definePlugin({
 	id: "builtin:calendar",
 	version: "0.7.0",
 	apiVersion: "^0.0.0",
+	// A capture at the compile or the publish writes the events into the block.
+	protocolAccess: ["edit"],
 	title: m.title,
 	description: m.description,
 	permissions: [

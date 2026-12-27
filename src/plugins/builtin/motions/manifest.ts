@@ -57,6 +57,8 @@ export default definePlugin({
 	description: m.description,
 	// All optional: without people proposers are plain text, without attendance a rule that reads head counts
 	// is not evaluated, without a printer there is no print action.
+	// `recordVote` writes a closed ballot's result for the plugin that ran it.
+	protocolAccess: ["edit"],
 	dependencies: {
 		optional: {
 			"builtin:people": "^0.6.0",

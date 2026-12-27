@@ -79,7 +79,7 @@ export const protocol = pgTable(
 			.notNull()
 			.default("inherit"),
 		/**
-		 * What a plugin created this protocol for (its stable origin key, `createPlanned` in the SDK). Unique, so a
+		 * What a plugin created this protocol for (its stable origin key, `protocols.create` in the SDK). Unique, so a
 		 * repeated creation for the same origin returns the protocol that exists; null for every other protocol.
 		 */
 		originKey: text("origin_key"),

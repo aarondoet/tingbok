@@ -31,16 +31,18 @@ export type CreateProtocolInput = {
 	startNow: boolean;
 };
 
-/** A planned protocol a plugin asks for: what it is for, its date and time, and the text it claims. */
+/** A planned protocol a plugin asks for: what it is for, its date and time, and the text it brings. */
 export type CreatePlannedInput = {
 	typeId: string;
 	/** Stable per request: a second request with the same key returns the protocol of the first. */
-	originKey: string;
+	originKey?: string;
 	date: Temporal.PlainDate | Temporal.PlainDateTime;
-	/** Front-matter keys the caller claims, with string values. */
-	frontMatter: Readonly<Record<string, string>>;
+	/** Front-matter keys the caller sets. */
+	frontMatter?: Readonly<Record<string, unknown>>;
 	/** Titles of the meeting's agenda items, placed between the type's agenda before and after. */
-	agenda: readonly string[];
+	agenda?: readonly string[];
+	/** The whole text below the front matter, in place of the type's agenda. */
+	markdown?: string;
 };
 
 /** Who creates the protocol, and from where. */
@@ -107,7 +109,7 @@ export async function createProtocol(
 
 /**
  * Creates a planned protocol for a plugin, or returns the protocol an earlier request with the same origin
- * key created (`created: false`). The origin key is taken under a transaction-scoped advisory lock, and it
+ * key created (`created: false`); without a key it always creates one. The origin key is taken under a transaction-scoped advisory lock, and it
  * is unique in the table, so two instances cannot both create one. Nothing is written for a known origin.
  */
 export async function createPlanned(
@@ -115,15 +117,18 @@ export async function createPlanned(
 	input: CreatePlannedInput,
 	change: CreateChange,
 ): Promise<CreatedPlanned> {
-	// raw-sql: a transaction-scoped advisory lock on the origin key; Drizzle has no helper for pg_advisory_xact_lock.
-	await tx.execute(
-		sql`SELECT pg_advisory_xact_lock(hashtextextended(${`protocol-origin:${input.originKey}`}, 0))`,
-	);
-	const known = await tx.query.protocol.findFirst({
-		columns: { id: true },
-		where: { originKey: input.originKey },
-	});
-	if (known) return { protocolId: known.id, created: false };
+	const { originKey } = input;
+	if (originKey !== undefined) {
+		// raw-sql: a transaction-scoped advisory lock on the origin key; Drizzle has no helper for pg_advisory_xact_lock.
+		await tx.execute(
+			sql`SELECT pg_advisory_xact_lock(hashtextextended(${`protocol-origin:${originKey}`}, 0))`,
+		);
+		const known = await tx.query.protocol.findFirst({
+			columns: { id: true },
+			where: { originKey },
+		});
+		if (known) return { protocolId: known.id, created: false };
+	}
 	const type = await typeOf(tx, input.typeId);
 	const patched = await runBefore(change.hooks, "protocol.create", {
 		typeId: type.id,
@@ -137,13 +142,18 @@ export async function createPlanned(
 	const { id } = await insertProtocol(tx, type, {
 		date,
 		status: "planned",
-		originKey: input.originKey,
+		originKey: originKey ?? null,
 		markdown: plannedMarkdown(
 			{
 				agendaStart: type.agendaStart,
 				agendaEnd: type.agendaEnd,
 			},
-			{ date, frontMatter: input.frontMatter, agenda: input.agenda },
+			{
+				date,
+				frontMatter: input.frontMatter ?? {},
+				agenda: input.agenda ?? [],
+				...(input.markdown === undefined ? {} : { markdown: input.markdown }),
+			},
 		),
 		change,
 	});

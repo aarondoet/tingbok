@@ -34,7 +34,7 @@ export type MeetingProtocols = Pick<
 	| "readText"
 	| "getType"
 	| "editFrontMatter"
-	| "createPlanned"
+	| "create"
 	| "deletePlanned"
 >;
 
@@ -116,7 +116,7 @@ export async function planMeetings(
 				});
 			}
 		} else {
-			const created = await ports.protocols.createPlanned({
+			const created = await ports.protocols.create({
 				typeId: input.typeId,
 				originKey: meetingOriginKey(found.id),
 				date,
@@ -503,7 +503,7 @@ export async function ensureRecurrences(ports: MeetingPorts): Promise<number> {
 	for (const type of await ports.types.readable()) {
 		if (type.recurrence === undefined) continue;
 		for (const start of recurrenceStarts(type.recurrence, today, horizon)) {
-			const result = await ports.protocols.createPlanned({
+			const result = await ports.protocols.create({
 				typeId: type.id,
 				originKey: recurrenceOriginKey(type.id, dateText(start)),
 				date: start,
