@@ -897,10 +897,18 @@ function fakeProtocolServices(
  * a process restart would not keep one either.
  */
 function fakeStorage(): ServerContext["storage"] {
-	const files = new Map<string, Uint8Array>();
+	const files = new Map<string, { data: Uint8Array; contentType: string }>();
+	const info = (key: string) => {
+		const { data, contentType } = files.get(key)!;
+		return { key, size: data.byteLength, contentType };
+	};
 	return {
-		put: async (key, data) => {
-			files.set(key, new Uint8Array(data));
+		put: async (
+			key,
+			data,
+			{ contentType = "application/octet-stream" } = {},
+		) => {
+			files.set(key, { data: new Uint8Array(data), contentType });
 		},
 		get: async (key) => files.get(key),
 		delete: async (key) => {
@@ -976,6 +984,16 @@ function fakeCache(
 			}
 		},
 	};
+/** The bytes as a stream, as the host hands out a file. */
+function streamOf(data: Uint8Array): ReadableStream<Uint8Array> {
+	return new ReadableStream({
+		start(controller) {
+			controller.enqueue(new Uint8Array(data));
+			controller.close();
+		},
+	});
+}
+
 }
 
 /**

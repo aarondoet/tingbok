@@ -313,6 +313,15 @@ export interface Audit {
 }
 
 /** `ctx.storage`: files, key-prefixed to the plugin. File data never goes into the database. */
+/** One of the plugin's own files, as `ctx.storage.list` lists it. */
+export interface StoredFileInfo {
+	key: string;
+	/** The size in bytes. */
+	size: number;
+	/** The type given to `put`, or `application/octet-stream`. */
+	contentType: string;
+}
+
 export interface Storage {
 	put(
 		key: string,
@@ -322,6 +331,24 @@ export interface Storage {
 	get(key: string): Promise<Uint8Array | undefined>;
 	delete(key: string): Promise<void>;
 }
+	/**
+	 * The file as a stream, for one that is passed on without holding it in memory, such as the body of a
+	 * `Response`. Read it to its end or cancel it. `undefined` when there is none.
+	 */
+	read(
+		key: string,
+	): Promise<
+		(StoredFileInfo & { body: ReadableStream<Uint8Array> }) | undefined
+	>;
+	/**
+	 * The plugin's files in the order of their keys, those that start with `prefix` when it is given: at most
+	 * `limit` (1 to 1000, 100 by default). For the next page pass the last key as `after`.
+	 */
+	list(options?: {
+		prefix?: string;
+		after?: string;
+		limit?: number;
+	}): Promise<StoredFileInfo[]>;
 
 /** An account as the user directory shows it to a plugin. */
 /** One rate-limit rule: at most `limit` requests per `windowSeconds`, counted under `key`. */

@@ -229,7 +229,8 @@ export function buildServerContext(services: ContextServices): ServerContext {
 			},
 		},
 		storage:
-			services.storage ?? unavailable("storage", ["put", "get", "delete"]),
+			services.storage ??
+			unavailable("storage", ["put", "get", "read", "list", "delete"]),
 		rateLimit: services.rateLimit ?? unavailable("rateLimit", ["consume"]),
 		cache: services.cache ?? unavailable("cache", ["cached", "invalidate"]),
 		secrets: services.secrets ?? unavailable("secrets", ["seal", "open"]),
