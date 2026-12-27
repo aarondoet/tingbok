@@ -18,6 +18,7 @@ import UserEntry from "./UserEntry.svelte";
 import VoteBar from "./VoteBar.svelte";
 import Widget from "./Widget.svelte";
 import type {} from "./types.ts";
+import type {} from "../../../../src/plugins/builtin/attendance/types.ts";
 import type {} from "../../../../src/plugins/builtin/motions/types.ts";
 import type {} from "../../../../src/plugins/builtin/todos/types.ts";
 
@@ -44,6 +45,7 @@ export default defineClient(({ ui }) => {
 	ui.slot("builtin:todos/todo.page", TodoNote);
 	ui.override("builtin:todos/TodoRow", TodoRow);
 	ui.override("builtin:todos/TodoList", TodoList);
+	ui.slot("builtin:attendance/attendance.panel", Marker);
 	ui.slot("builtin:motions/motion.card", MotionNote);
 	ui.slot("builtin:motions/motion.page", MotionNote);
 	ui.override("builtin:motions/MotionCard", MotionCard);

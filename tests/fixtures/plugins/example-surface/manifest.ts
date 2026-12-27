@@ -12,7 +12,11 @@ export default definePlugin({
 	title: m.title,
 	description: m.description,
 	dependencies: {
-		optional: { "builtin:motions": "^0.10.0", "builtin:todos": "^0.13.0" },
+		optional: {
+			"builtin:attendance": "^0.8.0",
+			"builtin:motions": "^0.10.0",
+			"builtin:todos": "^0.13.0",
+		},
 	},
 	permissions: [
 		{ id: "example:surface.use", scope: "global", label: m.permission_use },

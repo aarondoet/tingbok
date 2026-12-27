@@ -77,6 +77,7 @@ const used = (name: string, version: string): TestPlugin => ({
 });
 const plugins = [
 	...fixtures,
+	used("attendance", "0.8.0"),
 	used("motions", "0.10.0"),
 	used("todos", "0.13.0"),
 ];
