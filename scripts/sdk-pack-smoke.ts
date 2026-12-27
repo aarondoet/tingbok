@@ -36,6 +36,7 @@ type PackedFile = { path: string };
 type Manifest = {
 	exports: Record<string, string | Record<string, string>>;
 	peerDependencies?: Record<string, string>;
+	peerDependenciesMeta?: Record<string, { optional?: boolean }>;
 };
 
 /** Every problem of a tarball's file list against the manifest's exports; none when the package is sound. */
@@ -91,6 +92,16 @@ export function tarballProblems(
 /** The files an export entry points at (a string, or the conditions of an object). */
 function targetsOf(target: string | Record<string, string>): string[] {
 	return typeof target === "string" ? [target] : Object.values(target);
+}
+
+/** The optional peers of the SDK with their ranges, as `npm install` takes them. */
+export function optionalPeers({
+	peerDependencies = {},
+	peerDependenciesMeta = {},
+}: Pick<Manifest, "peerDependencies" | "peerDependenciesMeta">): string[] {
+	return Object.entries(peerDependencies)
+		.filter(([name]) => peerDependenciesMeta[name]?.optional === true)
+		.map(([name, range]) => `${name}@${range}`);
 }
 
 function run(
@@ -178,6 +189,12 @@ export function main(scratchArg: string, tarballArg: string): void {
 	run("npx", ["tingbok-plugin", "i18n"], scratch);
 	run("npx", ["svelte-check", "--tsconfig", "./tsconfig.json"], scratch);
 	run("npx", ["vitest", "run"], scratch);
+	// Until here without the optional peers, which most plugins need none of. Some exports need them.
+	run(
+		"npm",
+		["install", "--no-audit", "--no-fund", ...optionalPeers(manifest)],
+		scratch,
+	);
 	resolveExports(scratch, manifest);
 	checkTemplate(scratch, tarball);
 	console.log("sdk:pack-smoke: passed");
