@@ -7,6 +7,7 @@ import { clients } from "virtual:plugins/client";
 import { manifests } from "virtual:plugins/manifests";
 import type { PluginId } from "@tingbok/plugin-sdk";
 import { callPluginAction } from "#lib/remote/plugin-actions.remote.ts";
+import { LiveClient } from "#lib/live/client.ts";
 import type { Availability } from "./availability.svelte.ts";
 import {
 	ClientRuntime,
@@ -28,6 +29,9 @@ const warnings: RuntimeReports = {
 			`The ${kind} ${name} is used, but the manifest of ${owner} does not declare it`,
 		),
 };
+
+/** The connection of this page. It opens when a component listens, which only happens in the browser. */
+const live = new LiveClient();
 
 /** The runtime of the enabled plugins `active` (in dependency order); an id that is not bundled is skipped. */
 export function runtimeFor(
@@ -51,6 +55,7 @@ export function runtimeFor(
 		(plugin, name, input) => callPluginAction({ plugin, name, input }),
 		availability,
 		import.meta.env.DEV ? warnings : undefined,
+		live,
 	);
 }
 

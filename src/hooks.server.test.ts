@@ -18,6 +18,11 @@ vi.mock("#lib/server/db/index.ts", () => ({ startDatabase }));
 const startBus = vi.hoisted(() => vi.fn());
 vi.mock("#lib/server/bus/index.ts", () => ({ startBus }));
 const startCollab = vi.hoisted(() => vi.fn());
+const startLive = vi.hoisted(() => vi.fn());
+vi.mock("#lib/server/live/index.ts", () => ({
+	startLive,
+	handleLiveUpgrade: () => false,
+}));
 vi.mock("#lib/server/collab/index.ts", () => ({
 	startCollab,
 	handleCollabUpgrade: () => false,
@@ -87,6 +92,7 @@ describe("init", () => {
 		);
 		expect(startPluginActivation).toHaveBeenCalledOnce();
 		expect(startCollab).toHaveBeenCalledWith(config);
+		expect(startLive).toHaveBeenCalledWith(config);
 		expect(startPermissions.mock.invocationCallOrder[0]).toBeLessThan(
 			startCollab.mock.invocationCallOrder[0]!,
 		);
@@ -104,9 +110,9 @@ describe("init", () => {
 		expect(provideRequestContext).toHaveBeenCalledOnce();
 		const upgrade = registeredUpgradeHandler();
 		expect(upgrade).toBeTypeOf("function");
-		expect(upgrade!({} as IncomingMessage, {} as Duplex, Buffer.alloc(0))).toBe(
-			false,
-		);
+		expect(
+			upgrade!({} as IncomingMessage, {} as Duplex, Buffer.alloc(0), undefined),
+		).toBe(false);
 	});
 
 	it("lets the server listen unless the instance only runs jobs, and drains through the shutdown steps", async () => {

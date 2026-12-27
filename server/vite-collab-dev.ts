@@ -14,12 +14,15 @@ export function collabDevServer(): Plugin {
 			const ssr = server.environments.ssr;
 			if (!isRunnableDevEnvironment(ssr)) return;
 			server.httpServer?.on("upgrade", async (req, socket, head) => {
-				if (!req.url?.startsWith("/collab")) return;
+				if (!/^\/(collab|live)\b/.test(req.url ?? "")) return;
 				const hooks = await ssr.runner.import<{ init?: () => unknown }>(
 					"/src/hooks.server.ts",
 				);
 				await hooks.init?.();
-				if (!registeredUpgradeHandler()?.(req, socket, head)) socket.destroy();
+				const { remoteAddress } = req.socket;
+				if (!registeredUpgradeHandler()?.(req, socket, head, remoteAddress)) {
+					socket.destroy();
+				}
 			});
 		},
 	};

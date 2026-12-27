@@ -9,6 +9,8 @@ export type UpgradeHandler = (
 	req: IncomingMessage,
 	socket: Duplex,
 	head: Buffer,
+	/** Where the request comes from, for limits per address; undefined when it is not known. */
+	address: string | undefined,
 ) => boolean;
 
 export const UPGRADE_HANDLER = Symbol.for("tingbok.upgrade");

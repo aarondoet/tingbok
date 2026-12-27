@@ -1,4 +1,5 @@
 import { createServer, type Server } from "node:http";
+import { clientAddress } from "./client-address.ts";
 import { registeredLifecycle } from "./lifecycle.ts";
 import { registeredUpgradeHandler } from "./upgrade.ts";
 
@@ -45,7 +46,8 @@ const server = createServer((req, res) => {
 
 state.server = server;
 server.on("upgrade", (req, socket, head) => {
-	if (!upgrade?.(req, socket, head)) socket.destroy();
+	const address = clientAddress(req, process.env);
+	if (!upgrade?.(req, socket, head, address)) socket.destroy();
 });
 
 const port = Number(process.env.PORT ?? 3000);
