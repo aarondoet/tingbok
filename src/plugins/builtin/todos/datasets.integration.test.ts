@@ -19,6 +19,7 @@ import manifest from "./manifest.ts";
 import {
 	todo,
 	todoAppearance,
+	todoChange,
 	todoOccurrence,
 	todoProtocol,
 } from "./schema.ts";
@@ -31,6 +32,7 @@ vi.mock("./i18n.gen.js", () =>
 const ID = "builtin:todos" as PluginId;
 const PEOPLE = "builtin:people" as PluginId;
 const KEY = `${ID}/todos`;
+const CHANGES = `${ID}/changes`;
 const database = await useTestDatabase();
 const migrationsOf = (path: string) =>
 	fileURLToPath(new URL(path, import.meta.url));
@@ -65,6 +67,7 @@ async function setup(plugins = [people, own]): Promise<DatasetSeed> {
 	await db.delete(todo);
 	await db.delete(todoAppearance);
 	await db.delete(todoProtocol);
+	await db.delete(todoChange);
 	if (plugins.includes(people)) {
 		const registry = host.db(PEOPLE);
 		await registry.delete(handleClaim);
@@ -141,7 +144,61 @@ async function setup(plugins = [people, own]): Promise<DatasetSeed> {
 	};
 }
 
-for (const check of datasetChecks({ dataset: KEY, setup })) {
+/** The same with changes made outside of the protocols: by two users and a plugin, one of a todo that is gone. */
+async function setupChanges(): Promise<DatasetSeed> {
+	const seed = await setup();
+	await seed.host
+		.db(ID)
+		.insert(todoChange)
+		.values([
+			{
+				id: "c-1",
+				todoId: "T-1",
+				at: "2026-12-05T10:00:00.000Z",
+				values: { assignees: ["ada", "max"], waiting: "the offer" },
+				protocolId: "r-3",
+				access: "public",
+				userId: "u-ada",
+			},
+			{
+				id: "c-2",
+				todoId: "T-2",
+				at: "2026-12-21T10:00:00.000Z",
+				values: { status: "resolved", due: null },
+				protocolId: "r-2",
+				access: "public",
+				userId: "u-ada",
+				pluginId: "example:bot",
+			},
+			{
+				id: "c-3",
+				todoId: "T-3",
+				at: "2026-12-10T00:00:00.000Z",
+				values: { tags: ["hall"] },
+				protocolId: "r-3",
+				access: "internal",
+				userId: "u-max",
+			},
+			{
+				id: "c-4",
+				todoId: "T-2",
+				at: "2026-12-22T10:00:00.000Z",
+				values: { status: "open" },
+				protocolId: "r-2",
+				access: "public",
+				pluginId: "example:bot",
+			},
+		]);
+	return {
+		...seed,
+		owners: { user: "u-ada", protocol: "r-3", meetingType: "board" },
+	};
+}
+
+for (const check of [
+	...datasetChecks({ dataset: KEY, setup }),
+	...datasetChecks({ dataset: CHANGES, setup: setupChanges }),
+]) {
 	it(check.name, check.run);
 }
 
@@ -278,5 +335,156 @@ describe("the disclosure of a todo", () => {
 		});
 		expect(JSON.stringify(record)).not.toContain("SECRET");
 		expect(record.summary).toContain("export\\_withheld");
+	});
+});
+
+describe("the changes made outside of the protocols", () => {
+	const user = { kind: "user", id: "u-1" } as const;
+
+	it("make a todo belong to the people they name", async () => {
+		const { host } = await setup();
+		try {
+			await host
+				.db(ID)
+				.insert(todoChange)
+				.values({
+					id: "c-1",
+					todoId: "T-2",
+					at: "2026-12-21T10:00:00.000Z",
+					values: { assignees: ["ada"] },
+					protocolId: "r-2",
+					access: "public",
+				});
+			const [record] = await host.datasets.export(KEY, ["T-2"]);
+			expect(record!.owners.person).toEqual(["P-1"]);
+		} finally {
+			await host.close();
+		}
+	});
+
+	it("are in the instance export with who made them, also of a todo that is gone", async () => {
+		const { host } = await setupChanges();
+		try {
+			expect(
+				host.datasets.all().find((entry) => entry.key === CHANGES),
+			).toMatchObject({ bulkExport: true });
+			const records = await host.datasets.export(CHANGES, [
+				"c-1",
+				"c-2",
+				"c-3",
+				"c-4",
+			]);
+			expect(
+				records
+					.map(({ id, owners, data }) => [id, owners, data])
+					.sort(([a], [b]) => String(a).localeCompare(String(b))),
+			).toEqual([
+				[
+					"c-1",
+					{ user: ["u-ada"], protocol: ["r-3"], meetingType: ["board"] },
+					{
+						todoId: "T-1",
+						protocolId: "r-3",
+						access: "public",
+						userId: "u-ada",
+						pluginId: null,
+						values: { assignees: ["ada", "max"], waiting: "the offer" },
+					},
+				],
+				[
+					"c-2",
+					{ user: ["u-ada"], protocol: ["r-2"], meetingType: ["staff"] },
+					expect.objectContaining({
+						pluginId: "example:bot",
+						values: { status: "resolved", due: null },
+					}),
+				],
+				[
+					"c-3",
+					{ user: ["u-max"], protocol: ["r-3"], meetingType: [] },
+					expect.anything(),
+				],
+				[
+					"c-4",
+					{ user: [], protocol: ["r-2"], meetingType: ["staff"] },
+					expect.objectContaining({ userId: null }),
+				],
+			]);
+			expect(await host.datasets.titles(CHANGES, ["c-3"])).toEqual(
+				new Map([["c-3", "T-3"]]),
+			);
+			// The age is compared to the millisecond the column holds.
+			const older = async (instant: string) =>
+				(
+					await host.datasets.list(CHANGES, {
+						limit: 10,
+						olderThan: Temporal.Instant.from(instant),
+					})
+				).refs.map((ref) => ref.id);
+			expect(await older("2026-12-10T00:00:00Z")).toEqual(["c-1"]);
+			expect(await older("2026-12-10T00:00:00.0005Z")).toEqual(["c-1", "c-3"]);
+		} finally {
+			await host.close();
+		}
+	});
+
+	it("are disclosed without other people, and without what the exporting user may not read", async () => {
+		const { host } = await setupChanges();
+		try {
+			const disclose = (ids: string[]) =>
+				host.as(user, () =>
+					host.datasets.disclose(CHANGES, {
+						ids,
+						subject: { person: ["P-1"], user: ["u-ada", "u-max"] },
+						locale: "en",
+						timeZone: "UTC",
+					}),
+				);
+			expect(await disclose(["c-1", "c-3"])).toEqual([
+				expect.objectContaining({
+					id: "c-1",
+					others: 1,
+					internal: 0,
+					data: expect.objectContaining({
+						values: { assignees: ["ada"], waiting: "the offer" },
+					}),
+				}),
+				expect.objectContaining({
+					id: "c-3",
+					others: 0,
+					internal: 1,
+					data: expect.objectContaining({ values: {} }),
+				}),
+			]);
+			expect((await disclose(["c-2"]))[0]).toMatchObject({
+				others: 0,
+				internal: 0,
+				data: { values: { status: "resolved", due: null } },
+			});
+			// The todo of a change nobody may read says that something is left out.
+			await host
+				.db(ID)
+				.insert(todoChange)
+				.values({
+					id: "c-5",
+					todoId: "T-1",
+					at: "2026-12-22T10:00:00.000Z",
+					values: { waiting: "SECRET" },
+					protocolId: "r-3",
+					access: "internal",
+				});
+			const [todoRecord] = await host.as(user, () =>
+				host.datasets.disclose(KEY, {
+					ids: ["T-1"],
+					subject: { person: ["P-1"] },
+					locale: "en",
+					timeZone: "UTC",
+				}),
+			);
+			expect(todoRecord).toMatchObject({ internal: 1 });
+			expect(JSON.stringify(todoRecord)).not.toContain("SECRET");
+		} finally {
+			await host.close();
+		}
 	});
 });

@@ -396,6 +396,7 @@ While your plugin is switched off, rules with one of its triggers or actions wai
 - `ProtocolSummary.draftedAt` is when a protocol first became a draft.
 - `ctx.protocols.find({ publicOnly: true, order: "published", limit })` lists the protocols that have a public page by their last publish, the newest first. Call it in `ctx.asAnonymous` for a public list: that leaves out what a `permission.check` hook refuses to visitors.
 - `ctx.seo.indexing(page)` is the decision whether search engines may list a page, after every setting and hook. Leave out of a public list what may not be listed. `ctx.seo.site()` gives the name of the site.
+- `builtin:todos` lets you `get` and `list` todos, `create` one in a protocol that can still be edited, and `change` one (`setStatus`, `assign`) outside of its protocols. `builtin:todos/todo.before-change` and `builtin:todos/reminder.before-send` can refuse with a reason. `TodoRow` and `TodoList` (`usePlugin("builtin:todos")`) show todos on your own pages, the slots `builtin:todos/todo.actions` and `builtin:todos/todo.page` add to the ones of the app.
 - `builtin:people` shows whether a person or group wants reminders (`reminders`), and `builtin:mail` answers `isConfigured()`: whether an SMTP server is set.
 
 ## Caching

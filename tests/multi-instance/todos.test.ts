@@ -7,7 +7,7 @@ import { PUBLIC_URL } from "./session.ts";
 /*
  * `builtin:todos` on two instances: two drafts are compiled at once, one on each, and the first of them on both.
  * Every task line gets its own number from the database's sequence, and each todo is projected once, whichever
- * instance runs the compile hook.
+ * instance runs the compile hook. Then one todo is changed on both at once, outside of its protocol.
  */
 const database = await useTestDatabase();
 const [a, b] = await startInstances(2, database, {
@@ -106,4 +106,33 @@ it("numbers and projects the task lines of concurrent compiles once each", async
 			rows.filter((row) => row.origin_protocol_id === protocolId),
 		).toHaveLength(LINES);
 	}
+});
+
+it("keeps every change of a todo that both instances change at once", async () => {
+	const [row] = await todos();
+	const id = row!.id as string;
+	const change = async (url: string, values: Record<string, unknown>) => {
+		const response = await fetch(
+			`${url}/test/meetings?${new URLSearchParams({
+				op: "action",
+				plugin: "builtin:todos",
+				name: "change",
+				input: JSON.stringify({ id, change: values }),
+			})}`,
+		);
+		expect(response.status).toBe(200);
+	};
+	const rounds = 6;
+	for (let round = 1; round <= rounds; round++) {
+		await Promise.all([
+			change(a!.url, { status: round % 2 === 0 ? "open" : "resolved" }),
+			change(b!.url, { due: `2999-02-0${round}` }),
+		]);
+	}
+	const [stored] = await database.sql`
+		SELECT status, due FROM plugin_builtin_todos.todo WHERE id = ${id}`;
+	expect({ ...stored }).toEqual({ status: "open", due: `2999-02-0${rounds}` });
+	const [changes] = await database.sql`
+		SELECT count(*)::int AS count FROM plugin_builtin_todos.todo_change WHERE todo_id = ${id}`;
+	expect(changes!.count).toBe(2 * rounds);
 });

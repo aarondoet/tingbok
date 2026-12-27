@@ -396,6 +396,7 @@ Solange dein Plugin ausgeschaltet ist, warten Regeln mit einem seiner Auslöser 
 - `ProtocolSummary.draftedAt` ist der Zeitpunkt, zu dem ein Protokoll erstmals ein Entwurf wurde.
 - `ctx.protocols.find({ publicOnly: true, order: "published", limit })` listet die Protokolle mit öffentlicher Seite nach ihrer letzten Veröffentlichung, das neueste zuerst. Rufe es für eine öffentliche Liste in `ctx.asAnonymous` auf: Dann fehlt, was ein `permission.check`-Hook Besuchern verweigert.
 - `ctx.seo.indexing(page)` ist die Entscheidung, ob Suchmaschinen eine Seite aufnehmen dürfen, nach allen Einstellungen und Hooks. Lass in einer öffentlichen Liste weg, was nicht aufgenommen werden darf. `ctx.seo.site()` gibt den Namen der Website.
+- Mit `builtin:todos` liest du Aufgaben (`get`, `list`), legst mit `create` eine in einem noch bearbeitbaren Protokoll an und änderst eine mit `change` (`setStatus`, `assign`) außerhalb ihrer Protokolle. `builtin:todos/todo.before-change` und `builtin:todos/reminder.before-send` können mit einer Begründung ablehnen. `TodoRow` und `TodoList` (`usePlugin("builtin:todos")`) zeigen Aufgaben auf deinen eigenen Seiten, die Slots `builtin:todos/todo.actions` und `builtin:todos/todo.page` ergänzen die der App.
 - `builtin:people` zeigt, ob eine Person oder Gruppe Erinnerungen möchte (`reminders`), und `builtin:mail` beantwortet `isConfigured()`: ob ein SMTP-Server eingestellt ist.
 
 ## Zwischenspeichern

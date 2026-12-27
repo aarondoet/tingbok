@@ -25,6 +25,7 @@ import {
 	type ApiSnapshot,
 	checkApiVersion,
 	formatSnapshot,
+	isCurrentSnapshot,
 	parseSnapshot,
 } from "../packages/plugin-sdk/src/tooling/api-snapshot.ts";
 import {
@@ -242,7 +243,7 @@ export async function runPluginChecks({
 					: `compared with ${from}`,
 			);
 		}
-		if (committed !== text) {
+		if (!isCurrentSnapshot(committed, snapshot)) {
 			const command = external
 				? release
 					? "npm run official:api"

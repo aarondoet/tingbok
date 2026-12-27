@@ -223,6 +223,20 @@ describe("the slots and components of plugins", () => {
 	});
 });
 
+/** The slots and components that the built-in plugins open to others, as their API snapshots name them. */
+function declaredParts(): Set<string> {
+	return new Set(
+		builtins.flatMap((folder) => {
+			const { id, api } = JSON.parse(
+				readFileSync(join(ROOT, folder, "api.snapshot.json"), "utf8"),
+			) as { id: string; api: Record<string, object> };
+			return [api.slots, api.components].flatMap((part) =>
+				Object.keys(part!).map((name) => `${id}/${name}`),
+			);
+		}),
+	);
+}
+
 describe("the fixture plugin", () => {
 	it("adds something to every slot the host renders and replaces every replaceable component", async () => {
 		const texts = JSON.parse(
@@ -256,11 +270,21 @@ describe("the fixture plugin", () => {
 		const extensions: EditorExtension[] = [];
 		const fields: string[] = [];
 		const blocks: string[] = [];
-		const slot = (name: string) => used.add(name.replace(/:.*/, ":*"));
+		/** What belongs to another plugin (`<plugin id>/<name>`), not to the app. */
+		const ofPlugins: string[] = [];
+		const ofApp = (name: string) => {
+			if (name.includes("/")) ofPlugins.push(name);
+			return !name.includes("/");
+		};
+		const slot = (name: string) => {
+			if (ofApp(name)) used.add(name.replace(/:.*/, ":*"));
+		};
 		await entry.setup({
 			ui: {
 				slot,
-				override: (key: string) => replaced.add(key),
+				override: (key: string) => {
+					if (ofApp(key)) replaced.add(key);
+				},
 				settingsPanel: (scope: string) => slot(`settings.${scope}`),
 				dashboardWidget: () => slot("dashboard.widget"),
 				settingWidget: (name: string) => slot(`settings.widget:${name}`),
@@ -277,6 +301,9 @@ describe("the fixture plugin", () => {
 		} as never);
 		expect([...used].sort()).toEqual([...renderedSlots()].sort());
 		expect([...replaced].sort()).toEqual([...replaceableComponents()].sort());
+		// What it adds to other plugins is declared by them.
+		expect(ofPlugins).not.toEqual([]);
+		expect(ofPlugins.filter((name) => !declaredParts().has(name))).toEqual([]);
 		expect(blocks).toEqual(["surface-note view"]);
 		expect(extensions.map((extension) => Object.keys(extension))).toEqual([
 			["visual", "source"],

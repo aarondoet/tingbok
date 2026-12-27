@@ -1,8 +1,8 @@
-<!-- A list of todos, or the sentence that says there are none. -->
+<!-- A list of todos as every place of the plugin shows it. Another plugin may replace it as a whole. -->
 <script lang="ts">
-	import { P } from "@tingbok/plugin-sdk/ui";
+	import { Replaceable } from "@tingbok/plugin-sdk/client";
 	import type { TodoDto } from "./server.ts";
-	import TodoItem from "./TodoItem.svelte";
+	import TodoItems from "./TodoItems.svelte";
 
 	const {
 		todos,
@@ -17,17 +17,15 @@
 		/** The list's accessible name. */
 		label: string;
 		compact?: boolean;
+		/** Whether the reader may open the pages of the todos. */
 		linked?: boolean;
+		/** Whether to offer controls that need JavaScript: the history, the status menu, other plugins' actions. */
 		history?: boolean;
 	} = $props();
 </script>
 
-{#if todos.length === 0}
-	<P>{empty}</P>
-{:else}
-	<ul class="space-y-2" aria-label={label}>
-		{#each todos as todo (todo.id)}
-			<TodoItem {todo} {compact} {linked} {history} />
-		{/each}
-	</ul>
-{/if}
+<Replaceable
+	key="builtin:todos/TodoList"
+	component={TodoItems}
+	props={{ todos, empty, label, compact, linked, history }}
+/>

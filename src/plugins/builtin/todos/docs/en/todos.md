@@ -56,6 +56,17 @@ Removing a todo from the protocol it started in, and compiling again, deletes it
 
 A todo belongs to the meeting type of the protocol it started in.
 
+## Changing a todo outside of a protocol
+
+You do not have to wait for the next meeting to tick something off. In the todo lists and on a todo's own page:
+
+- The people a todo is assigned to, directly or through a people group, can change its **status**.
+- Those who may edit the protocols of the todo's meeting type can also change its assignees, dates, tags and what it waits for, with **Change** on the todo's page.
+
+The text of a todo stays as the protocol has it. The protocols themselves are not changed, so a published one keeps saying what was agreed in the meeting. The todo's page lists who changed what and when, under **Changed outside of protocols**.
+
+**The newest entry counts.** What somebody writes into a protocol after such a change applies again. A line that already stood in a protocol and was not touched since does not: a todo you tick off today stays done, even if the agenda of the next meeting already lists it as open.
+
 ## Where to find todos
 
 - **My todos** and **All todos** (in the menu), filtered by status, assignee, tag, due date and meeting type. "All todos" shows the number of open todos of each meeting type.
@@ -76,7 +87,7 @@ tag: garden
 
 ## Internal todos
 
-A todo whose latest occurrence is in an internal part is shown only to readers of that protocol's internal parts. A public todo never shows text written in an internal part.
+A todo whose latest occurrence is in an internal part is shown only to readers of that protocol's internal parts. A public todo never shows text written in an internal part. A change made outside of a protocol while the todo was internal is shown to the same readers only.
 
 **Reminder mails and calendar events are not filtered this way.** Everyone a todo is assigned to gets its text, even from an internal part, and even without access to the protocol. Keep that in mind before you assign an internal todo.
 

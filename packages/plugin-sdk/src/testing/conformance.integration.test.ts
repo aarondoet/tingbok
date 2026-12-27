@@ -1,5 +1,5 @@
 import * as v from "valibot";
-import { defineServer } from "../plugin/define.ts";
+import { definePlugin, defineServer } from "../plugin/define.ts";
 import { describe, expect, it, vi } from "vitest";
 import type { PluginId } from "../plugin/id.ts";
 import { Temporal } from "../time/index.ts";
@@ -7,7 +7,10 @@ import { conformanceChecks } from "./conformance.ts";
 import type { ActorRef } from "../runtime/acting.ts";
 import { createTestHost, databaseFromEnv, type TestPlugin } from "./host.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
-import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
+import {
+	messageReference,
+	sampleMessages,
+} from "../../../../tests/helpers/plugin-samples.ts";
 
 vi.mock("../../../../tests/fixtures/plugins/example-hello/i18n.gen.js", () =>
 	sampleMessages("plugin_example_hello_", [
@@ -54,12 +57,25 @@ async function load(name: string): Promise<TestPlugin> {
 	return { manifest, server };
 }
 
-const plugins = await Promise.all([
+const fixtures = await Promise.all([
 	load("example-hello"),
 	load("example-lib-v1"),
 	load("example-consumer"),
 	load("example-surface"),
 ]);
+
+/** The plugin that `example:surface` uses when it is there; the checks need only its name and version. */
+const todos: TestPlugin = {
+	manifest: definePlugin({
+		id: "builtin:todos",
+		version: "0.13.0",
+		apiVersion: "^1.0.0",
+		title: messageReference("plugin_builtin_todos_title"),
+		description: messageReference("plugin_builtin_todos_description"),
+	}),
+	server: undefined,
+};
+const plugins = [...fixtures, todos];
 
 // Each sample runs the conformance checks against the others, on its own scratch database.
 for (const id of [

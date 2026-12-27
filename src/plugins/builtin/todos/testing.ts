@@ -1,5 +1,5 @@
-/* What the component tests of this plugin share: todos and places as the server answers them. */
-import type { PlaceDto, TodoDto } from "./server.ts";
+/* What the component tests of this plugin share: todos, places and changes as the server answers them. */
+import type { ChangeDto, PlaceDto, TodoDto } from "./server.ts";
 
 export const todoDto = (over: Partial<TodoDto> = {}): TodoDto => ({
 	id: "T-1",
@@ -26,3 +26,13 @@ export const placeDto = (over: Partial<PlaceDto> = {}): PlaceDto => ({
 	internal: false,
 	...over,
 });
+
+/** What `get` answers. */
+export const detail = (
+	over: {
+		todo?: TodoDto;
+		places?: PlaceDto[];
+		changes?: ChangeDto[];
+		people?: boolean;
+	} = {},
+) => ({ places: [], changes: [], people: true, ...over });

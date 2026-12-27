@@ -11,5 +11,6 @@
 	"trigger_word": "Only for notes with this word",
 	"renamed_author": "{$name} signs with this name now",
 	"use_new_name": "Use the new name",
-	"waiting": ".input {$count :integer}\n.match $count\n0 {{No messages}}\none {{One message}}\n* {{{$count} messages}}"
+	"waiting": ".input {$count :integer}\n.match $count\n0 {{No messages}}\none {{One message}}\n* {{{$count} messages}}",
+	"kept": "The example keeps this todo as it is."
 }

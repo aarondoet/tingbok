@@ -31,6 +31,12 @@ function todoRow(overrides: Partial<TodoRow> = {}): TodoRow {
 		waiting: null,
 		body: "Get a quote.",
 		access: "public",
+		shown: {
+			status: "open",
+			assignees: ["anna"],
+			tags: ["print"],
+			body: "Get a quote.",
+		},
 		...overrides,
 	};
 }
@@ -75,10 +81,12 @@ describe("todoEntries", () => {
 	});
 
 	it("writes a public entry with status, assignees, tags and due date when the latest occurrence is public", () => {
-		const result = todoEntries(todoRow({ due: "2026-04-10" }), [publicPlace], {
-			peopleOn: true,
-			plainText: plain,
-		});
+		const { shown } = todoRow();
+		const result = todoEntries(
+			todoRow({ due: "2026-05-01", shown: { ...shown, due: "2026-04-10" } }),
+			[publicPlace],
+			{ peopleOn: true, plainText: plain },
+		);
 		expect(result.internal).toBeUndefined();
 		expect(result.public).toMatchObject({
 			sourceKey: todoSource("T-1"),

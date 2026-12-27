@@ -152,7 +152,7 @@ export const userSettings = v.object({
 
 export default definePlugin({
 	id: "builtin:todos",
-	version: "0.12.0",
+	version: "0.13.0",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,
@@ -166,6 +166,14 @@ export default definePlugin({
 			"builtin:search": ">=0.1.0 <0.3.0",
 		},
 	},
+	// `create` writes a todo into a protocol, for a plugin that acts on its own too.
+	protocolAccess: ["edit"],
+	hookPoints: [
+		{ name: "todo.before-change", modes: ["collect"] },
+		{ name: "reminder.before-send", modes: ["collect"] },
+	],
+	slots: [{ name: "todo.actions" }, { name: "todo.page" }],
+	components: [{ name: "TodoRow" }, { name: "TodoList" }],
 	permissions: [
 		{
 			id: "builtin:todos.read",

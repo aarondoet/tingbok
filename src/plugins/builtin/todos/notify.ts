@@ -5,7 +5,7 @@
  */
 import type { PluginDb, PluginExports } from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { assigneesOf, handleResolver, personsOf } from "./assignees.ts";
 import type { People } from "./assignees.ts";
 import { type TodoStatus, UNRESOLVED } from "./block.ts";
@@ -40,6 +40,12 @@ export interface NotifyDeps {
 	): Promise<{ title: string; date: string } | undefined>;
 	baseUrl: string;
 	now(): Temporal.Instant;
+	/** Whether another plugin keeps this reminder of a todo from a person (`reminder.before-send`). */
+	withheld(reminder: {
+		todoId: string;
+		personId: string;
+		kind: "digest" | "one-off";
+	}): Promise<boolean>;
 }
 
 type Recipient = Awaited<
@@ -115,6 +121,9 @@ const linked = (
 				url: new URL(`/x/builtin/todos/${item.id}`, deps.baseUrl).href,
 			};
 
+const reminderKey = (row: { todoId: string; anchor: string; kind: string }) =>
+	JSON.stringify([row.todoId, row.anchor, row.kind]);
+
 /**
  * The scheduled reminders that are due and not yet logged, one digest per recipient. The log rows and the
  * mail belong to one transaction: a mail that cannot be queued leaves no row, and a second instance waits at
@@ -172,6 +181,29 @@ export async function scanReminders(
 	}
 	let mails = 0;
 	for (const [recipientKey, { recipient, entries }] of batches) {
+		// Asked before the transaction, which holds a connection, and only about what was not sent yet.
+		const sent = await deps.db
+			.select()
+			.from(todoReminderLog)
+			.where(eq(todoReminderLog.recipientKey, recipientKey));
+		const logged = new Set(sent.map(reminderKey));
+		const withheld = new Set<string>();
+		for (const { item, due } of entries) {
+			const fresh = due.some(
+				({ anchor, kind }) =>
+					!logged.has(reminderKey({ todoId: item.id, anchor, kind })),
+			);
+			if (
+				fresh &&
+				(await deps.withheld({
+					todoId: item.id,
+					personId: recipient.personId,
+					kind: "digest",
+				}))
+			) {
+				withheld.add(item.id);
+			}
+		}
 		await deps.db.transaction(async (tx) => {
 			const fresh: MailedTodo[] = [];
 			for (const { item, due } of entries) {
@@ -188,7 +220,10 @@ export async function scanReminders(
 					)
 					.onConflictDoNothing()
 					.returning();
-				if (logged.length > 0) fresh.push(linked(deps, item, recipient));
+				// A withheld reminder is logged like a sent one, so that it does not come back an hour later.
+				if (logged.length > 0 && !withheld.has(item.id)) {
+					fresh.push(linked(deps, item, recipient));
+				}
 			}
 			if (fresh.length === 0) return;
 			const message = await reminderMail(fresh, {
@@ -267,6 +302,9 @@ export async function sendOneOff(
 		resolve,
 		stored.todo.assignees,
 	)) {
+		const { personId } = recipient;
+		if (await deps.withheld({ todoId: job.todoId, personId, kind: "one-off" }))
+			continue;
 		const message = await reminderMail([linked(deps, item, recipient)], {
 			locale: recipient.locale,
 			kind: "one-off",

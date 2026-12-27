@@ -30,6 +30,7 @@ export const EXEMPT: Readonly<Record<string, ExemptReason>> = {
 	"builtin:meetings/meetings": "protocol",
 	"builtin:meetings/approvals": "protocol",
 	"builtin:todos/todos": "protocol",
+	"builtin:todos/changes": "protocol",
 	"builtin:motions/motions": "protocol",
 	"builtin:attendance/attendance": "protocol",
 	"builtin:mail/deliveries": "log",

@@ -27,6 +27,8 @@ import { parse } from "../../src/lib/syntax/parse.ts";
 import { createSyntaxRegistry } from "../../src/lib/syntax/registry.ts";
 import en from "../../src/plugins/builtin/todos/messages/en.json" with { type: "json" };
 import { sampleMessages } from "../helpers/plugin-samples.ts";
+import { Temporal } from "@tingbok/plugin-sdk/time";
+import type { TodosExports } from "../../src/plugins/builtin/todos/types.ts";
 import { useTestDatabase } from "../helpers/postgres.ts";
 import { issueIds } from "../helpers/issued-ids.ts";
 import { TODO_SEQUENCE } from "../../src/plugins/builtin/todos/schema.ts";
@@ -196,7 +198,9 @@ describe("todos keep internal text from a reader without internal access", () =>
 	it("hides a todo as a whole once its latest occurrence is internal", async () => {
 		expect(await call("get", { id: "T-4" })).toContain(PUBLIC_MARKER);
 		for (const id of ["T-1", "T-2", "T-3"]) {
-			expect(await call("get", { id })).toBe('{"places":[]}');
+			expect(await call("get", { id })).toBe(
+				'{"places":[],"changes":[],"people":false}',
+			);
 		}
 	});
 
@@ -247,5 +251,55 @@ describe("todos keep internal text from a reader without internal access", () =>
 		);
 		expect(String(html)).toContain(PUBLIC_MARKER);
 		expect(leaked(String(html))).toEqual([]);
+	});
+
+	it("keeps what was changed while the todo was internal, and its exports show no more", async () => {
+		const { changeTodo } =
+			await import("../../src/plugins/builtin/todos/service.ts");
+		const marker = "INTERNAL_CHANGE";
+		const change = (todoId: string, waiting: string) =>
+			changeTodo(
+				host.db(TODOS),
+				{
+					todoId,
+					values: { status: "waiting", waiting, tags: [waiting] },
+					by: { userId: "u-reader" },
+					at: Temporal.Now.instant().toString({
+						smallestUnit: "millisecond",
+					}),
+				},
+				async () => {},
+			);
+		// T-2 is internal now; T-4 is public, and the later protocol makes T-2 public again.
+		await change("T-2", marker);
+		await change("T-4", "PUBLIC_CHANGE");
+		protocol("p-9", "2026-06-01", "- [ ] Public again {#T-2}");
+		await host
+			.db(TODOS)
+			.transaction((tx) =>
+				host.hooks.run(
+					"protocol.compiled" as never,
+					{ protocolId: "p-9", typeId: "board" } as never,
+					{ tx },
+				),
+			);
+		await host.deliverEvents();
+		const api = host.exportsOf(TODOS) as TodosExports;
+		const answers = async (actor: typeof READER | typeof SYSTEM) => [
+			await call("get", { id: "T-2" }, actor),
+			await call("list", { scope: "all" }, actor),
+			await call("query", { protocolId: "p-3", attributes: {} }, actor),
+			JSON.stringify(await host.as(actor, () => api.get("T-2"))),
+			JSON.stringify(await host.as(actor, () => api.list())),
+		];
+		expect((await answers(SYSTEM)).join("")).toContain(marker);
+		const shown = await answers(READER);
+		expect(shown[0]).toContain("Public again");
+		expect(shown.join("")).toContain("PUBLIC_CHANGE");
+		for (const answer of shown) {
+			expect(answer).not.toContain(marker);
+			expect(leaked(answer)).toEqual([]);
+		}
+		expect(await host.as({ kind: "anonymous" }, () => api.list())).toEqual([]);
 	});
 });

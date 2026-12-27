@@ -1,14 +1,15 @@
 /*
  * What the todos plugin offers the search index (SPEC §9.1): the kind of todos and their entries. A todo has a
  * public entry when a protocol shows it publicly; its audience is the types of those protocols and its text is
- * what a public reader sees, so the body and status of an internal occurrence never reach it. It has an
+ * what its public occurrences say, so nothing an internal occurrence wrote reaches it. It has an
  * internal entry when an internal appearance exists, with the full text and the assignees.
  */
 import type { I18nKey, PluginDb } from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
-import { eq, inArray } from "drizzle-orm";
 import { m } from "./i18n.gen.js";
-import { todo, todoAppearance, todoProtocol } from "./schema.ts";
+import { stateOf, type TodoState } from "./model.ts";
+import { load, type Stored } from "./service.ts";
+import { viewOf } from "./view.ts";
 
 export const TODO_KIND = "builtin:todos/todo";
 export const todoSource = (todoId: string) => `${TODO_KIND}:${todoId}`;
@@ -65,6 +66,8 @@ export interface TodoRow {
 	body: string;
 	/** The access of the latest occurrence. */
 	access: string;
+	/** What the public occurrences and changes alone add up to. */
+	shown: TodoState;
 }
 
 /** Where a todo appears: the access of the place and the type of its protocol. */
@@ -79,28 +82,21 @@ export async function loadTodoRows(db: PluginDb, ids: readonly string[]) {
 	const appearances = new Map<string, AppearanceRow[]>(
 		ids.map((id) => [id, []]),
 	);
-	if (ids.length === 0) return { todos, appearances };
-	const list = [...ids];
-	const rows = await db.select().from(todo).where(inArray(todo.id, list));
-	for (const row of rows) todos.set(row.id, row);
-	const places = await db
-		.select({
-			todoId: todoAppearance.todoId,
-			access: todoAppearance.access,
-			typeId: todoProtocol.typeId,
-		})
-		.from(todoAppearance)
-		.innerJoin(
-			todoProtocol,
-			eq(todoProtocol.protocolId, todoAppearance.protocolId),
-		)
-		.where(inArray(todoAppearance.todoId, list));
-	for (const place of places) {
-		const found = appearances.get(place.todoId)!;
-		found.push({ access: place.access, typeId: place.typeId });
-		appearances.set(place.todoId, found);
+	for (const [id, stored] of await load(db, ids)) {
+		todos.set(id, { ...stored.todo, shown: publicState(stored) });
+		appearances.set(
+			id,
+			stored.appearances.map(({ access, typeId }) => ({ access, typeId })),
+		);
 	}
 	return { todos, appearances };
+}
+
+/** What a todo looks like to somebody who may read every protocol, but no internal part. */
+function publicState(stored: Stored): TodoState {
+	const view = viewOf(stored, () => ({ read: true, internal: false }));
+	// Nobody sees a todo whose latest occurrence is internal; its public entry then shows no state.
+	return view?.state ?? stateOf([]);
 }
 
 /** The first line of a plain text, cut to the title's length. */
@@ -132,19 +128,21 @@ export function todoEntries(
 	} = {};
 
 	/*
-	 * The public entry shows the body, status, assignees and due date only when the latest occurrence is public:
-	 * otherwise they come from an internal occurrence and stay out of it.
+	 * The public entry shows the body, status, assignees and due date only when the latest occurrence is public, and
+	 * then what the public occurrences say: a public one can inherit from an internal one before it.
 	 */
 	const open = row.access === "public";
-	const publicText = open ? options.plainText(row.body) : "";
+	const publicText = open ? options.plainText(row.shown.body) : "";
 	if (shown.length > 0) {
 		result.public = publicEntry({
 			row,
 			typeIds: unique(shown.map((place) => place.typeId)),
 			title: titleOf(row.id, publicText),
 			body: publicText,
-			date: open ? dateOf(row) : undefined,
-			facets: open ? facetsOf(row, options.peopleOn) : { draft: row.draft },
+			date: open ? dateOf(row, row.shown) : undefined,
+			facets: open
+				? facetsOf(row, row.shown, options.peopleOn)
+				: { draft: row.draft },
 			badges: draftBadge,
 		});
 	}
@@ -157,22 +155,30 @@ export function todoEntries(
 			typeIds: unique(hidden.map((place) => place.typeId)),
 			title: titleOf(row.id, text),
 			body: text,
-			facets: facetsOf(row, options.peopleOn),
+			facets: facetsOf(row, row, options.peopleOn),
 			badges: draftBadge,
 		});
 	}
 	return result;
 }
 
-const dateOf = (row: TodoRow) =>
-	Temporal.PlainDate.from(row.due ?? row.createdOn);
+/** The values of a todo that an entry shows, from its row or from what a public reader sees. */
+type Shown = {
+	status: string;
+	due?: string | null;
+	assignees: string[];
+	tags: string[];
+};
 
-function facetsOf(row: TodoRow, peopleOn: boolean) {
+const dateOf = (row: TodoRow, { due }: Shown) =>
+	Temporal.PlainDate.from(due ?? row.createdOn);
+
+function facetsOf(row: TodoRow, shown: Shown, peopleOn: boolean) {
 	return {
-		status: row.status,
-		...(peopleOn ? { assignees: row.assignees } : {}),
-		tags: row.tags,
-		...(row.due ? { due: Temporal.PlainDate.from(row.due) } : {}),
+		status: shown.status,
+		...(peopleOn ? { assignees: shown.assignees } : {}),
+		tags: shown.tags,
+		...(shown.due ? { due: Temporal.PlainDate.from(shown.due) } : {}),
 		draft: row.draft,
 	};
 }
@@ -222,7 +228,7 @@ function internalEntry(input: {
 		body: input.body,
 		url: `/x/builtin/todos/${input.row.id}`,
 		linkPermission: "builtin:todos.read",
-		date: dateOf(input.row),
+		date: dateOf(input.row, input.row),
 		facets: input.facets,
 		badges: input.badges,
 	};

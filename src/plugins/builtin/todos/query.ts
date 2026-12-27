@@ -4,7 +4,12 @@
  */
 import type { ServerContext } from "@tingbok/plugin-sdk";
 import { handleResolver, type People } from "./assignees.ts";
-import type { AppearanceEntry, OccurrenceRow, Stored } from "./service.ts";
+import type {
+	AppearanceEntry,
+	ChangeRow,
+	OccurrenceRow,
+	Stored,
+} from "./service.ts";
 import { type Rights, type TodoView, viewOf } from "./view.ts";
 
 /** The checks a list of todos needs: who may read a protocol, and its internal parts. */
@@ -32,7 +37,7 @@ export async function rightsFor(
 
 export interface VisibleTodo {
 	stored: Stored;
-	view: TodoView<OccurrenceRow, AppearanceEntry>;
+	view: TodoView<OccurrenceRow, AppearanceEntry, ChangeRow>;
 }
 
 /** The todos whoever the code acts for may see, each with what they see of it. */
@@ -46,7 +51,7 @@ export async function visibleTodos(
 		all.flatMap((entry) => entry.appearances.map((a) => a.protocolId)),
 	);
 	return all.flatMap((entry) => {
-		const view = viewOf(entry.occurrences, entry.appearances, rights);
+		const view = viewOf(entry, rights);
 		return view === undefined ? [] : [{ stored: entry, view }];
 	});
 }

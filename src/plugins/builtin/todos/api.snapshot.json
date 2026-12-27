@@ -3,6 +3,7 @@
 		"actions": {
 			"carryOptions": "core:protocol.edit",
 			"carryOver": "core:protocol.edit",
+			"change": "builtin:todos.read",
 			"get": "builtin:todos.read",
 			"list": "builtin:todos.read",
 			"ofProtocol": "builtin:todos.read",
@@ -11,7 +12,14 @@
 			"status": "builtin:todos.read",
 			"typeSettings": "core:meeting-type.manage"
 		},
-		"components": {},
+		"components": {
+			"TodoList": {
+				"name": "TodoList"
+			},
+			"TodoRow": {
+				"name": "TodoRow"
+			}
+		},
 		"events": {
 			"todo.assigned": "event",
 			"todo.changed": "event",
@@ -20,11 +28,34 @@
 			"todo.status-changed": "event"
 		},
 		"exports": {
-			"client": {},
-			"server": {}
+			"client": {
+				"TodoList": "LegacyComponentType",
+				"TodoRow": "LegacyComponentType"
+			},
+			"server": {
+				"assign": "(id: string, handles: readonly string[]) => Promise<{ changed: boolean; }>",
+				"change": "(id: string, change: TodoChange) => Promise<{ changed: boolean; }>",
+				"create": "(todo: NewTodo) => Promise<{ todoId: string; protocolId: string; }>",
+				"get": "(id: string) => Promise<TodoInfo | undefined>",
+				"list": "(query?: TodoQuery | undefined) => Promise<TodoInfo[]>",
+				"setStatus": "(id: string, status: \"open\" | \"waiting\" | \"in-progress\" | \"resolved\" | \"cancelled\") => Promise<{ changed: boolean; }>"
+			}
 		},
 		"frontmatter": {},
-		"hookPoints": {},
+		"hookPoints": {
+			"reminder.before-send": {
+				"modes": [
+					"collect"
+				],
+				"name": "reminder.before-send"
+			},
+			"todo.before-change": {
+				"modes": [
+					"collect"
+				],
+				"name": "todo.before-change"
+			}
+		},
 		"permissions": {
 			"builtin:todos.read": {
 				"rule": {
@@ -172,7 +203,14 @@
 				"schema": "object"
 			}
 		},
-		"slots": {},
+		"slots": {
+			"todo.actions": {
+				"name": "todo.actions"
+			},
+			"todo.page": {
+				"name": "todo.page"
+			}
+		},
 		"syntax": [
 			{
 				"abbreviation": {
@@ -443,5 +481,5 @@
 		]
 	},
 	"id": "builtin:todos",
-	"version": "0.12.0"
+	"version": "0.13.0"
 }
