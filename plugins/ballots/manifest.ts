@@ -10,7 +10,8 @@ export default definePlugin({
 	dependencies: {
 		required: {
 			"builtin:people": ">=0.6.0",
-			"builtin:attendance": ">=0.7.0",
+			// Tells who may vote on each motion since 0.8.0.
+			"builtin:attendance": ">=0.8.0",
 			// Lists the motions of a protocol and records a vote in one since 0.8.0.
 			"builtin:motions": ">=0.8.0",
 		},

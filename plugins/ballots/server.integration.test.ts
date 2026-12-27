@@ -24,7 +24,12 @@ import {
 } from "../../tests/confidentiality/fixtures.ts";
 import { useLocale } from "../../tests/helpers/i18n.ts";
 import { useTestDatabase } from "../../tests/helpers/postgres.ts";
-import { type BallotView, type Overview, PAPERS_MAX } from "./actions.ts";
+import {
+	type BallotView,
+	type Overview,
+	PAPERS_MAX,
+	type Prepared,
+} from "./actions.ts";
 import { cancelBallot, castPaper, closeBallot, voteNamed } from "./engine.ts";
 import manifest from "./manifest.ts";
 import type { Mode, Option } from "./model.ts";
@@ -65,6 +70,8 @@ interface FakeVoter {
 }
 let registry: Record<string, FakePerson> = {};
 let present: FakeVoter[] = [];
+/** Who may not vote on a motion, by its number. */
+let excluded: Record<string, string> = {};
 /** The times the attendance was asked for. */
 let askedTimes: (string | undefined)[] = [];
 let motionsInText: MotionInText[] = [];
@@ -96,17 +103,25 @@ const people = fake("builtin:people", "0.6.0", {
 		return found && { personId: found[0] };
 	},
 });
-const attendance = fake("builtin:attendance", "0.7.0", {
-	votersNow: async (_protocolId: string, time?: string) => {
-		askedTimes.push(time);
-		return present.map(({ id, weight = 1, represents = [] }) => ({
-			person: { personId: id },
-			member: true,
-			heads: 1 + represents.length,
-			weight,
-			represented: represents.map((personId) => ({ personId })),
-		}));
-	},
+const attendance = fake("builtin:attendance", "0.8.0", {
+	electorateNow: async (
+		_protocolId: string,
+		votes: { time?: string; motionId?: string }[],
+	) =>
+		votes.map(({ time, motionId }) => {
+			askedTimes.push(time);
+			return {
+				voters: present
+					.filter(({ id }) => excluded[motionId ?? ""] !== id)
+					.map(({ id, weight = 1, represents = [] }) => ({
+						person: { personId: id },
+						member: true,
+						heads: 1 + represents.length,
+						weight,
+						represented: represents.map((personId) => ({ personId })),
+					})),
+			};
+		}),
 });
 const motions = fake("builtin:motions", "0.8.0", {
 	motionsIn: async () => motionsInText,
@@ -173,6 +188,7 @@ const motion = (motionId: string, over: Partial<MotionInText> = {}) => ({
 async function start(protocols = [protocol()]): Promise<TestHost> {
 	registry = structuredClone(EVERYONE);
 	present = [{ id: "P-1" }, { id: "P-2" }, { id: "P-3" }];
+	excluded = {};
 	askedTimes = [];
 	motionsInText = [motion("M-1"), motion("M-2")];
 	recorded = [];
@@ -425,6 +441,26 @@ describe("opening a vote", () => {
 				},
 			],
 		});
+	});
+
+	it("leaves out whoever may not vote on one motion", async () => {
+		await start();
+		excluded = { "M-2": "P-1" };
+		const { motions, voters } = (await run(
+			"prepare",
+			{ protocol: P1 },
+			EDITOR,
+		)) as Prepared;
+		const idsOf = (entries?: { personId: string }[]) =>
+			entries?.map(({ personId }) => personId);
+		expect(idsOf(voters)).toEqual(["P-1", "P-2", "P-3"]);
+		expect(motions.map((entry) => idsOf(entry.voters))).toEqual([
+			undefined,
+			["P-2", "P-3"],
+		]);
+		expect(await open("named", "M-2")).toEqual({});
+		const [view] = (await overview(EDITOR)).ballots;
+		expect(idsOf(view!.voters)).toEqual(["P-2", "P-3"]);
 	});
 
 	it("is refused where a vote cannot be held", async () => {
