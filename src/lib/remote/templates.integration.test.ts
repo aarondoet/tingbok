@@ -222,13 +222,16 @@ describe("templates and their versions", () => {
 		).toBeUndefined();
 	});
 
-	it("refuses a taken name with a typed error and a bad name with an issue", async () => {
+	it("reports a taken name and a bad name as problems of the field", async () => {
 		await created("Unique");
-		expect(
-			await statusOf(
-				submitForm(create, { name: "Unique" }, { locals: admin as never }),
-			),
-		).toBe(409);
+		const taken = await submitForm(
+			create,
+			{ name: "Unique" },
+			{ locals: admin as never },
+		);
+		expect(taken.issues).toMatchObject([
+			{ path: ["name"], message: "Another template already has this name." },
+		]);
 		const outcome = await submitForm(
 			create,
 			{ name: "  " },
@@ -262,16 +265,17 @@ describe("templates and their versions", () => {
 			second.version,
 			first.version,
 		]);
-		// A name another template has is refused, and a missing template is a 404.
-		expect(
-			await statusOf(
-				submitForm(
-					save,
-					{ id, name: "Unique", ...texts },
-					{ locals: admin as never },
-				),
-			),
-		).toBe(409);
+		// A name another template has is a problem of the field, and nothing is saved.
+		const taken = await submitForm(
+			save,
+			{ id, name: "Unique", ...texts },
+			{ locals: admin as never },
+		);
+		expect(taken.issues).toMatchObject([
+			{ path: ["name"], message: "Another template already has this name." },
+		]);
+		expect((await getTemplate(db(), id))!.version).toBe(second.version);
+		// A missing template is a 404.
 		expect(
 			await statusOf(
 				submitForm(

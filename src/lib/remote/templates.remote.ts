@@ -4,7 +4,7 @@
  * Uploading an asset is a route (`/admin/templates/<id>/assets`), as files do not travel through
  * remote functions.
  */
-import { invalid, redirect } from "@sveltejs/kit";
+import { invalid, isHttpError, redirect } from "@sveltejs/kit";
 import { hookEngine } from "../plugin-runtime/instance.ts";
 import { auditRequestOf } from "#lib/server/audit/log.ts";
 import { db, transaction } from "#lib/server/db/index.ts";
@@ -41,19 +41,30 @@ function contextOf(event: RequestEvent): TemplateContext {
 	};
 }
 
+/** Shows a name another template has as a problem of the name field; any other error is raised as it is. */
+function refuse(
+	error: unknown,
+	issue: { name(message: string): unknown },
+): never {
+	if (isHttpError(error) && error.body.code === "template-name-taken") {
+		invalid(issue.name(error.body.message) as never);
+	}
+	throw error;
+}
+
 /** Creates a template whose first version is the default template, and opens it. */
 export const create = remoteForm(
 	CreateTemplate,
 	{ permission: "core:template.manage", write: false },
-	async (input, { event }) => {
+	async (input, { event }, issue) => {
 		const id = await transaction((tx) =>
 			createTemplate(tx, input, contextOf(event)),
-		);
+		).catch((error: unknown) => refuse(error, issue));
 		redirect(303, `/admin/templates/${id}`);
 	},
 );
 
-/** Saves the name and the four texts as a new version; a Liquid syntax error is a field problem. */
+/** Saves the name and the four texts as a new version; a Liquid syntax error or a taken name is a field problem. */
 export const save = remoteForm(
 	SaveTemplate,
 	{ permission: "core:template.manage", write: false },
@@ -68,7 +79,7 @@ export const save = remoteForm(
 		}
 		await transaction((tx) =>
 			saveTemplate(tx, input.id, input, contextOf(event)),
-		);
+		).catch((error: unknown) => refuse(error, issue));
 		redirect(303, `/admin/templates/${input.id}?saved=1`);
 	},
 );
