@@ -235,7 +235,12 @@ export function createWrites(deps: WriteDeps) {
 		}
 		const values = differences(wanted, entry.view.state);
 		if (Object.keys(values).length === 0) return { changed: false };
-		await requireKnown(values.assignees);
+		// Somebody who is no longer known may stay on the list when others are added.
+		await requireKnown(
+			values.assignees?.filter(
+				(name) => !entry.view.state.assignees.includes(name),
+			),
+		);
 		const actor = ctx.actor();
 		const by: ChangeAuthor = {
 			...(actor.kind === "user" ? { userId: actor.id! } : {}),

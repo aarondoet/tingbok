@@ -5,6 +5,8 @@ import { m } from "./i18n.gen.js";
 import MyTodosPage from "./MyTodosPage.svelte";
 import ProtocolTodos from "./ProtocolTodos.svelte";
 import ReminderField from "./ReminderField.svelte";
+import SharedTodo from "./SharedTodo.svelte";
+import SharedTodos from "./SharedTodos.svelte";
 import TodoAdminSettings from "./TodoAdminSettings.svelte";
 import TodoPage from "./TodoPage.svelte";
 import TodosBlock from "./TodosBlock.svelte";
@@ -26,4 +28,5 @@ export default defineClient(({ ui }) => {
 	ui.editor.fieldWidget(TODO_LANG, "remind", ReminderField);
 	ui.settingsPanel("user", TodoSettings);
 	ui.settingsPanel("admin", TodoAdminSettings);
+	return { TodoRow: SharedTodo, TodoList: SharedTodos };
 });

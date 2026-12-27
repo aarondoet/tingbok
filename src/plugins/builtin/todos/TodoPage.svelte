@@ -1,22 +1,18 @@
 <!--
-	A todo's page, `/x/builtin/todos/<id>`: what it says now and every protocol it appears in. Needs
-	JavaScript.
+	A todo's page, `/x/builtin/todos/<id>`: what it says now, every protocol it appears in and what was changed
+	outside of them. Who may change it does it here. Needs JavaScript.
 -->
 <script lang="ts">
-	import { usePluginActions } from "@tingbok/plugin-sdk/client";
-	import {
-		A,
-		Alert,
-		Badge,
-		Heading,
-		NoScriptNotice,
-		P,
-	} from "@tingbok/plugin-sdk/ui";
+	import { Slot, usePluginActions } from "@tingbok/plugin-sdk/client";
+	import { A, Alert, Heading, NoScriptNotice, P } from "@tingbok/plugin-sdk/ui";
 	import { untrack } from "svelte";
+	import ChangeList from "./ChangeList.svelte";
 	import DraftChip from "./DraftChip.svelte";
 	import { m } from "./i18n.gen.js";
-	import { day, STATUS_COLOURS, statusLabel } from "./labels.ts";
+	import { day } from "./labels.ts";
 	import PlaceList from "./PlaceList.svelte";
+	import StatusMenu from "./StatusMenu.svelte";
+	import TodoEdit from "./TodoEdit.svelte";
 
 	const { params }: { params: Record<string, string> } = $props();
 
@@ -26,12 +22,10 @@
 	let answer = $state.raw<Answer | undefined>();
 	let failed = $state(false);
 
-	// Another todo's page is the same component, so it loads again when the number changes. The call itself
-	// is not part of what the effect depends on.
 	let generation = 0;
-	async function load(id: string) {
+	/** Loads the todo, and leaves what is on the page until the answer is there. */
+	async function refresh(id: string) {
 		const mine = ++generation;
-		answer = undefined;
 		failed = false;
 		try {
 			const found = await actions.get({ id });
@@ -40,11 +34,17 @@
 			if (mine === generation) failed = true;
 		}
 	}
+	// Another todo's page is the same component, so it loads again when the number changes. The call itself
+	// is not part of what the effect depends on.
 	const id = $derived(params.id!);
 	$effect(() => {
 		const wanted = id;
-		untrack(() => void load(wanted));
+		untrack(() => {
+			answer = undefined;
+			void refresh(wanted);
+		});
 	});
+	const again = () => void refresh(id);
 
 	const todo = $derived(answer?.todo);
 </script>
@@ -61,12 +61,13 @@
 	{:else if todo === undefined}
 		<Alert kind="info">{m.detail_missing()}</Alert>
 	{:else}
-		<p class="flex flex-wrap items-center gap-2">
-			<Badge color={STATUS_COLOURS[todo.status]}>
-				{statusLabel(todo.status)}
-			</Badge>
+		<div class="flex flex-wrap items-center gap-2">
+			<StatusMenu {todo} onchanged={again} />
 			{#if todo.draft}<DraftChip />{/if}
-		</p>
+			{#if todo.may?.edit}
+				<TodoEdit {todo} people={answer.people} onchanged={again} />
+			{/if}
+		</div>
 		<p class="whitespace-pre-wrap">{todo.body}</p>
 		<ul class="text-sm">
 			{#if todo.assignees.length > 0}
@@ -87,5 +88,12 @@
 			<Heading level={2} id="todo-places">{m.detail_places()}</Heading>
 			<PlaceList places={answer.places} />
 		</section>
+		{#if answer.changes.length > 0}
+			<section aria-labelledby="todo-changes" class="space-y-2">
+				<Heading level={2} id="todo-changes">{m.changes_title()}</Heading>
+				<ChangeList changes={answer.changes} />
+			</section>
+		{/if}
+		<Slot name="builtin:todos/todo.page" props={{ todoId: todo.id }} />
 	{/if}
 </div>

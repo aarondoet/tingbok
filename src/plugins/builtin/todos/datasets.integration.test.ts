@@ -410,6 +410,9 @@ describe("the changes made outside of the protocols", () => {
 					expect.objectContaining({ userId: null }),
 				],
 			]);
+			expect(await host.datasets.titles(CHANGES, ["c-3"])).toEqual(
+				new Map([["c-3", "T-3"]]),
+			);
 			// The age is compared to the millisecond the column holds.
 			const older = async (instant: string) =>
 				(

@@ -165,5 +165,34 @@
 	"type_repeat_invalid": "Enter a whole number from 1 to 3650.",
 	"error_unknown_assignee": "One of the names is not in the people directory.",
 	"error_no_protocol": "There is no upcoming protocol of this meeting type that can be edited.",
-	"error_no_text": "A todo needs a text."
+	"error_no_text": "A todo needs a text.",
+	"status_change": {
+		"message": "Status of {$id}: {$status}",
+		"description": "The accessible name of the button that shows a todo's status and opens a menu to change it."
+	},
+	"status_saved": "{$id}: {$status}",
+	"change_failed": "The todo could not be changed.",
+	"edit": "Change",
+	"edit_title": "Change {$id}",
+	"edit_hint": "The protocols keep their text. What a later protocol says about this todo counts again.",
+	"edit_save": "Save",
+	"field_assignees": "Assigned to",
+	"field_start": "Start date",
+	"field_due": "Due date",
+	"field_since": "Waiting since",
+	"field_waiting": "Waiting for",
+	"field_tags": "Tags",
+	"field_tags_hint": "Separated by commas.",
+	"changes_title": "Changed outside of protocols",
+	"change_at": "{$at :datetime dateStyle=medium timeStyle=short}",
+	"change_through": {
+		"message": "through {$plugin}",
+		"description": "The plugin that changed the todo; follows the name of the person it acted for, if any."
+	},
+	"change_status": "Status: {$status}",
+	"change_tags": "Tags: {$tags}",
+	"change_cleared": {
+		"message": "{$field}: removed",
+		"description": "A field of a todo that was emptied, such as its due date."
+	}
 }

@@ -796,10 +796,9 @@ export default defineServer({
 			permission: PERMISSION_READ,
 			handler: async (input, { db }) => {
 				await writes.change(db, input.id, input.change as TodoChange);
-				const [entry] = await visible(db, [input.id]);
-				return entry === undefined
-					? {}
-					: { todo: await presenter().own(entry) };
+				const seen = await visible(db, [input.id]);
+				const [now] = await Promise.all(seen.map(presenter().own));
+				return { todo: now };
 			},
 		});
 

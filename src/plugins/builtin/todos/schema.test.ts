@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
 	todo,
 	todoAppearance,
+	todoChange,
 	todoOccurrence,
 	todoReminderLog,
 } from "./schema.ts";
@@ -22,6 +23,10 @@ describe("the todo tables", () => {
 		expect(indexes(todo)).toEqual(["todo_status", "todo_type_id"]);
 		expect(indexes(todoOccurrence)).toEqual(["todo_occurrence_todo_id"]);
 		expect(indexes(todoAppearance)).toEqual(["todo_appearance_todo_id"]);
+		expect(indexes(todoChange)).toEqual([
+			"todo_change_todo_id",
+			"todo_change_user_id",
+		]);
 	});
 
 	it("keep one row per place in a protocol", () => {

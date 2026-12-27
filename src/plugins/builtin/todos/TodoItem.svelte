@@ -1,17 +1,20 @@
 <!--
 	One todo as every list shows it: its number (a link to its page), status, the first line of its text and
-	what else is set. `compact` leaves out the details that a narrow place has no room for.
+	what else is set. `compact` leaves out the details that a narrow place has no room for. Who may change the
+	status does it here; the row stays where it is, also when it no longer matches the list's filter.
 -->
 <script lang="ts">
+	import { Slot } from "@tingbok/plugin-sdk/client";
 	import { A, Badge } from "@tingbok/plugin-sdk/ui";
 	import DraftChip from "./DraftChip.svelte";
 	import { m } from "./i18n.gen.js";
 	import { day, STATUS_COLOURS, statusLabel, todoHref } from "./labels.ts";
 	import type { TodoDto } from "./server.ts";
+	import StatusMenu from "./StatusMenu.svelte";
 	import TodoHistory from "./TodoHistory.svelte";
 
 	const {
-		todo,
+		todo: given,
 		compact = false,
 		linked = true,
 		history = true,
@@ -20,10 +23,15 @@
 		compact?: boolean;
 		/** Whether the reader may open the todo's page. */
 		linked?: boolean;
-		/** Whether to offer the history, which needs JavaScript. */
+		/** Whether to offer what needs JavaScript: the status menu, the history and other plugins' actions. */
 		history?: boolean;
 	} = $props();
 
+	/** The todo as the list has it, or as it is since it was changed here. */
+	let todo = $derived(given);
+	const changed = (now: TodoDto) => {
+		todo = todo.mine ? { ...now, mine: todo.mine } : now;
+	};
 	const title = $derived(todo.body.split("\n")[0]);
 	const names = $derived(
 		todo.assignees.map((assignee) => assignee.name).join(", "),
@@ -39,9 +47,13 @@
 		{:else}
 			<span>{todo.id}</span>
 		{/if}
-		<Badge color={STATUS_COLOURS[todo.status]}>
-			{statusLabel(todo.status)}
-		</Badge>
+		{#if history}
+			<StatusMenu {todo} onchanged={changed} />
+		{:else}
+			<Badge color={STATUS_COLOURS[todo.status]}>
+				{statusLabel(todo.status)}
+			</Badge>
+		{/if}
 		{#if todo.draft}<DraftChip />{/if}
 		<span class="font-medium">{title}</span>
 	</p>
@@ -61,5 +73,10 @@
 			<span>{m.protocols({ count: todo.protocols })}</span>
 		{/if}
 	</p>
-	{#if history}<TodoHistory id={todo.id} />{/if}
+	{#if history}
+		<div class="flex flex-wrap items-center gap-1">
+			<TodoHistory id={todo.id} />
+			<Slot name="builtin:todos/todo.actions" props={{ todoId: todo.id }} />
+		</div>
+	{/if}
 </li>

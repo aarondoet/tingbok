@@ -161,6 +161,7 @@ const host: TestHost = await createTestHost({
 	types: [
 		{ id: "board", name: "Board", shortName: "BM" },
 		{ id: "club", name: "Club", shortName: "CL" },
+		{ id: "guild", name: "Guild", shortName: "GU" },
 	],
 	users: ["admin", "editor", "anna", "reader"].map((name) => ({
 		id: `u-${name}`,
@@ -464,6 +465,15 @@ describe("changing a todo outside of its protocols", () => {
 		).rejects.toMatchObject(aborts("error_unknown_assignee"));
 	});
 
+	it("keeps somebody unknown who already stands there", async () => {
+		const { id } = await raised("- [ ] Whose {#{id} assignees=gone}");
+		const { todo } = await change(id, { assignees: ["gone", "anna"] });
+		expect(todo!.assignees.map(({ handle }) => handle)).toEqual([
+			"gone",
+			"anna",
+		]);
+	});
+
 	it("asks the other plugins, and refuses with the reason of one", async () => {
 		const { id } = await raised("- [ ] Guarded {#{id}}");
 		refuse = message;
@@ -500,6 +510,10 @@ describe("changing a todo outside of its protocols", () => {
 		const { id, protocol: origin } = await raised(
 			'- [ ] Call {#{id} assignees=anna remind="2099-07-01 10:00"}',
 		);
+		// It goes on in a later protocol that asks for no reminder.
+		const later = protocol(`${id}-goes-on`, "2099-06-15");
+		write(later, `- [ ] {#${id}}`);
+		await compile(later);
 		const key = `${origin.id}:${id}`;
 		const queued = () => host.enqueued.filter((job) => job.key === key).length;
 		const before = queued();
@@ -548,6 +562,29 @@ describe("changing a todo outside of its protocols", () => {
 		);
 		expect(done.changed).toEqual([]);
 		expect(await load(db, ["T-99999"])).toEqual(new Map());
+	});
+
+	it("asks the type that raised the todo, also after its protocol moved to another", async () => {
+		const { id, protocol: origin } = await raised("- [ ] Moves {#{id}}");
+		origin.typeId = "guild";
+		await fire("protocol.update-meta", { protocolId: origin.id });
+		const { todo } = await change(id, { status: "resolved" });
+		expect(todo).toMatchObject({
+			status: "resolved",
+			typeId: "board",
+			may: { status: true, edit: true },
+		});
+	});
+
+	it("lists a single todo by its number", async () => {
+		const { id } = await raised("- [ ] Only this {#{id}}");
+		const { todos } = await call<{ todos: TodoDto[] }>(
+			TODOS,
+			"list",
+			{ scope: "all", id },
+			READER,
+		);
+		expect(todos.map((todo) => todo.id)).toEqual([id]);
 	});
 
 	it("points the lint to a status that was set outside", async () => {
@@ -711,11 +748,14 @@ describe("a new todo", () => {
 			todos.create({ protocolId: target.id, anchor: one!.anchor, text: "A" }),
 		);
 		expect(last().anchor).toBe(one!.anchor);
-		await expect(
-			exported(SYSTEM, (todos) =>
-				todos.create({ protocolId: target.id, anchor: "none", text: "A" }),
-			),
-		).rejects.toMatchObject(aborts("error_agenda_item"));
+		for (const wrong of [
+			{ protocolId: target.id, anchor: "none" },
+			{ protocolId: "no-such-protocol" },
+		]) {
+			await expect(
+				exported(SYSTEM, (todos) => todos.create({ ...wrong, text: "A" })),
+			).rejects.toMatchObject(aborts("error_agenda_item"));
+		}
 	});
 
 	it("goes into the next protocol of the type that can be edited", async () => {

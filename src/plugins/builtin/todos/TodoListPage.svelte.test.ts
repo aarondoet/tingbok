@@ -11,7 +11,7 @@ import { forEachPointer } from "../../../../tests/helpers/pointer.ts";
 import AllTodosPage from "./AllTodosPage.svelte";
 import client from "./client.ts";
 import MyTodosPage from "./MyTodosPage.svelte";
-import { placeDto, todoDto } from "./testing.ts";
+import { detail, placeDto, todoDto } from "./testing.ts";
 import TodoPage from "./TodoPage.svelte";
 
 vi.mock("./i18n.gen.js", async () => {
@@ -129,7 +129,7 @@ describe("All todos", () => {
 	it("loads a todo's history when its button is used", async () => {
 		const { screen, call } = await mount(AllTodosPage, {
 			list: () => listed(),
-			get: () => ({ todo: todoDto(), places: [placeDto()] }),
+			get: () => detail({ todo: todoDto(), places: [placeDto()] }),
 		});
 		await screen.getByRole("button", { name: "History of T-1" }).click();
 		await expect
@@ -252,11 +252,10 @@ describe("A slow answer", () => {
 		await show("T-3");
 		await settle();
 		expect(get.calls).toHaveLength(3);
-		get.calls[2]!.resolve({
-			todo: todoDto({ id: "T-3", body: "The newest" }),
-			places: [],
-		});
-		get.calls[0]!.resolve({ todo: full, places: [] });
+		get.calls[2]!.resolve(
+			detail({ todo: todoDto({ id: "T-3", body: "The newest" }) }),
+		);
+		get.calls[0]!.resolve(detail({ todo: full }));
 		get.calls[1]!.reject(new Error("no"));
 		await settle();
 		await expect.element(screen.getByText("The newest")).toBeVisible();
@@ -270,7 +269,7 @@ describe("A todo's page", () => {
 	it("leaves out what a todo does not say", async () => {
 		const { screen } = await mount(
 			TodoPage as never,
-			{ get: () => ({ todo: todoDto(), places: [] }) },
+			{ get: () => detail({ todo: todoDto() }) },
 			{ params: { id: "T-1" } },
 		);
 		await expect.element(screen.getByText("Paint the shed")).toBeVisible();
@@ -291,24 +290,25 @@ describe("A todo's page", () => {
 		const { screen } = await mount(
 			TodoPage as never,
 			{
-				get: () => ({
-					todo: full,
-					places: [
-						placeDto({
-							status: "open",
-							agendaTitle: "Garden",
-							agendaAnchor: "garden",
-							assignees: full.assignees,
-							internal: true,
-						}),
-						placeDto({
-							protocolId: "p-2",
-							title: "Next",
-							kind: "reference",
-							draft: true,
-						}),
-					],
-				}),
+				get: () =>
+					detail({
+						todo: full,
+						places: [
+							placeDto({
+								status: "open",
+								agendaTitle: "Garden",
+								agendaAnchor: "garden",
+								assignees: full.assignees,
+								internal: true,
+							}),
+							placeDto({
+								protocolId: "p-2",
+								title: "Next",
+								kind: "reference",
+								draft: true,
+							}),
+						],
+					}),
 			},
 			{ params: { id: "T-2" } },
 		);
@@ -337,7 +337,7 @@ describe("A todo's page", () => {
 	it("says when there is no such todo and when loading fails", async () => {
 		const missing = await mount(
 			TodoPage as never,
-			{ get: () => ({ places: [] }) },
+			{ get: () => detail() },
 			{ params: { id: "T-9" } },
 		);
 		await expect
