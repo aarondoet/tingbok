@@ -59,12 +59,17 @@ test("the preview renders the text, the layout persists, and View as public hide
 	await page.getByRole("button", { name: "View as public" }).click();
 
 	// The layout is stored for the user and survives a reload.
+	const saved = page.waitForResponse((response) =>
+		response.url().endsWith("/setProtocolLayout"),
+	);
 	await layout.selectOption("all");
 	await expect(
 		page.getByRole("textbox", {
 			name: /Protocol text, visual view|Protokolltext, visuelle Ansicht/,
 		}),
 	).toBeVisible();
+	// A reload before the answer cancels the request that stores the choice.
+	await saved;
 	await page.reload();
 	await expect(
 		page.getByRole("combobox", { name: "Layout", exact: true }),
