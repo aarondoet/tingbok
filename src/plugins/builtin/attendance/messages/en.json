@@ -129,5 +129,21 @@
 	"type_quorum_needs_group": {
 		"message": "The share needs the expected members: without a people group it is not known whether the meeting is quorate.",
 		"description": "Note in the meeting type form while a quorum share is entered and no people group is chosen."
+	},
+	"vote_none": {
+		"message": "No right to vote",
+		"description": "Under a person in the attendance panel: another plugin took the right to vote, so the person counts as a guest."
+	},
+	"vote_given": {
+		"message": "Has the right to vote",
+		"description": "Under a guest in the attendance panel: another plugin gave the right to vote, so the person counts as a member."
+	},
+	"vote_none_name": {
+		"message": "{$name}: no right to vote",
+		"description": "Under an attendee who represents {$name}, to whom another plugin gives no right to vote."
+	},
+	"vote_given_name": {
+		"message": "{$name}: has the right to vote",
+		"description": "Under an attendee who represents {$name}, a guest to whom another plugin gives the right to vote."
 	}
 }

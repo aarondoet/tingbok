@@ -134,8 +134,11 @@ export const declared = {
 					decided: v.boolean(),
 					voted: v.boolean(),
 					weighted: v.boolean(),
+					/** Who may vote on this motion, where that differs from `voters`: a plugin excluded somebody. */
+					voters: v.optional(v.array(voterView)),
 				}),
 			),
+			/** Who may vote in the meeting. */
 			voters: v.array(voterView),
 		}),
 	},

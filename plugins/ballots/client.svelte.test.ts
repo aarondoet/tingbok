@@ -964,6 +964,22 @@ describe("opening a vote", () => {
 		expect(inputs("prepare").length).toBeGreaterThan(1);
 	});
 
+	it("lists who may vote on the chosen motion", async () => {
+		const [first, second] = PREPARED.motions;
+		const { screen } = await page(mayRun, {
+			prepare: () => ({
+				...PREPARED,
+				motions: [first, { ...second, voters: [] }],
+			}),
+		});
+		await expect.element(button(screen, "Open the vote")).toBeVisible();
+		expect(screen.container.textContent).not.toContain(
+			"so you can only count in the room",
+		);
+		await screen.getByRole("combobox", { name: "Motion" }).selectOptions("M-2");
+		await sees(screen, /so you can only count in the room/);
+	});
+
 	it("says why a vote cannot be opened", async () => {
 		const answers: Answers = { open: () => ({ problem: "no-voters" }) };
 		const { screen } = await page(mayRun, answers);

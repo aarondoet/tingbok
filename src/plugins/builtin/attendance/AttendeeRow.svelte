@@ -8,10 +8,12 @@
 	import { Temporal } from "@tingbok/plugin-sdk/time";
 	import { Badge, Button, Field, TimePicker } from "@tingbok/plugin-sdk/ui";
 	import { m } from "./i18n.gen.js";
+	import VoteRight from "./VoteRight.svelte";
 
 	/** A time for display, or a dash when the entry gives none. */
 	const shown = (time: string | undefined): string => time ?? "–";
 
+	type Vote = { eligible: boolean; reason?: string };
 	type Entry = {
 		personId: string;
 		displayName: string;
@@ -19,7 +21,9 @@
 		from?: string;
 		until?: string;
 		weight?: number;
-		proxyFor?: { personId: string; displayName: string }[];
+		/** Only where another plugin decided on the right to vote. */
+		vote?: Vote;
+		proxyFor?: { personId: string; displayName: string; vote?: Vote }[];
 	};
 
 	const {
@@ -52,6 +56,7 @@
 			<Badge>{m.panel_guest()}</Badge>
 		{/if}
 	</div>
+	<VoteRight vote={entry.vote} />
 	{#if entry.weight !== undefined}
 		<p class="text-sm">{m.panel_entry_weight({ weight: entry.weight })}</p>
 	{/if}
@@ -61,6 +66,9 @@
 				names: entry.proxyFor.map((proxy) => proxy.displayName),
 			})}
 		</p>
+		{#each entry.proxyFor as proxy (proxy.personId)}
+			<VoteRight vote={proxy.vote} name={proxy.displayName} />
+		{/each}
 	{/if}
 	{#if canEdit}
 		<div class="flex flex-wrap items-end gap-3">

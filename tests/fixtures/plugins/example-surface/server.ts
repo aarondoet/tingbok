@@ -6,6 +6,7 @@ import { NOTE_LANG, NOTE_TAKEN, type NoteViewData } from "./block.js";
 import { m } from "./i18n.gen.js";
 import type { SurfaceLintData } from "./lint.js";
 import manifest from "./manifest.js";
+import type {} from "../../../../src/plugins/builtin/attendance/types.js";
 import type {} from "../../../../src/plugins/builtin/motions/types.js";
 import type {} from "../../../../src/plugins/builtin/todos/types.js";
 
@@ -75,6 +76,10 @@ export default defineServer({
 				: { status: "declined", reason: "Two votes are needed." };
 		});
 		hooks.collect("builtin:motions/motion.before-decide", () => undefined);
+		// Who may vote stays with the people directory.
+		hooks.resolve("builtin:attendance/voter.eligible", () => undefined);
+		hooks.after("builtin:attendance/attendance.changed", () => {});
+		hooks.after("builtin:attendance/quorum.changed", () => {});
 		actions.define("save", {
 			...declared.save,
 			permission: "example:surface.use",

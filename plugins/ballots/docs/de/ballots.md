@@ -17,7 +17,7 @@ Alle, die das Protokoll bearbeiten dürfen, können Abstimmungen leiten. Öffnen
 3. Prüfen Sie unter **Stimmberechtigte**, wer abstimmen darf.
 4. Wählen Sie **Abstimmung eröffnen**.
 
-Stimmberechtigt sind die Mitglieder, die laut Anwesenheit bei der Eröffnung da sind. Danach ändert sich die Liste nicht mehr. Kommt jemand später dazu, verwerfen Sie die Abstimmung und eröffnen sie neu. Am Tag der Sitzung wird die Uhrzeit der Eröffnung als `time` in den Antrag geschrieben. An einem anderen Tag dürfen alle abstimmen, die an der Sitzung teilgenommen haben, und es wird keine Uhrzeit geschrieben.
+Stimmberechtigt sind die Mitglieder, die laut Anwesenheit bei der Eröffnung da sind. Ein anderes Plugin kann das Stimmrecht geben oder entziehen, auch für einen einzelnen Antrag; **Stimmberechtigte** zeigt, wer über den gewählten Antrag abstimmen darf. Danach ändert sich die Liste nicht mehr. Kommt jemand später dazu, verwerfen Sie die Abstimmung und eröffnen sie neu. Am Tag der Sitzung wird die Uhrzeit der Eröffnung als `time` in den Antrag geschrieben. An einem anderen Tag dürfen alle abstimmen, die an der Sitzung teilgenommen haben, und es wird keine Uhrzeit geschrieben.
 
 Wer eine Vollmacht hat, stimmt auch für die vertretenen Personen ab.
 

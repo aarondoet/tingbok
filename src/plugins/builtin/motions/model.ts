@@ -385,12 +385,19 @@ export function motionBlocksOf(tree: SyntaxRoot): Record<string, unknown>[] {
 	return found;
 }
 
-/** The times of the votes the front matter of motion blocks records, each once. */
-export function voteTimesOf(
-	blocks: readonly Readonly<Record<string, unknown>>[],
-): string[] {
-	const times = blocks.flatMap(({ time }) =>
-		typeof time === "string" && VOTE_TIME.test(time) ? [time] : [],
-	);
-	return [...new Set(times)];
+/** What the attendance is asked for: the time of a vote and its motion. */
+export interface VoteAt {
+	time?: string;
+	motionId?: string;
+}
+
+/** The vote that the front matter of a motion block records. */
+export function voteAtOf({
+	id,
+	time,
+}: Readonly<Record<string, unknown>>): VoteAt {
+	return {
+		...(typeof time === "string" && VOTE_TIME.test(time) ? { time } : {}),
+		...(typeof id === "string" && MOTION_ID.test(id) ? { motionId: id } : {}),
+	};
 }

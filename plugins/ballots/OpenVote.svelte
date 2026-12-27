@@ -42,9 +42,11 @@
 	let busy = $state(false);
 
 	const motions = $derived(prepared.motions.filter((entry) => !entry.decided));
-	const heads = $derived(
-		prepared.voters.reduce((sum, voter) => sum + voter.heads, 0),
+	const voters = $derived(
+		motions.find((entry) => entry.motionId === motion)?.voters ??
+			prepared.voters,
 	);
+	const heads = $derived(voters.reduce((sum, voter) => sum + voter.heads, 0));
 
 	async function prepare() {
 		try {
@@ -130,13 +132,13 @@
 						</div>
 					{/each}
 				</Field>
-				{#if prepared.voters.length === 0}
+				{#if voters.length === 0}
 					<Alert kind="warning">{m.no_attendance()}</Alert>
 				{:else}
 					<Details>
 						{#snippet summary()}{m.voters({ heads })}{/snippet}
 						<ul class="text-sm">
-							{#each prepared.voters as voter (voter.personId)}
+							{#each voters as voter (voter.personId)}
 								<li>
 									{voter.heads === 1
 										? voter.name

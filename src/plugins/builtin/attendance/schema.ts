@@ -41,6 +41,12 @@ export const attendance = attendanceSchema.table(
 	],
 );
 
+/** Whether a protocol's quorum was met when its attendance changed last, to tell a change of it. */
+export const attendanceQuorum = attendanceSchema.table("attendance_quorum", {
+	protocolId: text("protocol_id").primaryKey(),
+	status: text("status", { enum: ["met", "not-met", "unknown"] }).notNull(),
+});
+
 /** `HH:mm` on the protocol's date. */
 export const CLOCK_TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 

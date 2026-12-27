@@ -1,8 +1,11 @@
+import { defineClient } from "@tingbok/plugin-sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import "../../../app.css";
 import { expectNoAxeViolations } from "../../../../tests/helpers/axe.ts";
+import { mountPluginComponent } from "../../../../tests/helpers/plugin-client/mount.ts";
+import PropsProbe from "../../../../tests/helpers/plugin-client/PropsProbe.svelte";
 import Provide from "../../../../tests/helpers/plugin-client/Provide.svelte";
 import { setContextProvider } from "../../../lib/i18n/runtime.ts";
 import { ClientRuntime } from "../../../lib/plugin-runtime/client/runtime.ts";
@@ -35,6 +38,7 @@ beforeEach(() =>
 );
 afterEach(() => setContextProvider(() => undefined));
 
+type Vote = { eligible: boolean; reason?: string };
 type Entry = {
 	personId: string;
 	displayName: string;
@@ -42,7 +46,8 @@ type Entry = {
 	from?: string;
 	until?: string;
 	weight?: number;
-	proxyFor?: { personId: string; displayName: string }[];
+	vote?: Vote;
+	proxyFor?: { personId: string; displayName: string; vote?: Vote }[];
 };
 
 type View = { now?: string; entries: Entry[]; expected: unknown[] };
@@ -457,6 +462,41 @@ describe("AttendancePanel", () => {
 		await expectNoAxeViolations(screen.container);
 	});
 
+	it("says who may not vote and who else may, with the reason", async () => {
+		const { screen } = await show({
+			entries: [
+				{
+					...anna,
+					vote: { eligible: false, reason: "Left the club" },
+					proxyFor: [
+						{
+							personId: "P-4",
+							displayName: "Dora",
+							vote: { eligible: false },
+						},
+						{ personId: "P-5", displayName: "Emil", vote: { eligible: true } },
+						{ personId: "P-6", displayName: "Finn" },
+					],
+				},
+				{ ...carl, vote: { eligible: true } },
+			],
+			expected: [
+				{ ...expected[1], vote: { eligible: false, reason: "Fee not paid" } },
+			],
+		});
+		for (const text of [
+			"No right to vote – Left the club",
+			"No right to vote – Fee not paid",
+			"Dora: no right to vote",
+			"Emil: has the right to vote",
+			"Has the right to vote",
+		]) {
+			await expect.element(screen.getByText(text)).toBeVisible();
+		}
+		expect(screen.container.textContent).not.toContain("Finn:");
+		await expectNoAxeViolations(screen.container);
+	});
+
 	it("shows the counts with proxies and weight, and that the meeting is quorate", async () => {
 		const { calls, screen } = await show(
 			{
@@ -579,5 +619,34 @@ describe("AttendancePanel", () => {
 				failing.screen.getByText("Attendance could not be saved.").first(),
 			)
 			.toBeVisible();
+	});
+
+	it("has a place for other plugins, which hear who may edit", async () => {
+		for (const canEdit of [true, false]) {
+			const { screen } = await mountPluginComponent({
+				pluginId: "builtin:attendance",
+				entry: client,
+				target: AttendancePanel,
+				props: { protocolId: "p-1", canEdit, canReadInternal: true },
+				answers: {
+					listAttendance: () => ({ entries: [], expected: [] }),
+					count: () => plainCount,
+				},
+				enabled: [
+					{
+						pluginId: "example:extension",
+						entry: defineClient(({ ui }) => {
+							ui.slot("builtin:attendance/attendance.panel", PropsProbe);
+						}),
+					},
+				],
+			});
+			await expect
+				.element(
+					screen.getByText(JSON.stringify({ protocolId: "p-1", canEdit })),
+				)
+				.toBeVisible();
+			await screen.unmount();
+		}
 	});
 });

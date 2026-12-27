@@ -18,7 +18,7 @@ import { typeSettings } from "./settings.ts";
 
 export default definePlugin({
 	id: "builtin:attendance",
-	version: "0.7.0",
+	version: "0.8.0",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,
@@ -62,5 +62,9 @@ export default definePlugin({
 			{ id: PROXY_PRESENT_RULE, level: "warn", check: proxyPresent },
 		],
 	},
+	hookPoints: [{ name: "voter.eligible", modes: ["resolve"] }],
+	slots: [{ name: "attendance.panel" }],
+	// Other plugins record who came, also without a user (a door system, a video conference).
+	protocolAccess: ["edit"],
 	docs: { dir: "docs" },
 });

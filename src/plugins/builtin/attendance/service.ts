@@ -9,12 +9,17 @@ import * as v from "valibot";
 import { attendeesOf } from "./list.ts";
 import {
 	attendanceAt,
-	headcount,
 	type PresentEntry,
+	type QuorumState,
 	type Represented,
 	wasPresent,
 } from "./model.ts";
-import { attendance, attendeeEntry, PERSON_ID } from "./schema.ts";
+import {
+	attendance,
+	attendanceQuorum,
+	attendeeEntry,
+	PERSON_ID,
+} from "./schema.ts";
 import type { AttendanceExports } from "./types.ts";
 
 /** The people plugin's exports this service uses, typed through the SDK. */
@@ -126,6 +131,33 @@ export interface AttendanceDeps {
 	people: People;
 	/** The parsed protocol (the internal version: the rows answer for every reader). */
 	readTree(protocolId: string): Promise<SyntaxRoot | undefined>;
+	/** Runs in the transaction of a rebuild that changed something, with the people whose entries changed. */
+	changed?(
+		tx: PluginDb,
+		change: { personIds: string[]; entries: readonly PresentEntry[] },
+	): Promise<void>;
+}
+
+type Row = typeof attendance.$inferSelect;
+
+/** The people whose entries differ between two lists; a person's new name is no change of the attendance. */
+function differing(before: readonly Row[], after: readonly Row[]): string[] {
+	const byPerson = (rows: readonly Row[]) => {
+		const found = new Map<string, string>();
+		for (const row of rows) {
+			const { personId, fromTime, untilTime, role, weight, proxyFor } = row;
+			const entry = [fromTime, untilTime, role, weight, proxyFor];
+			found.set(
+				personId,
+				`${found.get(personId) ?? ""}${JSON.stringify(entry)}`,
+			);
+		}
+		return found;
+	};
+	const [old, now] = [byPerson(before), byPerson(after)];
+	return [...new Set([...old.keys(), ...now.keys()])].filter(
+		(personId) => old.get(personId) !== now.get(personId),
+	);
 }
 
 /** Rebuilds the rows of one protocol from its document; idempotent, so redelivered events change nothing. */
@@ -144,21 +176,27 @@ export async function rebuildProtocol(
 			tree === undefined
 				? []
 				: await resolveList(attendeesOf(tree), deps.people);
-		await tx.delete(attendance).where(eq(attendance.protocolId, protocolId));
-		if (entries.length === 0) return;
-		await tx.insert(attendance).values(
-			entries.map((entry, position) => ({
-				protocolId,
-				position,
-				personId: entry.personId,
-				displayName: entry.displayName,
-				fromTime: entry.from ?? null,
-				untilTime: entry.until ?? null,
-				role: entry.role ?? null,
-				weight: entry.weight ?? null,
-				proxyFor: entry.proxyFor?.map((proxy) => proxy.personId) ?? null,
-			})),
+		const rows = entries.map((entry, position): Row => ({
+			protocolId,
+			position,
+			personId: entry.personId,
+			displayName: entry.displayName,
+			fromTime: entry.from ?? null,
+			untilTime: entry.until ?? null,
+			role: entry.role ?? null,
+			weight: entry.weight ?? null,
+			proxyFor: entry.proxyFor?.map((proxy) => proxy.personId) ?? null,
+		}));
+		const before = await tx
+			.delete(attendance)
+			.where(eq(attendance.protocolId, protocolId))
+			.returning();
+		if (rows.length > 0) await tx.insert(attendance).values(rows);
+		const personIds = differing(
+			before.sort((a, b) => a.position - b.position),
+			rows,
 		);
+		if (personIds.length > 0) await deps.changed?.(tx, { personIds, entries });
 	});
 }
 
@@ -167,7 +205,33 @@ export async function forgetProtocol(
 	db: () => PluginDb,
 	protocolId: string,
 ): Promise<void> {
-	await db().delete(attendance).where(eq(attendance.protocolId, protocolId));
+	await db().transaction(async (tx) => {
+		await tx.delete(attendance).where(eq(attendance.protocolId, protocolId));
+		await tx
+			.delete(attendanceQuorum)
+			.where(eq(attendanceQuorum.protocolId, protocolId));
+	});
+}
+
+/** Stores whether the quorum is met; true when that differs from the last time. */
+export async function storeQuorum(
+	tx: PluginDb,
+	protocolId: string,
+	status: QuorumState["status"],
+): Promise<boolean> {
+	const [before] = await tx
+		.select()
+		.from(attendanceQuorum)
+		.where(eq(attendanceQuorum.protocolId, protocolId));
+	if (before?.status === status) return false;
+	await tx
+		.insert(attendanceQuorum)
+		.values({ protocolId, status })
+		.onConflictDoUpdate({
+			target: attendanceQuorum.protocolId,
+			set: { status },
+		});
+	return true;
 }
 
 /**
@@ -202,10 +266,10 @@ export async function entriesOf(
 	return live;
 }
 
-/** The exports answer from the rows: the entries, the head-count and whether a person was there. */
+/** The exports answer from the rows: the entries and whether a person was there. */
 export function exportsOf(
 	entriesAt: (protocolId: string) => Promise<PresentEntry[]>,
-): Pick<AttendanceExports, "attendanceAt" | "headcount" | "wasPresent"> {
+): Pick<AttendanceExports, "attendanceAt" | "wasPresent"> {
 	return {
 		attendanceAt: async (protocolId, time) =>
 			attendanceAt(await entriesAt(protocolId), time).map(
@@ -218,8 +282,6 @@ export function exportsOf(
 					...(role === undefined ? {} : { role }),
 				}),
 			),
-		headcount: async (protocolId, time) =>
-			headcount(await entriesAt(protocolId), time),
 		wasPresent: async (protocolId, person, time) =>
 			wasPresent(await entriesAt(protocolId), person.personId, time),
 	};

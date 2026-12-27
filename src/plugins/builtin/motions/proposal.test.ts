@@ -24,11 +24,11 @@ const strictOnly: Category = {
 	allowMajorityPlaceholder: false,
 };
 
+const isGuest = (name: string) => name === "gus";
 const facts = (over: Partial<ProposalFacts> = {}): ProposalFacts => ({
 	categories: [simple, strictOnly],
 	type: { allowMajorityPlaceholder: true },
-	at: () => ({ population: {} }),
-	isGuest: (name) => name === "gus",
+	at: () => ({ population: {}, isGuest }),
 	...over,
 });
 
@@ -121,13 +121,14 @@ describe("proposalOf", () => {
 			anna: { heads: 2, weight: 60 },
 			bea: { heads: 1, weight: 10 },
 		};
-		const at = (time?: string) =>
+		const at = ({ time }: { time?: string }) =>
 			time === "19:00"
 				? {
 						population: { members: 5, membersWeight: 100 },
 						voterOf: (name: string) => voters[name],
+						isGuest,
 					}
-				: { population: {} };
+				: { population: {}, isGuest };
 		expect(
 			proposalOf(
 				{
@@ -177,5 +178,18 @@ describe("proposalOf", () => {
 				}),
 			).outcome,
 		).toEqual({ status: undefined, reason: "placeholder-not-allowed" });
+	});
+
+	it("asks for the attendance of its motion, from which somebody may be excluded", () => {
+		const at: ProposalFacts["at"] = ({ motionId }) => ({
+			population: {},
+			isGuest: (name) => motionId === "M-2" && name === "anna",
+		});
+		const tallyFor = (motionId?: string) =>
+			proposalOf({ votes: { for: ["anna", "bea"] } }, facts({ at }), motionId)
+				.tally;
+		expect(tallyFor()).toMatchObject({ for: 2 });
+		expect(tallyFor("M-1")).toMatchObject({ for: 2 });
+		expect(tallyFor("M-2")).toMatchObject({ for: 1 });
 	});
 });

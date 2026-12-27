@@ -8,6 +8,7 @@
 <script lang="ts">
 	import type { ProtocolSidebarSlotProps } from "@tingbok/plugin-sdk";
 	import {
+		Slot,
 		usePluginAccess,
 		usePluginActions,
 	} from "@tingbok/plugin-sdk/client";
@@ -24,6 +25,7 @@
 	import { onMount } from "svelte";
 	import AttendeeRow from "./AttendeeRow.svelte";
 	import QuorumStatus from "./QuorumStatus.svelte";
+	import VoteRight from "./VoteRight.svelte";
 	import { m } from "./i18n.gen.js";
 
 	const {
@@ -143,6 +145,7 @@
 							{#if person.kind === "guest"}
 								<Badge>{m.panel_guest()}</Badge>
 							{/if}
+							<VoteRight vote={person.vote} />
 						</li>
 					{/each}
 				</ul>
@@ -197,6 +200,10 @@
 					<Button type="submit">{m.panel_add_guest()}</Button>
 				</form>
 			{/if}
+			<Slot
+				name="builtin:attendance/attendance.panel"
+				props={{ protocolId, canEdit }}
+			/>
 		{/if}
 	</div>
 {/if}

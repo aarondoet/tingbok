@@ -1,5 +1,9 @@
 import { defineServer, requireSystem } from "@tingbok/plugin-sdk";
-import type { PluginDb, PluginExports } from "@tingbok/plugin-sdk";
+import type {
+	PluginDb,
+	PluginExports,
+	ProtocolSummary,
+} from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import { eq } from "drizzle-orm";
 import * as v from "valibot";
@@ -156,35 +160,48 @@ export default defineServer({
 		const writtenName = (person: Person) => person.handle ?? person.displayName;
 
 		/**
-		 * Who may vote in a protocol now: the voters of its attendance at the time of the vote, with the people they
-		 * hold a proxy for.
+		 * Who may vote in a protocol now, for the whole meeting (`undefined`) and on each of the given motions: the
+		 * voters of its attendance at the time of the vote, with the people they hold a proxy for.
 		 */
-		const electorateOf = async (
-			protocolId: string,
-			typeId: string,
-			date: Temporal.PlainDate | Temporal.PlainDateTime,
+		const electoratesOf = async (
+			{ id: protocolId, typeId, date }: ProtocolSummary,
+			motionIds: readonly (string | undefined)[],
 		) => {
 			const now = Temporal.Now.instant();
 			const voteTime = voteTimeOf(
 				date,
 				now,
-				await ctx.time.getTimezone({
-					protocolId,
-					typeId,
-				}),
+				await ctx.time.getTimezone({ protocolId, typeId }),
 			);
-			const present = await attendance().votersNow(protocolId, voteTime);
-			const voters: (Voter & { person: Person })[] = [];
-			for (const { person, heads, weight, represented } of present) {
-				voters.push({
-					personId: person.personId,
-					heads,
-					weight,
-					represented: represented.map((entry) => entry.personId),
-					person: (await people().getPerson(person))!,
-				});
+			const reached = await attendance().electorateNow(
+				protocolId,
+				motionIds.map((motionId) => ({
+					...(voteTime === undefined ? {} : { time: voteTime }),
+					...(motionId === undefined ? {} : { motionId }),
+				})),
+			);
+			const known = new Map<string, Person>();
+			for (const { person } of reached.flatMap((entry) => entry.voters)) {
+				if (known.has(person.personId)) continue;
+				known.set(person.personId, (await people().getPerson(person))!);
 			}
-			return { now, voteTime, voters };
+			const electorates = reached.map(({ voters }) =>
+				voters.map(
+					({
+						person,
+						heads,
+						weight,
+						represented,
+					}): Voter & { person: Person } => ({
+						personId: person.personId,
+						heads,
+						weight,
+						represented: represented.map((entry) => entry.personId),
+						person: known.get(person.personId)!,
+					}),
+				),
+			);
+			return { now, voteTime, electorates };
 		};
 
 		const voterView = async (
@@ -310,22 +327,36 @@ export default defineServer({
 			protocol: "protocol",
 			handler: async ({ protocol }) => {
 				const summary = (await ctx.protocols.get(protocol))!;
-				const { voters } = await electorateOf(
-					protocol,
-					summary.typeId,
-					summary.date,
+				const listed = await motions().motionsIn(protocol);
+				const open = listed.filter(({ status }) => status === undefined);
+				const { electorates } = await electoratesOf(summary, [
+					undefined,
+					...open.map(({ motionId }) => motionId),
+				]);
+				const [voters, ...byMotion] = await Promise.all(
+					electorates.map((electorate) =>
+						Promise.all(
+							electorate.map((entry) => voterView(entry.person, entry)),
+						),
+					),
 				);
+				const text = JSON.stringify(voters);
 				return {
 					locked: LOCKED.includes(summary.status),
-					motions: (await motions().motionsIn(protocol)).map(
-						({ status, ...motion }) => ({
+					motions: listed.map(({ status, ...motion }) => {
+						const own =
+							byMotion[
+								open.findIndex(({ motionId }) => motionId === motion.motionId)
+							];
+						return {
 							...motion,
 							decided: status !== undefined,
-						}),
-					),
-					voters: await Promise.all(
-						voters.map((entry) => voterView(entry.person, entry)),
-					),
+							...(own === undefined || JSON.stringify(own) === text
+								? {}
+								: { voters: own }),
+						};
+					}),
+					voters: voters!,
 				};
 			},
 		});
@@ -362,11 +393,10 @@ export default defineServer({
 				);
 				if (found === undefined) return { problem: "gone" };
 				if (found.status !== undefined) return { problem: "decided" };
-				const { now, voteTime, voters } = await electorateOf(
-					protocol,
-					summary.typeId,
-					summary.date,
-				);
+				const { now, voteTime, electorates } = await electoratesOf(summary, [
+					motion,
+				]);
+				const voters = electorates[0]!;
 				const problem = problemOf(mode, voters, found.weighted);
 				if (problem !== undefined) return { problem };
 				const ballotId = await openBallot(db, ctx.secrets, {

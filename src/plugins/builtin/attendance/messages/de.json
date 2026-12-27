@@ -123,5 +123,9 @@
 	"type_quorum_needs_group": {
 		"message": "Der Anteil braucht die erwarteten Mitglieder: Ohne Personengruppe ist nicht bekannt, ob die Sitzung beschlussfähig ist.",
 		"description": "Hinweis im Formular des Sitzungstyps, solange ein Anteil eingegeben und keine Personengruppe gewählt ist."
-	}
+	},
+	"vote_none": "Nicht stimmberechtigt",
+	"vote_given": "Stimmberechtigt",
+	"vote_none_name": "{$name}: nicht stimmberechtigt",
+	"vote_given_name": "{$name}: stimmberechtigt"
 }

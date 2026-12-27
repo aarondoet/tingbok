@@ -11,7 +11,7 @@ import {
 	stateOf,
 	talliesOf,
 	tallyOf,
-	voteTimesOf,
+	voteAtOf,
 	votersOf,
 	votesValue,
 } from "./model.ts";
@@ -119,23 +119,16 @@ describe("the vote's time, weighted votes and casting vote", () => {
 		});
 	});
 
-	it("collects the times of the votes in a tree, each once", () => {
-		expect(
-			voteTimesOf(
-				motionBlocksOf(
-					tree(
-						[
-							motion('id: M-1\ntime: "19:05"'),
-							"> " + motion('id: M-2\ntime: "19:05"').replaceAll("\n", "\n> "),
-							motion('id: M-3\ntime: "20:30"', "Paint it", "decision"),
-							motion('id: M-4\ntime: "7pm"'),
-							motion("id: M-5"),
-							"```js\nconst time = 1;\n```",
-						].join("\n\n"),
-					),
-				),
-			),
-		).toEqual(["19:05", "20:30"]);
+	it.each([
+		[
+			{ id: "M-1", time: "19:05" },
+			{ motionId: "M-1", time: "19:05" },
+		],
+		[{ time: "7pm" }, {}],
+		[{ id: "motion 1", time: 1905 }, {}],
+		[{ id: 1 }, {}],
+	])("reads the time and the motion of a vote from %o", (data, vote) => {
+		expect(voteAtOf(data)).toEqual(vote);
 	});
 });
 

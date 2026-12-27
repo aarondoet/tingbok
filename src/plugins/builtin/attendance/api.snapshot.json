@@ -12,18 +12,25 @@
 			"types": "builtin:attendance.statistics"
 		},
 		"components": {},
-		"events": {},
+		"events": {
+			"attendance.changed": "event",
+			"quorum.changed": "event"
+		},
 		"exports": {
 			"client": {},
 			"server": {
+				"addGuest": "(guest: { protocolId: string; name: string; note?: string | undefined; }) => Promise<{ personId: string; changed: boolean; }>",
 				"attendanceAt": "(protocolId: string, time?: string | undefined) => Promise<AttendanceEntry[]>",
 				"countAt": "(protocolId: string, time?: string | undefined) => Promise<AttendanceCount>",
 				"countNow": "(protocolId: string, time?: string | undefined) => Promise<AttendanceCount>",
+				"electorateNow": "(protocolId: string, votes: readonly { time?: string | undefined; motionId?: string | undefined; }[]) => Promise<AttendanceElectorate[]>",
 				"expectedMembers": "(typeId: string) => Promise<number | undefined>",
 				"expectedWeight": "(typeId: string) => Promise<number | undefined>",
 				"headcount": "(protocolId: string, time?: string | undefined) => Promise<{ members: number; guests: number; total: number; }>",
 				"headcountNow": "(protocolId: string) => Promise<{ members: number; guests: number; total: number; }>",
 				"quorumOf": "(typeId: string) => Promise<AttendanceQuorum | undefined>",
+				"setPresent": "(change: { protocolId: string; personId: string; present: boolean; }) => Promise<{ changed: boolean; }>",
+				"setTimes": "(change: { protocolId: string; personId: string; from?: string | null | undefined; until?: string | null | undefined; }) => Promise<{ changed: boolean; }>",
 				"votersNow": "(protocolId: string, time?: string | undefined) => Promise<AttendanceVoter[]>",
 				"wasPresent": "(protocolId: string, person: { personId: string; }, time?: string | undefined) => Promise<boolean>"
 			}
@@ -126,7 +133,14 @@
 				}
 			}
 		},
-		"hookPoints": {},
+		"hookPoints": {
+			"voter.eligible": {
+				"modes": [
+					"resolve"
+				],
+				"name": "voter.eligible"
+			}
+		},
 		"permissions": {
 			"builtin:attendance.statistics": {
 				"rule": {
@@ -194,7 +208,11 @@
 				"schema": "object"
 			}
 		},
-		"slots": {},
+		"slots": {
+			"attendance.panel": {
+				"name": "attendance.panel"
+			}
+		},
 		"syntax": {
 			"identity": {
 				"assign": "function",
@@ -236,5 +254,5 @@
 		}
 	},
 	"id": "builtin:attendance",
-	"version": "0.7.0"
+	"version": "0.8.0"
 }

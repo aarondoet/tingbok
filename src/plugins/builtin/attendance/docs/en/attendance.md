@@ -37,6 +37,12 @@ attendees:
 
 While the holder is present, each person they represent counts as present, with their weight, for the quorum and for vote categories that count the members present. In named votes the holder's name counts for the holder and for everyone they represent. A guest may hold proxies: the guest does not count, the people they represent do. Only members count; a represented person counts once, even when two attendees name them or they are present themselves (both give a warning). A meeting type can limit the proxies one attendee may hold (*Proxies per attendee*); more is an error.
 
+## Who may vote
+
+Members may vote, guests and contacts may not. Another plugin can decide otherwise, for example when a fee is not paid or a guest has a vote. The panel then says so under the person, with the plugin's reason. Such a decision changes every count of the meeting: whoever may vote counts as a member present and among all members, whoever may not counts as a guest, also for the quorum.
+
+A plugin can also exclude somebody from a single motion, for example because of a conflict of interest. That affects only the outcome of that motion and a ballot on it, so the panel does not show it.
+
 ## Quorum
 
 A meeting type can set a **quorum** in the **Attendance** section of its page: a least number of members present, and a share of all members (for example more than 1/2), counted by heads or by vote weight. "All members" are the members of the expected-members group, so a share needs one. Everyone who manages the type can change these settings.
