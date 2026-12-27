@@ -1,86 +1,80 @@
 {
-  "type": "diff",
-  "version": "10",
-  "dialect": "postgres",
-  "id": "20c8076f-03c2-4eac-a1cf-d53e4fb51891",
-  "prevIds": [
-    "473315e5-e1ce-4b61-874d-b6084b8a003d"
-  ],
-  "footprints": [
-    {
-      "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "plugin_builtin_attendance",
-        "attendance_quorum"
-      ],
-      "writes": [
-        "s|tbl|plugin_builtin_attendance.attendance_quorum",
-        "n|tbl|plugin_builtin_attendance.attendance_quorum",
-        "e|tbl|plugin_builtin_attendance.attendance_quorum",
-        "n|rel|plugin_builtin_attendance.attendance_quorum",
-        "n|type|plugin_builtin_attendance.attendance_quorum",
-        "n|rel|plugin_builtin_attendance.attendance_quorum_pkey"
-      ],
-      "reads": [
-        "n|sch|plugin_builtin_attendance"
-      ]
-    }
-  ],
-  "deltas": [
-    {
-      "op": "create",
-      "row": {
-        "schema": "plugin_builtin_attendance",
-        "name": "attendance_quorum",
-        "isRlsEnabled": false,
-        "entityType": "tables"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "plugin_builtin_attendance",
-        "table": "attendance_quorum",
-        "name": "protocol_id",
-        "type": "text",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "plugin_builtin_attendance",
-        "table": "attendance_quorum",
-        "name": "status",
-        "type": "text",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "plugin_builtin_attendance",
-        "table": "attendance_quorum",
-        "name": "attendance_quorum_pkey",
-        "columns": [
-          "protocol_id"
-        ],
-        "nameExplicit": false,
-        "entityType": "pks"
-      }
-    }
-  ]
+	"type": "diff",
+	"version": "10",
+	"dialect": "postgres",
+	"id": "20c8076f-03c2-4eac-a1cf-d53e4fb51891",
+	"prevIds": ["473315e5-e1ce-4b61-874d-b6084b8a003d"],
+	"footprints": [
+		{
+			"statementType": "create_table",
+			"statementTarget": [
+				"table",
+				"plugin_builtin_attendance",
+				"attendance_quorum"
+			],
+			"writes": [
+				"s|tbl|plugin_builtin_attendance.attendance_quorum",
+				"n|tbl|plugin_builtin_attendance.attendance_quorum",
+				"e|tbl|plugin_builtin_attendance.attendance_quorum",
+				"n|rel|plugin_builtin_attendance.attendance_quorum",
+				"n|type|plugin_builtin_attendance.attendance_quorum",
+				"n|rel|plugin_builtin_attendance.attendance_quorum_pkey"
+			],
+			"reads": ["n|sch|plugin_builtin_attendance"]
+		}
+	],
+	"deltas": [
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_attendance",
+				"name": "attendance_quorum",
+				"isRlsEnabled": false,
+				"entityType": "tables"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_attendance",
+				"table": "attendance_quorum",
+				"name": "protocol_id",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_attendance",
+				"table": "attendance_quorum",
+				"name": "status",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_attendance",
+				"table": "attendance_quorum",
+				"name": "attendance_quorum_pkey",
+				"columns": ["protocol_id"],
+				"nameExplicit": false,
+				"entityType": "pks"
+			}
+		}
+	]
 }
