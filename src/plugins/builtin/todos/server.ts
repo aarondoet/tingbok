@@ -103,6 +103,15 @@ const todoView = v.object({
 
 export type TodoDto = v.InferOutput<typeof todoView>;
 
+/** What a `todos` block shows where a protocol is read. */
+export type TodosViewData = {
+	/** The block's filter is wrong. */
+	invalid: boolean;
+	todos: TodoDto[];
+	/** Whether the reader may open the pages of the todos. */
+	linked: boolean;
+};
+
 const place = v.object({
 	protocolId: v.string(),
 	slug: v.string(),
@@ -914,6 +923,26 @@ export default defineServer({
 			permission: PERMISSION_READ,
 			handler: async (input, { db }) =>
 				queryBlock(db, input.protocolId, input.attributes),
+		});
+
+		// The same list where a protocol is read, with what the reader may see. On the public page these are the
+		// todos of public protocols, as in the public PDF.
+		ctx.views.define(TODOS_LANG, {
+			load: async ({ protocolId, blocks }): Promise<TodosViewData[]> => {
+				const linked = await ctx.permissions.allows({
+					permission: PERMISSION_READ,
+				});
+				return Promise.all(
+					blocks.map(async ({ attributes }) => {
+						const { invalid, todos } = await queryBlock(
+							ctx.db,
+							protocolId,
+							attributes,
+						);
+						return { invalid, todos, linked };
+					}),
+				);
+			},
 		});
 
 		// -- Carry-over -----------------------------------------------------------------------------

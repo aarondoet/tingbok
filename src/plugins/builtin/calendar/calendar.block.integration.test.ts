@@ -1,5 +1,6 @@
 import { AccessDenied, type PluginId } from "@tingbok/plugin-sdk";
 import {
+	type ActorRef,
 	createTestHost,
 	databaseFromEnv,
 	type TestHost,
@@ -11,6 +12,7 @@ import { type FakeCaldav, startFakeCaldav } from "@tingbok/plugin-sdk/testing";
 import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import en from "./messages/english.ts";
+import type { EventsViewData } from "./types.ts";
 
 vi.mock("./i18n.gen.js", () =>
 	sampleMessages("plugin_builtin_calendar_", Object.keys(en)),
@@ -386,6 +388,60 @@ describe("the calendar block: live view", () => {
 		await expect(
 			act("blockEvents", { protocolId: "nope", attributes: {} }, SYSTEM),
 		).rejects.toThrow("error_protocol_not_found");
+	});
+});
+
+describe("the view of a calendar block where a protocol is read", () => {
+	const load = (id: string, reader: ActorRef, lang = "calendar") =>
+		host
+			.surfaces(CAL)
+			.views.find((view) => view.lang === lang)!
+			.load(
+				{
+					protocolId: id,
+					version: "internal",
+					blocks: [{ attributes: attributesOf(id), body: "" }],
+				},
+				reader,
+			);
+
+	it("has the events of now in a draft whose internal text the reader may read", async () => {
+		for (const lang of ["calendar", "upcoming"]) {
+			const [view] = (await load("live", SYSTEM, lang)) as EventsViewData[];
+			expect(view!.events).toMatchObject([
+				{
+					title: "Offsite",
+					start: "2027-03-02",
+					allDay: true,
+					calendar: { name: "Office", scope: "shared" },
+				},
+			]);
+			// The view needs neither the event's link nor who wrote it.
+			expect(Object.keys(view!.events![0]!)).not.toContain("url");
+		}
+	});
+
+	it("leaves everybody else to the captured list", async () => {
+		await expect(load("live", ANA)).resolves.toEqual([{}]);
+		await expect(load("live", { kind: "anonymous" })).resolves.toEqual([{}]);
+		await expect(load("published", SYSTEM)).resolves.toEqual([{}]);
+	});
+
+	it("leaves a block that is not valid or names a calendar that is not shared to its captured list", async () => {
+		await expect(load("bad", SYSTEM)).resolves.toEqual([{}]);
+		await expect(load("private", SYSTEM)).resolves.toEqual([{}]);
+	});
+
+	it("fails when the calendars cannot be read, so that the page shows the plain block", async () => {
+		const failure = new Error("no connection");
+		const read = vi.spyOn(host.db(CAL), "select").mockImplementation(() => {
+			throw failure;
+		});
+		try {
+			await expect(load("live", SYSTEM)).rejects.toThrow("no connection");
+		} finally {
+			read.mockRestore();
+		}
 	});
 });
 

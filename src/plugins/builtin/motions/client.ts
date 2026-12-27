@@ -6,6 +6,7 @@ import MotionCategories from "./MotionCategories.svelte";
 import MotionPage from "./MotionPage.svelte";
 import MotionsPage from "./MotionsPage.svelte";
 import MotionTypeSettings from "./MotionTypeSettings.svelte";
+import MotionView from "./MotionView.svelte";
 import PrintMotion from "./PrintMotion.svelte";
 
 // The pages are served under /x/builtin/motions/…; any segment is a motion's number.
@@ -14,7 +15,7 @@ export default defineClient(({ ui }) => {
 	ui.route("/:id", MotionPage, { title: m.page_motion_title });
 	ui.navItem({ label: m.nav_motions, href: "/x/builtin/motions", order: 31 });
 	for (const lang of [MOTION_LANG, DECISION_ALIAS]) {
-		ui.render(lang, MotionCard);
+		ui.render(lang, MotionCard, { view: MotionView });
 		ui.slot(`block.actions:${lang}`, PrintMotion);
 	}
 	ui.slot("type.form.section", MotionTypeSettings, { order: 40 });

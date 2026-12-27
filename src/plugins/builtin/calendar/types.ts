@@ -35,6 +35,19 @@ export interface CalendarEventInput {
 	audience: CalendarAudience;
 }
 
+/** What a calendar block shows where a protocol is read: its events of now, or none for the captured list. */
+export type EventsViewData = {
+	events?: {
+		id: string;
+		title: string;
+		start: string;
+		end?: string;
+		allDay: boolean;
+		calendar: { name: string; scope: "user" | "shared" };
+		flagged: boolean;
+	}[];
+};
+
 /** A source kind a plugin registers (`registerSourceKind`): users choose it in their calendar settings. */
 export interface CalendarSourceKind {
 	/** The kind's name within its plugin (`deadline`); the key is `<pluginId>/<id>`. */

@@ -9,7 +9,8 @@ import UpcomingMeetingsWidget from "./UpcomingMeetingsWidget.svelte";
 // every protocol, after the attendance panel; the approval panel sits below the read-only view of a published one.
 // The type's settings are a section of the meeting type form, before the calendar's shared calendar.
 export default defineClient(({ ui }) => {
-	ui.render("meeting", MeetingBlock);
+	// The block shows what was written, so the same component serves where the protocol is read.
+	ui.render("meeting", MeetingBlock, { view: MeetingBlock });
 	ui.slot("protocol.sidebar", NextMeetingCard, { order: 20 });
 	ui.dashboardWidget(UpcomingMeetingsWidget);
 	ui.slot("protocol.view.footer", ApprovalPanel, { order: 10 });

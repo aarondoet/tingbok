@@ -8,6 +8,7 @@
 	import { untrack } from "svelte";
 	import { usePluginActions } from "@tingbok/plugin-sdk/client";
 	import { Alert, Button, Heading, P, Spinner } from "@tingbok/plugin-sdk/ui";
+	import { capturedLines } from "./captured.ts";
 	import EventForm from "./EventForm.svelte";
 	import EventList from "./EventList.svelte";
 	import type { EventItem } from "./EventRow.svelte";
@@ -52,12 +53,7 @@
 	let announcement = $state("");
 
 	/** The captured list: the body's lines that are list items, without their marker. */
-	const captured = $derived(
-		body
-			.split("\n")
-			.filter((line) => line.startsWith("- "))
-			.map((line) => line.slice(2)),
-	);
+	const captured = $derived(capturedLines(body));
 
 	/**
 	 * What the list depends on: the protocol and the block's settings. A change of either asks the server again.

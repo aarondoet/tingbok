@@ -7,6 +7,7 @@ import {
 	type SyntaxRoot,
 } from "@tingbok/plugin-sdk";
 import {
+	type ActorRef,
 	createTestHost,
 	databaseFromEnv,
 	type TestHost,
@@ -1084,6 +1085,64 @@ describe("the group that may propose", () => {
 				{ id: "M-20" },
 			),
 		).resolves.toMatchObject({ proposerGroup: group.groupId });
+	});
+});
+
+describe("the views of motions where a protocol is read", () => {
+	const views = (
+		protocolId: string,
+		blocks: Record<string, unknown>[],
+		reader: ActorRef,
+		lang = "motion",
+	) =>
+		host
+			.surfaces(MOTIONS)
+			.views.find((view) => view.lang === lang)!
+			.load(
+				{
+					protocolId,
+					version: "public",
+					blocks: blocks.map((attributes) => ({ attributes, body: "" })),
+				},
+				reader,
+			);
+
+	it("have the status, votes, category and proposers of each block", async () => {
+		const blocks = [
+			{
+				id: "M-1",
+				status: "accepted",
+				votes: "2/1/0",
+				category: "simple",
+				proposers: ["anna", "Stranger"],
+			},
+			{ weightedVotes: "3/1/0" },
+		];
+		for (const lang of ["motion", "decision"]) {
+			await expect(views("p-1", blocks, ADMIN, lang)).resolves.toMatchObject([
+				{
+					id: "M-1",
+					linked: true,
+					status: "accepted",
+					votes: "2/1/0",
+					category: { key: "simple", label: "Simple majority" },
+					proposers: [
+						{ written: "anna", person: { name: "Anna" } },
+						{ written: "Stranger" },
+					],
+				},
+				{ weightedVotes: "3/1/0", proposers: [] },
+			]);
+		}
+		// A motion without a number has no page to link.
+		const [, unnumbered] = await views("p-1", blocks, ADMIN);
+		expect(unnumbered).not.toHaveProperty("linked");
+	});
+
+	it("tell nothing about a protocol the reader may not see", async () => {
+		await expect(
+			views("p-1", [{ id: "M-1", status: "accepted" }], NOBODY),
+		).resolves.toEqual([{ proposers: [] }]);
 	});
 });
 
