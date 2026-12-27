@@ -17,7 +17,7 @@ Everyone who may edit the protocol can run its votes. Open **Votes** beside the 
 3. Check under **Voters** who may vote.
 4. Select **Open the vote**.
 
-The voters are the members who are present according to the attendance when the vote opens. They are fixed from then on. When somebody arrives later, discard the vote and open it again. On the day of the meeting, the time at which the vote opened is written into the motion as its `time`. On another day, everyone who attended the meeting may vote, and no time is written.
+The voters are the members who are present according to the attendance when the vote opens. Another plugin can give or take the right to vote, also for a single motion; **Voters** shows who may vote on the chosen motion. They are fixed from then on. When somebody arrives later, discard the vote and open it again. On the day of the meeting, the time at which the vote opened is written into the motion as its `time`. On another day, everyone who attended the meeting may vote, and no time is written.
 
 Somebody who holds a proxy votes for the people they represent as well.
 

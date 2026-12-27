@@ -37,6 +37,12 @@ attendees:
 
 Solange die bevollmächtigte Person anwesend ist, zählt jede vertretene Person mit ihrem Gewicht als anwesend, für die Beschlussfähigkeit und für Abstimmungsarten, die die anwesenden Mitglieder zählen. Bei namentlichen Abstimmungen zählt der Name der bevollmächtigten Person für sie selbst und für alle, die sie vertritt. Auch ein Gast kann Vollmachten halten: der Gast zählt nicht, die vertretenen Personen schon. Es zählen nur Mitglieder; eine vertretene Person zählt einmal, auch wenn zwei Einträge sie nennen oder sie selbst anwesend ist (beides ergibt eine Warnung). Eine Sitzungsart kann begrenzen, wie viele Vollmachten eine Person halten darf (*Vollmachten je teilnehmender Person*); mehr ist ein Fehler.
 
+## Wer abstimmen darf
+
+Mitglieder dürfen abstimmen, Gäste und Kontakte nicht. Ein anderes Plugin kann anders entscheiden, zum Beispiel bei einem offenen Beitrag oder für einen Gast mit Stimmrecht. Der Bereich zeigt das dann bei der Person an, mit der Begründung des Plugins. Eine solche Entscheidung ändert alle Zahlen der Sitzung: Wer abstimmen darf, zählt als anwesendes Mitglied und zu allen Mitgliedern, wer nicht abstimmen darf, zählt als Gast, auch für die Beschlussfähigkeit.
+
+Ein Plugin kann eine Person auch von einem einzelnen Antrag ausschließen, zum Beispiel wegen eines Interessenkonflikts. Das betrifft nur das Ergebnis dieses Antrags und eine Abstimmung darüber, deshalb zeigt der Bereich es nicht an.
+
 ## Beschlussfähigkeit
 
 Eine Sitzungsart kann im Abschnitt **Anwesenheit** ihrer Seite eine **Beschlussfähigkeit** festlegen: eine Mindestzahl anwesender Mitglieder und einen Anteil aller Mitglieder (zum Beispiel mehr als 1/2), nach Köpfen oder nach Stimmgewicht. „Alle Mitglieder“ sind die Mitglieder der Gruppe der erwarteten Mitglieder; ein Anteil braucht daher eine solche Gruppe. Alle, die die Sitzungsart verwalten, können diese Einstellungen ändern.
