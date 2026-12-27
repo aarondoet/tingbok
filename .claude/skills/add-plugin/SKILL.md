@@ -54,7 +54,7 @@ Files in the folder:
 ## 3. Server
 
 - `defineServer({ manifest, … })`: the manifest is required, so `ctx.env` is typed.
-- Reach other data only through the context: `ctx.protocols`, `ctx.types`, `ctx.access` (`canRead`, `canReadInternal`: ask before returning text the plugin stored from a protocol), `ctx.users`, `ctx.plugins` (another plugin's exports; only declared dependencies), `ctx.hooks`, `ctx.events`. Never import core tables or another plugin's tables or source.
+- Reach other data only through the context: `ctx.protocols` (reads, `edit`, `create`, `changeStatus`, `publish`; what the plugin writes in hooks, jobs or `asSystem` needs `protocolAccess` in the manifest), `ctx.types`, `ctx.access` (`canRead`, `canReadInternal`: ask before returning text the plugin stored from a protocol), `ctx.users`, `ctx.plugins` (another plugin's exports; only declared dependencies), `ctx.hooks`, `ctx.events`. Never import core tables or another plugin's tables or source.
 - All of these answer for whoever the code acts for (ADR 0081): the caller in actions and routes, the system in hooks, events, jobs and `setup`. Use `ctx.asSystem(fn)` only on purpose, and test each action and export as a user without rights (`host.as(actor, fn)`).
 - Own data: `ctx.db` (its own role and pool, its own schema). Use the transaction the handler gets, not the pool, inside a handler.
 - Outbound requests only through `ctx.http`; secrets through `ctx.secrets` or the manifest's `secrets`; files through `ctx.storage`; time-based work as keyed jobs through `ctx.jobs`; time zones from `ctx.time.getTimezone`; `Temporal` from `@tingbok/plugin-sdk/time`, never `Date`.

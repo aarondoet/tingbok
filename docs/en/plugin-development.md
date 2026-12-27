@@ -290,6 +290,50 @@ A hook runs at system level even when a user caused it. When its payload names a
 
 **Your own exports** run for whoever the calling plugin's code acts for, so check with the same services: answer `undefined` or an empty list for what the caller may not read. An export that only its caller can judge, such as sending a mail, starts with `requireSystem(ctx, "Sending a mail")`; the other plugin then checks its user and calls it in `asSystem`.
 
+## Changing protocols
+
+Every write runs for whoever your code acts for (see [Whose rights your code has](#whose-rights-your-code-has)). A user needs the permission in the table, and an open editor shows the change at once. The audit log names your plugin with every write.
+
+| Call | Does | A user needs | At system level |
+| --- | --- | --- | --- |
+| `edit({ protocolId, change })` | changes the text: front matter, agenda items, blocks or all of it | `core:protocol.edit` and `core:protocol.read-internal` | `"edit"` |
+| `editFrontMatter`, `editBlocks`, `appendToItem` | change one key, the blocks of one type, or add to one agenda item | `core:protocol.edit` | `"edit"` |
+| `create({ typeId, date, … })` | creates a planned protocol from the type's agenda, or from your `markdown` | `core:protocol.create` | `"create"` |
+| `deletePlanned(protocolId)` | deletes a protocol that is still planned | `core:protocol.delete` | `"create"` |
+| `changeStatus({ protocolId, to })` | starts, reopens (`"in-progress"`) or compiles (`"draft"`) | `core:protocol.edit` | `"lifecycle"` |
+| `publish({ protocolId })`, `unpublish(protocolId)` | publish a draft, or take it back to a draft | `core:protocol.publish`, `core:protocol.unpublish` | `"lifecycle"` |
+
+**Declare what your plugin does by itself.** A hook, a job, an event handler or a step in `asSystem` needs the entry of the last column in the manifest, for example `protocolAccess: ["edit", "lifecycle"]`. Admins see it on the plugin page before they enable the plugin, and without it the call throws a `ProtocolAccessError`. What you do for a user needs no declaration.
+
+**The draft.** `change` gets a `ProtocolDraft` of the current text and changes it in place:
+
+```ts
+await ctx.protocols.edit({
+	protocolId,
+	change: (draft) => {
+		draft.setFrontMatter("location", "Town hall");
+		draft.addItem({ title: "Budget", content: "See the attachment." });
+		for (const block of draft.blocks("motion")) {
+			draft.updateBlock(block.position, {
+				data: { ...block.data, status: "open" },
+			});
+		}
+	},
+});
+```
+
+- `change` runs inside the write. Keep it quick, synchronous and without side effects, and load what it needs before. When it throws, nothing is written.
+- Only the lines you changed are written, so the authorship of the others and the cursors of open editors stay.
+- The draft shows internal parts, also when the caller did not ask for them. Return nothing from them.
+- Items are named by their `anchor`, blocks by their `position`. Read `agenda` or `blocks()` again after a change that adds, moves or removes one.
+- A call that would change more of the agenda than it names, such as content with a heading or an open fence, throws a `ProtocolDraftError`. `setText` replaces everything and leaves that to you.
+
+**What holds for everybody**, the system too: a protocol that is publishing or published cannot be edited (unpublish it first), publishing runs the same checks and hooks as the button, and a block may not go where the nesting rules forbid it. A locked agenda holds users without `core:protocol.agenda.override`, but not the system.
+
+**Creating once.** Give `create` an `originKey` when a hook, a job or an import may run twice. The second call returns the first protocol with `created: false`. All plugins share these keys, so start yours with your plugin's id.
+
+**Publishing takes seconds**, because it renders the PDFs. Do it in a job, never in a hook that runs in a transaction.
+
 ## Protocols, access and other plugins
 
 - `manifest.syntax` is one syntax contribution or a list of them, for a plugin that declares several block types. `syntaxContributions(manifest)` reads either.
@@ -724,7 +768,7 @@ Users suppress your diagnostics like core ones, with the forms of the syntax ref
 
 The testkit checks these rules through the host's document engine: `conformanceChecks({ …, syntax })` takes a `SyntaxHarness` (lint, parse, serialize, the samples and the context), which the host supplies. It fails a rule outside the namespace, a rule without a check or `lintBody`, a rule whose check is not pure, a diagnostic that no suppression form reaches, a critical diagnostic that a suppression takes effect on, and a quick fix that does not remove its diagnostic.
 
-**Confidentiality check.** `conformanceChecks` also runs the plugin's public surfaces as an anonymous reader: its routes with `auth: "public"`, and its routes and actions that need only `core:protocol.read`. The host serves `ctx.protocols` with a protocol whose internal part carries a marker (the internal version goes to the system level only), and the check fails when a handler returns the marker. A plugin that reads in `ctx.asSystem` must filter for its caller. `createTestHost({ protocols })` gives your own tests the same reader, and `host.surfaces(id)` lists a plugin's registered actions and routes. `protocolAccess: { internal: ["u1"], edit: ["u2"] }` names the accounts that read internal parts and the ones that edit. `host.as(actor, fn)` runs a call for somebody, such as an export; without it a call runs as the system.
+**Confidentiality check.** `conformanceChecks` also runs the plugin's public surfaces as an anonymous reader: its routes with `auth: "public"`, and its routes and actions that need only `core:protocol.read`. The host serves `ctx.protocols` with a protocol whose internal part carries a marker (the internal version goes to the system level only), and the check fails when a handler returns the marker. A plugin that reads in `ctx.asSystem` must filter for its caller. `createTestHost({ protocols })` gives your own tests the same reader, and `host.surfaces(id)` lists a plugin's registered actions and routes. `protocolAccess: { internal: ["u1"], edit: ["u2"] }` names the accounts that read internal parts and the ones that edit, create, publish and so on. The reader keeps what your plugin writes: it finds headings and fenced blocks line by line, so it knows less than the app's parser, and `publish` only moves the status, without checks or PDFs. `host.as(actor, fn)` runs a call for somebody, such as an export; without it a call runs as the system.
 
 ## Sample plugins
 
