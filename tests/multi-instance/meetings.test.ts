@@ -165,10 +165,15 @@ it("serialises an approval set on two instances at once: one row, and each chang
 	const rows = await database.sql`
 		SELECT kind FROM plugin_builtin_meetings.approval WHERE protocol_id = ${minutesId}`;
 	expect(rows).toHaveLength(1);
-	// raw-sql: the plugin's own audit log, read as the migrating login.
+	// raw-sql: the plugin's own audit log, read as the migrating login. Once a minute the relay moves its oldest
+	// entries into the audit log, also during this test, so both are read, in one statement.
 	const audited = await database.sql`
-		SELECT data FROM plugin_builtin_meetings._audit
-		WHERE action = 'approval.changed' AND subject = ${minutesId} ORDER BY id`;
+		SELECT metadata AS data, 0 AS waiting, seq, NULL AS id FROM audit_log
+		WHERE action = 'builtin:meetings.approval.changed' AND target_id = ${minutesId}
+		UNION ALL
+		SELECT data, 1, 0, id::text FROM plugin_builtin_meetings._audit
+		WHERE action = 'approval.changed' AND subject = ${minutesId}
+		ORDER BY waiting, seq, id`;
 	const states = audited.map((row) => (row.data as { state: string }).state);
 	// Under the protocol's lock the second write of a round sees the first one and changes nothing.
 	expect(states).toEqual(
