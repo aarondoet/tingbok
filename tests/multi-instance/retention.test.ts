@@ -86,6 +86,12 @@ it("marks and purges every record once when two instances run at the same time",
 		SELECT count(*)::int AS n FROM audit_log WHERE action = 'core:protocol.deleted'`;
 	expect(deleted[0]!.n).toBe(COUNT);
 
+	// A relay moves the events of the plugin into the outbox of the app shortly after each purge.
+	await until(async () => {
+		const [row] = await database.sql`
+			SELECT count(*)::int AS n FROM plugin_builtin_retention._outbox`;
+		return row!.n === 0;
+	});
 	const events = await database.sql`
 		SELECT payload FROM event_outbox WHERE name = 'builtin:retention/records.purged'`;
 	const reported = events.flatMap(
