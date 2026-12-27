@@ -389,6 +389,23 @@ export function auditProtocolStatusChanged(
 	);
 }
 
+/** A plugin changed a protocol's text (`core:protocol.edited`): which one, and the user it acted for. */
+export function auditProtocolEdited(
+	tx: Transaction,
+	{ actor, protocolId }: { actor: AuditActor; protocolId: string },
+	clock?: Clock,
+) {
+	return appendAudit(
+		tx,
+		{
+			action: "core:protocol.edited",
+			actor,
+			target: { kind: "protocol", id: protocolId },
+		},
+		clock,
+	);
+}
+
 /** A rule locked a protocol's agenda (`core:protocol.agenda-locked`), in the transaction that sets it. */
 export function auditAgendaLocked(
 	tx: Transaction,

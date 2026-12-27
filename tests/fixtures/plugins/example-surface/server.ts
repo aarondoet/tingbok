@@ -1,4 +1,5 @@
 import { defineServer } from "@tingbok/plugin-sdk";
+import type { Temporal } from "@tingbok/plugin-sdk/time";
 import * as v from "valibot";
 import { NOTE_LANG, type NoteViewData } from "./block.js";
 import { m } from "./i18n.gen.js";
@@ -6,6 +7,14 @@ import manifest from "./manifest.js";
 
 const saveInput = v.object({ note: v.pipe(v.string(), v.minLength(1)) });
 const saveOutput = v.object({ note: v.string() });
+
+/** Minutes from another system; `key` is its name for the meeting. */
+type Minutes = {
+	key: string;
+	typeId: string;
+	date: Temporal.PlainDate;
+	markdown: string;
+};
 
 export default defineServer({
 	manifest,
@@ -43,6 +52,29 @@ export default defineServer({
 			titleOf,
 			/** The title of any protocol: this export answers for what its callers do with it. */
 			titleOfAny: (protocolId: string) => asSystem(() => titleOf(protocolId)),
+			/** Adds an agenda item for whoever the calling code acts for: their rights decide. */
+			addItem: (protocolId: string, title: string) =>
+				protocols.edit({
+					protocolId,
+					change: (draft) => draft.addItem({ title }),
+				}),
+			/** Takes over the minutes of a meeting held elsewhere and publishes them, as the plugin itself. */
+			record: ({ key, ...minutes }: Minutes) =>
+				asSystem(async () => {
+					const { protocolId, created } = await protocols.create({
+						...minutes,
+						originKey: `example:surface/${key}`,
+					});
+					if (created) {
+						await protocols.changeStatus({ protocolId, to: "in-progress" });
+						await protocols.changeStatus({ protocolId, to: "draft" });
+						await protocols.publish({ protocolId });
+					}
+					return protocolId;
+				}),
+			/** Takes recorded minutes off the public page. */
+			withdraw: (protocolId: string) =>
+				asSystem(() => protocols.unpublish(protocolId)),
 		};
 	},
 });

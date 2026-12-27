@@ -234,6 +234,9 @@
 							{#if plugin.datasetAccess}
 								<div class="text-muted">{plugin.datasetAccess}</div>
 							{/if}
+							{#each plugin.protocolAccess as access (access)}
+								<div class="text-muted">{access}</div>
+							{/each}
 							{#if plugin.reasons.length > 0}
 								<Ul>
 									{#each plugin.reasons as reason, index (index)}

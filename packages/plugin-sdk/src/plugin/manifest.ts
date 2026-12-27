@@ -11,6 +11,10 @@ import type { HookPointDef } from "./hooks.ts";
 import { isPluginId, type PluginId } from "./id.ts";
 import { isOutboundAllowList } from "../outbound/allow-list.ts";
 import { type PermissionDef, ruleFitsScope } from "./permissions.ts";
+import {
+	PROTOCOL_ACCESS_RIGHTS,
+	type ProtocolAccessRight,
+} from "./protocol-writes.ts";
 import { isValidRange, isValidVersion } from "./version.ts";
 
 /** Dependency kinds, each mapping a plugin id to an npm-style range (`*` = any). */
@@ -78,6 +82,12 @@ export interface PluginManifest<
 	 * them, or read and `purge` them. Without it the plugin can only register its own. Admins see it.
 	 */
 	datasetAccess?: DatasetAccess;
+	/**
+	 * What the plugin changes about protocols at system level (`ctx.protocols`): in hooks, jobs, events and
+	 * `asSystem`. Without it such a write is refused. What it does for a user needs no declaration, because the user's
+	 * rights decide. Admins see it.
+	 */
+	protocolAccess?: readonly ProtocolAccessRight[];
 	/** Localized markdown pages for `/docs`. */
 	docs?: { dir: string };
 	/**
@@ -182,6 +192,26 @@ export function manifestIssues(manifest: PluginManifest): ManifestIssue[] {
 			path: "datasetAccess",
 			message: `"${String(access)}" is not a dataset access: use read or purge`,
 		});
+	}
+
+	const rights: unknown = manifest.protocolAccess ?? [];
+	if (!Array.isArray(rights)) {
+		add({
+			code: "invalid-field",
+			path: "protocolAccess",
+			message: `must be a list of ${PROTOCOL_ACCESS_RIGHTS.join(", ")}`,
+		});
+	} else {
+		for (const right of rights as unknown[]) {
+			if (PROTOCOL_ACCESS_RIGHTS.includes(right as ProtocolAccessRight)) {
+				continue;
+			}
+			add({
+				code: "invalid-field",
+				path: "protocolAccess",
+				message: `"${String(right)}" is not a protocol access: use ${PROTOCOL_ACCESS_RIGHTS.join(", ")}`,
+			});
+		}
 	}
 
 	const seenDependencies = new Set<string>();

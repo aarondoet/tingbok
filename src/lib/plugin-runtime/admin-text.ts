@@ -4,7 +4,12 @@
  * assembled from fragments.
  */
 import { m } from "#lib/i18n/generated/messages.js";
-import type { DatasetAccess, PluginId } from "@tingbok/plugin-sdk";
+import {
+	type DatasetAccess,
+	type PluginId,
+	PROTOCOL_ACCESS_RIGHTS,
+	type ProtocolAccessRight,
+} from "@tingbok/plugin-sdk";
 import type { DependencyView, PluginView } from "./catalogue.ts";
 import type {
 	BlockReason,
@@ -130,6 +135,7 @@ export function adminView(plugin: PluginView): AdminPluginView {
 		degradedDependents: plugin.degradedDependents,
 		datasetAccess:
 			plugin.datasetAccess && datasetAccessText(plugin.datasetAccess),
+		protocolAccess: protocolAccessTexts(plugin.protocolAccess),
 		hasData: plugin.hasData,
 	};
 }
@@ -139,6 +145,21 @@ export function datasetAccessText(access: DatasetAccess): string {
 	return access === "purge"
 		? m.admin_plugins_datasets_purge()
 		: m.admin_plugins_datasets_read();
+}
+
+const PROTOCOL_ACCESS_TEXTS: Record<ProtocolAccessRight, () => string> = {
+	edit: m.admin_plugins_protocols_edit,
+	create: m.admin_plugins_protocols_create,
+	lifecycle: m.admin_plugins_protocols_lifecycle,
+};
+
+/** What a plugin changes about protocols by itself, a sentence for each kind of change. */
+export function protocolAccessTexts(
+	access: readonly ProtocolAccessRight[],
+): string[] {
+	return PROTOCOL_ACCESS_RIGHTS.filter((right) => access.includes(right)).map(
+		(right) => PROTOCOL_ACCESS_TEXTS[right](),
+	);
 }
 
 /** What the admin page renders for one plugin. */
@@ -159,5 +180,7 @@ export type AdminPluginView = {
 	degradedDependents: PluginId[];
 	/** What it may do with the instance's datasets; undefined when its manifest declares no access. */
 	datasetAccess: string | undefined;
+	/** What it changes about protocols by itself; empty when its manifest declares nothing. */
+	protocolAccess: string[];
 	hasData: boolean;
 };

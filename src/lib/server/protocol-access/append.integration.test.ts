@@ -74,6 +74,7 @@ const deps = {
 	loadPolicy: async () => policy,
 	registry: () => registry,
 	appendIn: store.appendIn,
+	pluginId: "test:append",
 	afterCommit: () => {},
 };
 

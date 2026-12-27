@@ -12,7 +12,8 @@ import { redact } from "./redact.ts";
 
 /** Who acted: a user, an API token or a plugin by id; the system or an anonymous visitor. */
 export type AuditActor =
-	| { kind: "user" | "token" | "plugin"; id: string }
+	/** `plugin` names the plugin that acted for the user or the key; the entry's metadata carries it. */
+	| { kind: "user" | "token" | "plugin"; id: string; plugin?: string }
 	| { kind: "system" | "anonymous"; id?: string };
 
 /** Where a request came from. */
@@ -47,17 +48,21 @@ export async function appendAudit(
 	entry: AuditEntry,
 	clock: () => Temporal.Instant = () => Temporal.Now.instant(),
 ): Promise<Appended> {
-	const { request = {} } = entry;
+	const { actor, request = {} } = entry;
+	const metadata =
+		"plugin" in actor && actor.plugin !== undefined
+			? { ...entry.metadata, plugin: actor.plugin }
+			: (entry.metadata ?? {});
 	const [row] = await writer
 		.insert(auditLog)
 		.values({
 			at: clock(),
-			actorKind: entry.actor.kind,
-			actorId: entry.actor.id ?? null,
+			actorKind: actor.kind,
+			actorId: actor.id ?? null,
 			action: entry.action,
 			targetKind: entry.target?.kind ?? null,
 			targetId: entry.target?.id ?? null,
-			metadata: redact(entry.metadata ?? {}) as Record<string, unknown>,
+			metadata: redact(metadata) as Record<string, unknown>,
 			ip: request.ip !== undefined && isIP(request.ip) ? request.ip : null,
 			userAgent: request.userAgent || null,
 			requestId: request.requestId ?? null,

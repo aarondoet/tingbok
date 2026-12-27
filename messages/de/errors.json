@@ -58,6 +58,8 @@
 	"error_code_seo_settings_changed": "Jemand anderes hat diese Einstellungen zuerst geändert. Lade die Seite neu und versuche es noch einmal.",
 	"error_code_agenda_item_not_found": "Das Protokoll hat keinen Tagesordnungspunkt mit diesem Anker.",
 	"error_code_append_changes_agenda": "Der Text würde einen Tagesordnungspunkt hinzufügen, entfernen oder verschieben, deshalb wurde er nicht angehängt. Hänge Text an, der die Tagesordnung unverändert lässt.",
+	"error_code_agenda_locked": "Die Tagesordnung ist gesperrt. Ihre Punkte können nicht hinzugefügt, umbenannt, verschoben oder entfernt werden. Alles andere lässt sich weiter bearbeiten.",
+	"error_code_nesting_refused": "Der Text würde einen Block in einen anderen setzen, der ihn nicht enthalten darf. Deshalb wurde nichts geändert.",
 	"error_code_export_not_found": "Dieser Export existiert nicht oder seine Datei fehlt.",
 	"error_code_export_unavailable": "Dieser Export kann nicht heruntergeladen werden: Er ist nicht bereit, wird gerade heruntergeladen, wurde bereits heruntergeladen oder ist abgelaufen."
 }

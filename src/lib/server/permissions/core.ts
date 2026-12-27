@@ -63,6 +63,7 @@ registerPermission({
 		"src/lib/server/meeting-types/readable.ts",
 		"src/lib/server/pdf/export.ts",
 		"src/lib/server/protocol-access/access.ts",
+		"src/lib/server/protocol-access/protocol-write.ts",
 		"src/plugins/builtin/attendance/manifest.ts",
 		"src/plugins/builtin/attendance/server.ts",
 		"src/plugins/builtin/search/indexing.ts",
@@ -108,6 +109,7 @@ registerPermission({
 		"src/lib/server/protocol-access/access.ts",
 		"src/lib/server/protocol-access/append.ts",
 		"src/lib/server/protocol-access/protocol-write.ts",
+		"src/lib/server/protocols/plugin-lifecycle.ts",
 		"src/plugins/builtin/attendance/server.ts",
 		"src/plugins/builtin/meetings/server.ts",
 		"src/plugins/builtin/motions/server.ts",
@@ -124,6 +126,7 @@ registerPermission({
 	uses: [
 		"src/lib/remote/protocols.remote.ts",
 		"src/lib/server/api/operations.ts",
+		"src/lib/server/protocols/plugin-lifecycle.ts",
 		"src/routes/(app)/protocols/[slug]/+page.server.ts",
 	],
 });
@@ -172,6 +175,7 @@ registerPermission({
 	label: m.permission_protocol_unpublish,
 	uses: [
 		"src/lib/remote/protocols.remote.ts",
+		"src/lib/server/protocols/plugin-lifecycle.ts",
 		"src/routes/(app)/protocols/[slug]/+page.server.ts",
 	],
 });
@@ -198,6 +202,7 @@ registerPermission({
 		"src/lib/server/collab/access.ts",
 		"src/lib/server/collab/store.ts",
 		"src/lib/server/protocol-access/history.ts",
+		"src/lib/server/protocol-access/protocol-write.ts",
 		"src/routes/(app)/protocols/[slug]/+page.server.ts",
 	],
 });

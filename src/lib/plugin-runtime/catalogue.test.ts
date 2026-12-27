@@ -185,7 +185,11 @@ describe("catalogue", () => {
 			plugins: [
 				{
 					...alpha,
-					manifest: { ...alpha.manifest, datasetAccess: "purge" },
+					manifest: {
+						...alpha.manifest,
+						datasetAccess: "purge",
+						protocolAccess: ["edit"],
+					},
 					hasMigrations: true,
 					hasData: true,
 				},
@@ -201,6 +205,7 @@ describe("catalogue", () => {
 			status: "disabled",
 			enabled: false,
 			datasetAccess: "purge",
+			protocolAccess: ["edit"],
 			hasMigrations: true,
 			hasData: true,
 			dependents: [],

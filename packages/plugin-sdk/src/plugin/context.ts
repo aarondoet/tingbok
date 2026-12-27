@@ -33,6 +33,7 @@ import type {
 } from "./exports.ts";
 import type { PermissionId } from "./permissions.ts";
 import type { Datasets } from "./datasets.ts";
+import type { ProtocolDraft } from "./protocol-writes.ts";
 import type { BlockViewProps, Views } from "./views.ts";
 
 /** The Drizzle handle on the plugin's own pool, role and schema. */
@@ -473,7 +474,8 @@ export interface ProtocolBlockUpdate {
  * what they may not read is left out as if it did not exist, `version: "internal"` without the permission is
  * refused, and a write needs their permission and names them as its author. Writes are structured edits (the same
  * path as the editors). At system level nothing is left out: a plugin that shows such a text to somebody keeps
- * the `access` flag and filters.
+ * the `access` flag and filters. A write at system level needs the matching `protocolAccess` in the manifest. The
+ * audit log names the plugin with every write.
  */
 export interface ProtocolReader {
 	get(protocolId: string): Promise<ProtocolSummary | undefined>;
@@ -581,22 +583,69 @@ export interface ProtocolReader {
 		kind: string;
 	}): Promise<{ bytes: Uint8Array; filename: string } | undefined>;
 	/**
-	 * Creates a planned protocol of a meeting type; a user needs `core:protocol.create` on it: its date (a date, or a date and a time),
-	 * the agenda items of the meeting (their titles, placed between the type's agenda before and after the meeting),
-	 * and the front-matter keys the caller claims (`frontMatter`, string values, written as YAML strings).
-	 * `originKey` names what asked for it and must be stable: a request with a key that already created a protocol
-	 * returns that protocol with `created: false`, so a repeated hook or a second instance creates nothing twice.
-	 * The protocol's `protocol.create` hooks run as for any creation.
+	 * Changes the text of a protocol as one write: `change` gets a draft of the current text, internal parts
+	 * included, and what it leaves in the draft is written as small edits, so open editors and the authorship of the
+	 * other lines stay as they are. `change` runs inside the write, so it must be pure, quick and synchronous; when it
+	 * throws, nothing is written.
+	 *
+	 * A user needs `core:protocol.edit` and `core:protocol.read-internal`, is the author of the change, and cannot
+	 * change the outline of a locked agenda without `core:protocol.agenda.override`. At system level the plugin
+	 * declares `protocolAccess: ["edit"]`. A publishing or published protocol is refused, and so are tokens and
+	 * anonymous callers. Returns whether the text changed.
 	 */
-	createPlanned(input: {
-		typeId: string;
-		originKey: string;
-		date: Temporal.PlainDate | Temporal.PlainDateTime;
-		frontMatter?: Readonly<Record<string, string>>;
-		agenda?: readonly string[];
-	}): Promise<{ protocolId: string; created: boolean }>;
+	edit(input: {
+		protocolId: string;
+		change: (draft: ProtocolDraft) => void;
+	}): Promise<{ changed: boolean }>;
 	/**
-	 * Deletes a protocol that is still `planned`; a user needs `core:protocol.delete` on it. Any other status is refused and nothing
+	 * Creates a planned protocol of a meeting type; a user needs `core:protocol.create` on it, and at system level
+	 * the plugin declares `protocolAccess: ["create"]`. `date` is a date, or a date and a time. `frontMatter` holds
+	 * further front-matter keys (not `date` and `end`).
+	 *
+	 * The text is the type's agenda with the items of `agenda` (titles) between its start and its end, or, with
+	 * `markdown`, that text alone. `markdown` has no front matter of its own.
+	 *
+	 * `originKey` names what asked for the protocol and must be stable: a request with a key that already created a
+	 * protocol returns that protocol with `created: false`, so a repeated hook or a second instance creates nothing
+	 * twice. All plugins share the keys, so start one with something only your plugin uses. Without a key every call
+	 * creates a protocol. The `protocol.create` hooks run as for any creation.
+	 */
+	create(
+		input: {
+			typeId: string;
+			originKey?: string;
+			date: Temporal.PlainDate | Temporal.PlainDateTime;
+			frontMatter?: Readonly<Record<string, unknown>>;
+		} & (
+			| { agenda?: readonly string[]; markdown?: undefined }
+			| { markdown: string; agenda?: undefined }
+		),
+	): Promise<{ protocolId: string; created: boolean }>;
+	/**
+	 * Moves a protocol along its lifecycle, as the buttons on its page do: `in-progress` starts a planned protocol and
+	 * reopens a draft, `draft` compiles one in progress, and compiles a draft again. A user needs
+	 * `core:protocol.edit`; at system level the plugin declares `protocolAccess: ["lifecycle"]`. Any other move is
+	 * refused.
+	 */
+	changeStatus(input: {
+		protocolId: string;
+		to: "in-progress" | "draft";
+	}): Promise<void>;
+	/**
+	 * Publishes a draft: the same steps as the button, with the checks that block publishing (a text with such a
+	 * problem is refused), the hooks and the PDFs, which takes seconds. A failure leaves a draft. `locale` is the
+	 * language of the PDFs: by default the saved one of the user, else the default of the instance. A user needs
+	 * `core:protocol.publish`; at system level the plugin declares `protocolAccess: ["lifecycle"]`. Never call it in a
+	 * hook that runs in a transaction: use a job.
+	 */
+	publish(input: { protocolId: string; locale?: string }): Promise<void>;
+	/**
+	 * Takes a published protocol back to a draft and removes its stored PDFs. A user needs
+	 * `core:protocol.unpublish`; at system level the plugin declares `protocolAccess: ["lifecycle"]`.
+	 */
+	unpublish(protocolId: string): Promise<void>;
+	/**
+	 * Deletes a protocol that is still `planned`; a user needs `core:protocol.delete` on it, and at system level the plugin declares `protocolAccess: ["create"]`. Any other status is refused and nothing
 	 * changes: `deleted` is then `false`. A deleted protocol goes with its items as a protocol deletion does.
 	 */
 	deletePlanned(protocolId: string): Promise<{ deleted: boolean }>;

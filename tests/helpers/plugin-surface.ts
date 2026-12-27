@@ -198,3 +198,14 @@ export function firedPoints(): Set<string> {
 	}
 	return fired;
 }
+
+/** The kinds of system-level change to protocols (`protocolAccess`) that the host asks the declaration for. */
+export function demandedAccess(): Set<string> {
+	const demanded = new Set<string>();
+	for (const file of host) {
+		for (const [, right] of file.text.matchAll(/\bdemand\(\s*"(\w+)"/g)) {
+			demanded.add(right!);
+		}
+	}
+	return demanded;
+}

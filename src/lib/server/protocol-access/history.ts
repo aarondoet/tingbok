@@ -9,7 +9,6 @@
  * one, in the caller's transaction with its audit entry, and saves a version that records the result.
  */
 import * as Y from "@y/y";
-import { diffLines } from "diff";
 import {
 	diffVersions,
 	type DiffAuthor,
@@ -28,6 +27,7 @@ import { raise } from "../errors.ts";
 import type { Policy } from "../permissions/policy.ts";
 import type { Actor, ProtocolRef } from "../permissions/types.ts";
 import type { ProtocolAccessDeps } from "./access.ts";
+import { replaceLines } from "./line-edit.ts";
 import {
 	lockProtocolShared,
 	readDocument,
@@ -404,25 +404,7 @@ export async function restoreVersion(
 	const current = text.toString();
 	if (current === target.markdown) return { changed: false };
 	const before = Y.encodeStateVector(doc);
-	doc.transact(() => {
-		// Edits from the end, so the offsets of the earlier ones stay valid.
-		const edits: { at: number; remove: number; insert: string }[] = [];
-		let offset = 0;
-		for (const part of diffLines(current, target.markdown)) {
-			if (part.added) {
-				edits.push({ at: offset, remove: 0, insert: part.value });
-			} else if (part.removed) {
-				edits.push({ at: offset, remove: part.value.length, insert: "" });
-				offset += part.value.length;
-			} else {
-				offset += part.value.length;
-			}
-		}
-		for (const edit of edits.reverse()) {
-			if (edit.remove > 0) text.delete(edit.at, edit.remove);
-			if (edit.insert) text.insert(edit.at, edit.insert);
-		}
-	});
+	replaceLines(text, target.markdown);
 	await appendIn(
 		tx,
 		change.protocolId,

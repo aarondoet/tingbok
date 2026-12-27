@@ -24,7 +24,7 @@ export type PluginPdfOptions = {
 };
 
 /** The default locale of a user without a saved one, the same as the host's negotiation. */
-const DEFAULT_LOCALE = "en";
+export const DEFAULT_LOCALE = "en";
 
 /**
  * The PDF the options name, or `undefined` when the protocol (or the block) does not exist. A reader

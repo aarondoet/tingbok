@@ -82,21 +82,18 @@ export function minimalPatch(before: string, after: string): Patch | undefined {
 }
 
 /**
- * Applies a structured edit to a Yjs text: the text is parsed, the edit runs on the tree, the tree
- * is serialised (regions the edit did not touch are copied), and the minimal difference is written
- * in one transaction with `origin`. Nothing is written when the text does not change. An edit that
- * would create a nesting violation throws `NestingRefusedError` before anything is written.
+ * The text a structured edit makes of `before`: the text is parsed, the edit runs on the tree, and the tree is
+ * serialised (regions the edit did not touch are copied). An edit that would create a nesting violation throws
+ * `NestingRefusedError`.
  *
  * The edit marks every node it changes, and their ancestors, with `markRewritten`: they are written
  * canonically, and their position still locates the untouched text around them.
  */
-export function applyStructuredEdit(
-	ytext: SharedText,
+export function editedText(
+	before: string,
 	edit: Edit,
-	origin: unknown,
 	registry: SyntaxRegistry,
-): void {
-	const before = ytext.toString();
+): string {
 	const tree = parse(before, registry.parseOptions);
 	const violationsBefore = nestingViolations(
 		tree.children as unknown as NestingNode[],
@@ -111,8 +108,29 @@ export function applyStructuredEdit(
 	if (refused !== undefined) {
 		throw new NestingRefusedError(refused.inner, refused.outer);
 	}
-	const after = serialize(result, registry, { source: before });
-	const patch = minimalPatch(before, after);
+	return serialize(result, registry, { source: before });
+}
+
+/**
+ * Applies a structured edit to a Yjs text (see `editedText`): the minimal difference is written in one
+ * transaction with `origin`. Nothing is written when the text does not change or the edit is refused.
+ */
+export function applyStructuredEdit(
+	ytext: SharedText,
+	edit: Edit,
+	origin: unknown,
+	registry: SyntaxRegistry,
+): void {
+	replaceText(ytext, editedText(ytext.toString(), edit, registry), origin);
+}
+
+/** Writes the minimal difference to `after` into a Yjs text, in one transaction with `origin`. */
+export function replaceText(
+	ytext: SharedText,
+	after: string,
+	origin: unknown,
+): void {
+	const patch = minimalPatch(ytext.toString(), after);
 	if (patch === undefined) {
 		return;
 	}

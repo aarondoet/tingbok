@@ -141,6 +141,7 @@ const plugins = [
 		dependents: ["fixture:beta"],
 		degradedDependents: [],
 		datasetAccess: "It can read all data of this instance and of its plugins.",
+		protocolAccess: ["It can create planned protocols by itself."],
 		hasData: true,
 	},
 ];
@@ -150,6 +151,9 @@ describe("the plugin admin page", () => {
 		render(Page, { data: { epoch: 3, plugins, settings: {} } } as never);
 		await expect
 			.element(page.getByRole("heading", { level: 1, name: "Plugins" }))
+			.toBeVisible();
+		await expect
+			.element(page.getByText("It can create planned protocols by itself."))
 			.toBeVisible();
 		await expect.element(page.getByText("Cannot run")).toBeVisible();
 		await expect.element(page.getByText("Disabled")).toBeVisible();

@@ -290,6 +290,50 @@ Ein Hook läuft auf Systemebene, auch wenn ihn ein Benutzer ausgelöst hat. Nenn
 
 **Deine eigenen Exporte** laufen für den, für den der Code des aufrufenden Plugins handelt. Prüfe also mit denselben Diensten: Antworte mit `undefined` oder einer leeren Liste, wenn der Aufrufer etwas nicht lesen darf. Ein Export, den nur sein Aufrufer beurteilen kann, etwa das Senden einer E-Mail, beginnt mit `requireSystem(ctx, "Sending a mail")`; das andere Plugin prüft dann seinen Benutzer und ruft ihn in `asSystem` auf.
 
+## Protokolle ändern
+
+Jede Änderung läuft für den, für den dein Code handelt (siehe [Mit wessen Rechten dein Code läuft](#mit-wessen-rechten-dein-code-läuft)). Ein Benutzer braucht die Berechtigung aus der Tabelle, und ein offener Editor zeigt die Änderung sofort. Das Audit-Protokoll nennt bei jeder Änderung dein Plugin.
+
+| Aufruf | Wirkung | Ein Benutzer braucht | Auf Systemebene |
+| --- | --- | --- | --- |
+| `edit({ protocolId, change })` | ändert den Text: Kopfdaten, Tagesordnungspunkte, Blöcke oder alles | `core:protocol.edit` und `core:protocol.read-internal` | `"edit"` |
+| `editFrontMatter`, `editBlocks`, `appendToItem` | ändern einen Schlüssel oder die Blöcke eines Typs oder ergänzen einen Tagesordnungspunkt | `core:protocol.edit` | `"edit"` |
+| `create({ typeId, date, … })` | legt ein geplantes Protokoll an, aus der Tagesordnung der Sitzungsart oder aus deinem `markdown` | `core:protocol.create` | `"create"` |
+| `deletePlanned(protocolId)` | löscht ein Protokoll, das noch geplant ist | `core:protocol.delete` | `"create"` |
+| `changeStatus({ protocolId, to })` | startet, öffnet wieder (`"in-progress"`) oder kompiliert (`"draft"`) | `core:protocol.edit` | `"lifecycle"` |
+| `publish({ protocolId })`, `unpublish(protocolId)` | veröffentlichen einen Entwurf oder machen ihn wieder zum Entwurf | `core:protocol.publish`, `core:protocol.unpublish` | `"lifecycle"` |
+
+**Gib an, was dein Plugin von sich aus tut.** Ein Hook, ein Job, ein Ereignis oder ein Schritt in `asSystem` braucht den Eintrag der letzten Spalte im Manifest, zum Beispiel `protocolAccess: ["edit", "lifecycle"]`. Admins sehen ihn auf der Plugin-Seite, bevor sie das Plugin aktivieren, und ohne ihn wirft der Aufruf einen `ProtocolAccessError`. Was du für einen Benutzer tust, braucht keine Angabe.
+
+**Der Entwurf.** `change` bekommt einen `ProtocolDraft` mit dem aktuellen Text und ändert ihn direkt:
+
+```ts
+await ctx.protocols.edit({
+	protocolId,
+	change: (draft) => {
+		draft.setFrontMatter("location", "Rathaus");
+		draft.addItem({ title: "Haushalt", content: "Siehe Anhang." });
+		for (const block of draft.blocks("motion")) {
+			draft.updateBlock(block.position, {
+				data: { ...block.data, status: "open" },
+			});
+		}
+	},
+});
+```
+
+- `change` läuft innerhalb des Schreibvorgangs. Halte es kurz, synchron und ohne Nebenwirkungen, und lade vorher, was es braucht. Wirft es einen Fehler, wird nichts geschrieben.
+- Geschrieben werden nur die Zeilen, die du geändert hast. Die Urheberschaft der übrigen und die Cursor offener Editoren bleiben.
+- Der Entwurf zeigt interne Teile, auch wenn der Aufrufer nicht danach gefragt hat. Gib nichts daraus zurück.
+- Tagesordnungspunkte benennt ihr `anchor`, Blöcke ihre `position`. Lies `agenda` oder `blocks()` neu, nachdem du etwas hinzugefügt, verschoben oder entfernt hast.
+- Ein Aufruf, der mehr an der Tagesordnung ändern würde, als er nennt, etwa ein Inhalt mit einer Überschrift oder einem offenen Codeblock, wirft einen `ProtocolDraftError`. `setText` ersetzt alles und überlässt das dir.
+
+**Was für alle gilt**, auch für das System: Ein Protokoll, das gerade veröffentlicht wird oder veröffentlicht ist, lässt sich nicht bearbeiten (nimm die Veröffentlichung erst zurück), das Veröffentlichen durchläuft dieselben Prüfungen und Hooks wie die Schaltfläche, und ein Block darf nicht dort stehen, wo die Verschachtelungsregeln ihn verbieten. Eine gesperrte Tagesordnung hält Benutzer ohne `core:protocol.agenda.override` auf, das System nicht.
+
+**Nur einmal anlegen.** Gib `create` einen `originKey`, wenn ein Hook, ein Job oder ein Import zweimal laufen kann. Der zweite Aufruf gibt das erste Protokoll mit `created: false` zurück. Alle Plugins teilen sich diese Schlüssel, also beginne deine mit der ID deines Plugins.
+
+**Veröffentlichen dauert Sekunden**, weil dabei die PDFs entstehen. Mach es in einem Job, nie in einem Hook, der in einer Transaktion läuft.
+
 ## Protokolle, Zugriff und andere Plugins
 
 - `manifest.syntax` ist ein Syntaxbeitrag oder eine Liste davon, für ein Plugin mit mehreren Blocktypen. `syntaxContributions(manifest)` liest beides.
@@ -724,7 +768,7 @@ Ignoriert werden deine Meldungen wie die des Kerns, mit den Formen der Syntax: e
 
 Das Testkit prüft diese Regeln mit dem Dokumentkern des Hosts: `conformanceChecks({ …, syntax })` nimmt ein `SyntaxHarness` (Prüfen, Einlesen, Schreiben, die Beispiele und den Kontext), das der Host bereitstellt. Es lässt durchfallen: eine Regel außerhalb des Namensraums, eine Regel ohne `check` oder `lintBody`, eine Regel, deren Prüfung nicht rein ist, eine Meldung, die keine Form der Ignorierung erreicht, eine kritische Meldung, bei der eine Ignorierung wirkt, und eine Schnellkorrektur, die ihre Meldung nicht beseitigt.
 
-**Prüfung der Vertraulichkeit.** `conformanceChecks` ruft die öffentlichen Zugänge des Plugins auch ohne Anmeldung auf: seine Routen mit `auth: "public"` und seine Routen und Aktionen, die nur `core:protocol.read` verlangen. Der Host liefert über `ctx.protocols` ein Protokoll, dessen interner Teil eine Markierung enthält (die interne Fassung geht nur an die Systemebene), und die Prüfung schlägt fehl, wenn ein Handler die Markierung zurückgibt. Ein Plugin, das in `ctx.asSystem` liest, muss für seinen Aufrufer filtern. `createTestHost({ protocols })` gibt deinen eigenen Tests denselben Zugang, und `host.surfaces(id)` listet die angemeldeten Aktionen und Routen eines Plugins. `protocolAccess: { internal: ["u1"], edit: ["u2"] }` nennt die Konten, die interne Teile lesen, und die, die bearbeiten. `host.as(actor, fn)` führt einen Aufruf für jemanden aus, etwa einen Export; ohne das läuft ein Aufruf als System.
+**Prüfung der Vertraulichkeit.** `conformanceChecks` ruft die öffentlichen Zugänge des Plugins auch ohne Anmeldung auf: seine Routen mit `auth: "public"` und seine Routen und Aktionen, die nur `core:protocol.read` verlangen. Der Host liefert über `ctx.protocols` ein Protokoll, dessen interner Teil eine Markierung enthält (die interne Fassung geht nur an die Systemebene), und die Prüfung schlägt fehl, wenn ein Handler die Markierung zurückgibt. Ein Plugin, das in `ctx.asSystem` liest, muss für seinen Aufrufer filtern. `createTestHost({ protocols })` gibt deinen eigenen Tests denselben Zugang, und `host.surfaces(id)` listet die angemeldeten Aktionen und Routen eines Plugins. `protocolAccess: { internal: ["u1"], edit: ["u2"] }` nennt die Konten, die interne Teile lesen, und die, die bearbeiten, anlegen, veröffentlichen und so weiter. Was dein Plugin schreibt, bleibt für den Test erhalten: Überschriften und Blöcke werden dabei Zeile für Zeile gesucht, es wird also weniger erkannt als in der App, und `publish` ändert nur den Status, ohne Prüfungen und PDFs. `host.as(actor, fn)` führt einen Aufruf für jemanden aus, etwa einen Export; ohne das läuft ein Aufruf als System.
 
 ## Beispiel-Plugins
 

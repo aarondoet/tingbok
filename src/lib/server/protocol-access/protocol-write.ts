@@ -1,17 +1,21 @@
 /*
- * The write path of a plugin's change to a protocol's text (`ctx.protocols.editFrontMatter` and
- * `ctx.protocols.editBlocks`). The actor is checked with the policy (`core:protocol.edit`), a frozen protocol is refused, the text is read under the shared
- * append lock, the caller's structured edit runs on it, and the minimal difference is appended with its
- * author, so history and attribution name the user who acted. These writes of one protocol run one after
+ * The write path of a plugin's change to a protocol's text (`ctx.protocols.edit`, `editFrontMatter`,
+ * `editBlocks` and `appendToItem`). The actor is checked with the policy (`core:protocol.edit`), a frozen
+ * protocol is refused, the text is read under the shared append lock, the caller's change runs on it, and the
+ * minimal difference is appended with its author, so history and attribution name the user who acted. The audit
+ * entry names the plugin. These writes of one protocol run one after
  * another on every instance: two that read the same text would each insert the same line.
  */
 import * as Y from "@y/y";
 import { sql } from "drizzle-orm";
+import { NestingRefusedError } from "#lib/syntax/nesting.ts";
 import type { SyntaxRegistry } from "#lib/syntax/registry.ts";
 import { raise } from "../errors.ts";
-import type { Actor, ProtocolRef } from "../permissions/types.ts";
+import type { Actor, PermissionId, ProtocolRef } from "../permissions/types.ts";
 import type { Policy } from "../permissions/policy.ts";
-import type { UpdateAuthor } from "../collab/store.ts";
+import { auditProtocolEdited } from "../audit/core.ts";
+import { AgendaLocked, type UpdateAuthor } from "../collab/store.ts";
+import { pluginAuditActor } from "./plugin-actor.ts";
 import { lockProtocolShared, readDocument, SOURCE_TEXT } from "./document.ts";
 import type { AppendIn } from "./history.ts";
 import type { ProtocolAccessDeps } from "./access.ts";
@@ -19,6 +23,8 @@ import type { ProtocolAccessDeps } from "./access.ts";
 export type ProtocolWriteDeps = ProtocolAccessDeps & {
 	registry(): SyntaxRegistry;
 	appendIn: AppendIn;
+	/** The plugin that writes; the audit log names it. */
+	pluginId: string;
 	/** Called after a changed write commits, so the open rooms of this instance send it to their editors. */
 	afterCommit(protocolId: string): void;
 };
@@ -26,6 +32,25 @@ export type ProtocolWriteDeps = ProtocolAccessDeps & {
 /** A protocol whose text is frozen: publishing or published. */
 export function frozen(status: string): boolean {
 	return status === "publishing" || status === "published";
+}
+
+/** What a write checks beyond the right to edit. */
+export type ProtocolWriteOptions = {
+	/** The change sees the whole text, so it needs the right to read internal parts. */
+	readsInternal?: boolean;
+	/** The change may touch the agenda, so a locked one holds everybody without the right to override it. */
+	agenda?: boolean;
+};
+
+/** The typed error of a refusal the change or the store made. */
+function refusalOf(caught: unknown): unknown {
+	try {
+		if (caught instanceof AgendaLocked) raise("agenda-locked");
+		if (caught instanceof NestingRefusedError) raise("nesting-refused");
+	} catch (typed) {
+		return typed;
+	}
+	return caught;
 }
 
 /**
@@ -37,6 +62,7 @@ export async function writeProtocol(
 	protocolId: string,
 	actor: Actor,
 	apply: (text: Y.Node, registry: SyntaxRegistry) => void,
+	{ readsInternal = false, agenda = false }: ProtocolWriteOptions = {},
 ): Promise<{ changed: boolean }> {
 	if (actor.kind === "anonymous") raise("unauthenticated");
 	// An update names a user as its author, and a key belongs to none.
@@ -46,7 +72,11 @@ export async function writeProtocol(
 			? { kind: "user", userId: actor.id }
 			: { kind: "system" };
 	const policy: Policy = await deps.loadPolicy();
-	const result = await deps.database.transaction(async (tx) => {
+	const needed: PermissionId[] = [
+		"core:protocol.edit",
+		...(readsInternal ? (["core:protocol.read-internal"] as const) : []),
+	];
+	const write = deps.database.transaction(async (tx) => {
 		const row = await tx.query.protocol.findFirst({
 			where: { id: protocolId },
 		});
@@ -57,7 +87,9 @@ export async function writeProtocol(
 			typeId: row.typeId,
 			published: frozen(row.status),
 		};
-		if (!policy.can(actor, "core:protocol.edit", ref)) raise("forbidden");
+		if (!needed.every((permission) => policy.can(actor, permission, ref))) {
+			raise("forbidden");
+		}
 		if (frozen(row.status)) raise("protocol-frozen");
 
 		// Taken before the append lock: a holder of that one never waits for this one.
@@ -79,8 +111,21 @@ export async function writeProtocol(
 			protocolId,
 			Y.encodeStateAsUpdate(doc, before),
 			author,
+			!agenda
+				? undefined
+				: policy.can(actor, "core:protocol.agenda.override", ref)
+					? "audit"
+					: "enforce",
 		);
+		// Last, because the entry holds the audit log's lock until the commit.
+		await auditProtocolEdited(tx, {
+			actor: pluginAuditActor(deps.pluginId, actor),
+			protocolId,
+		});
 		return { changed: true };
+	});
+	const result = await write.catch((caught: unknown) => {
+		throw refusalOf(caught);
 	});
 	if (result.changed) deps.afterCommit(protocolId);
 	return result;

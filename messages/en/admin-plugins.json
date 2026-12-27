@@ -127,6 +127,18 @@
 		"message": "It can read and delete all data of this instance and of its plugins.",
 		"description": "What a plugin's manifest lets it do with the instance's data"
 	},
+	"admin_plugins_protocols_edit": {
+		"message": "It can change the text of protocols by itself, without a user asking for it.",
+		"description": "What a plugin changes about protocols by itself, not for a user"
+	},
+	"admin_plugins_protocols_create": {
+		"message": "It can create planned protocols by itself and delete them while they are planned.",
+		"description": "What a plugin changes about protocols by itself, not for a user"
+	},
+	"admin_plugins_protocols_lifecycle": {
+		"message": "It can start, compile, reopen, publish and unpublish protocols by itself.",
+		"description": "What a plugin changes about protocols by itself, not for a user"
+	},
 	"admin_plugins_dependency_required": {
 		"message": "Requires {$dependency} {$range}",
 		"description": "A required dependency with its range"

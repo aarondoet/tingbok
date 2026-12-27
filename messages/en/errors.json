@@ -103,6 +103,8 @@
 	"error_code_seo_settings_changed": "Someone else changed these settings first. Reload the page and try again.",
 	"error_code_agenda_item_not_found": "The protocol has no agenda item with that anchor.",
 	"error_code_append_changes_agenda": "The text would add, remove or move an agenda item, so it was not appended. Append text that keeps the agenda as it is.",
+	"error_code_agenda_locked": "The agenda is locked, so its items cannot be added, renamed, moved or removed. Everything else can still be edited.",
+	"error_code_nesting_refused": "The text would put a block inside another one that cannot contain it, so nothing was changed.",
 	"error_code_export_not_found": {
 		"message": "This export does not exist or its file is gone.",
 		"description": "Shown when a data export cannot be found"

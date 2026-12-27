@@ -36,6 +36,7 @@ export default definePlugin({
 			},
 		],
 	},
+	protocolAccess: ["edit", "create", "lifecycle"],
 	hookPoints: [{ name: "saved", modes: ["after"] }],
 	slots: [{ name: "note.actions" }],
 	components: [{ name: "Note" }],

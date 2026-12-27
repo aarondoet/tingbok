@@ -396,9 +396,13 @@ export function protocolReader(
 	deps: ProtocolReaderDeps,
 	/** Parses the text of a protocol into the tree plugins read (the core parser with the live registry). */
 	parseTree: (text: string) => SyntaxRoot,
-	/** The writes and the PDF of the plugin, for whoever it acts for. */
+	/** The writes, the lifecycle and the PDF of the plugin, for whoever it acts for. */
 	own: Pick<
 		ProtocolReader,
+		| "edit"
+		| "changeStatus"
+		| "publish"
+		| "unpublish"
 		| "editFrontMatter"
 		| "editBlocks"
 		| "appendToItem"
@@ -501,12 +505,7 @@ export function protocolReader(
 				});
 			return visible ? typeSummaryOf(row) : undefined;
 		},
-		createPlanned: (input) =>
-			planned.create({
-				...input,
-				frontMatter: input.frontMatter ?? {},
-				agenda: input.agenda ?? [],
-			}),
+		create: (input) => planned.create(input),
 		deletePlanned: (protocolId) => planned.remove(protocolId),
 		async listIds({ after, limit }) {
 			const rows = await database

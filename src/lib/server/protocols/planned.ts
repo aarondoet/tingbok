@@ -1,5 +1,5 @@
 /*
- * Planned protocols for plugins (P8-8): the operations behind `ctx.protocols.createPlanned` and
+ * Planned protocols for plugins (P8-8): the operations behind `ctx.protocols.create` and
  * `ctx.protocols.deletePlanned`, for whoever the plugin's code acts for. Creation delegates to the shared creation path
  * (`createPlanned` in `create.ts`); deletion locks the row, checks that it is still `planned` and then
  * deletes it through the protocol deletion path, so items and the `protocol.delete` hook behave as usual.
@@ -9,12 +9,12 @@ import { isFrozen } from "../collab/access.ts";
 import type { Database, Transaction } from "../db/client.ts";
 import { protocol } from "../db/schema/index.ts";
 import { raise } from "../errors.ts";
-import { auditActorOf } from "../export/core-datasets.ts";
 import type { CoreHooks } from "../hook-points.ts";
 import { reconcileDeleted } from "../indexer/compile.ts";
 import type { IndexerDeps } from "../indexer/index.ts";
 import type { Policy } from "../permissions/policy.ts";
 import type { Actor, PermissionId, Resource } from "../permissions/types.ts";
+import { pluginAuditActor } from "../protocol-access/plugin-actor.ts";
 import { deleteProtocol } from "./delete.ts";
 import {
 	type CreatePlannedInput,
@@ -24,6 +24,8 @@ import {
 
 export type PlannedDeps = {
 	database: Database;
+	/** The plugin that asks; the audit log names it. */
+	pluginId: string;
 	hooks: CoreHooks;
 	/** Reconciles a protocol's tracked items against an empty text, in the caller's transaction. */
 	reconcile: (tx: Transaction, protocolId: string) => Promise<void>;
@@ -31,8 +33,8 @@ export type PlannedDeps = {
 };
 
 /** Refuses an actor without the permission; the system needs none. */
-async function demand(
-	deps: PlannedDeps,
+export async function demandPermission(
+	deps: Pick<PlannedDeps, "loadPolicy">,
 	actor: Actor,
 	permission: PermissionId,
 	resource: Resource,
@@ -48,14 +50,14 @@ export async function createPlannedFor(
 	input: CreatePlannedInput,
 	actor: Actor,
 ): Promise<CreatedPlanned> {
-	await demand(deps, actor, "core:protocol.create", {
+	await demandPermission(deps, actor, "core:protocol.create", {
 		kind: "type",
 		id: input.typeId,
 	});
 	return deps.database.transaction((tx) =>
 		createPlanned(tx, input, {
 			hooks: deps.hooks,
-			actor: auditActorOf(actor),
+			actor: pluginAuditActor(deps.pluginId, actor),
 		}),
 	);
 }
@@ -76,7 +78,7 @@ export function deletePlannedFor(
 			.where(eq(protocol.id, protocolId))
 			.for("update");
 		if (row) {
-			await demand(deps, actor, "core:protocol.delete", {
+			await demandPermission(deps, actor, "core:protocol.delete", {
 				kind: "protocol",
 				id: protocolId,
 				typeId: row.typeId,
@@ -87,7 +89,7 @@ export function deletePlannedFor(
 		const deleted = await deleteProtocol(tx, protocolId, {
 			hooks: deps.hooks,
 			reconcile: deps.reconcile,
-			actor: auditActorOf(actor),
+			actor: pluginAuditActor(deps.pluginId, actor),
 		});
 		return { deleted };
 	});
@@ -102,10 +104,13 @@ export type PlannedProtocols = {
 /** The dependencies of `plannedProtocolsOf`, with the indexer's deps read when a deletion reconciles items. */
 export type PlannedProtocolDeps = {
 	database: Database;
+	pluginId: string;
 	hooks: CoreHooks;
 	loadPolicy(): Promise<Policy>;
 	/** Who the plugin's code acts for now. */
 	actor(): Actor;
+	/** Refuses a system-level change the manifest does not declare. */
+	demand(right: "create", actor: Actor): void;
 	indexer: () => Promise<IndexerDeps>;
 };
 
@@ -117,19 +122,27 @@ export type PlannedProtocolDeps = {
 export function plannedProtocolsOf(
 	deps: () => PlannedProtocolDeps,
 ): PlannedProtocols {
-	const withReconcile = (): PlannedDeps => {
-		const current = deps();
+	const withReconcile = (): { planned: PlannedDeps; actor: Actor } => {
+		const { indexer, actor, demand, ...current } = deps();
+		const acting = actor();
+		demand("create", acting);
 		return {
-			database: current.database,
-			hooks: current.hooks,
-			loadPolicy: current.loadPolicy,
-			reconcile: async (tx, protocolId) =>
-				reconcileDeleted(await current.indexer(), tx, protocolId),
+			planned: {
+				...current,
+				reconcile: async (tx, protocolId) =>
+					reconcileDeleted(await indexer(), tx, protocolId),
+			},
+			actor: acting,
 		};
 	};
 	return {
-		create: (input) => createPlannedFor(withReconcile(), input, deps().actor()),
-		remove: (protocolId) =>
-			deletePlannedFor(withReconcile(), protocolId, deps().actor()),
+		create: async (input) => {
+			const { planned, actor } = withReconcile();
+			return createPlannedFor(planned, input, actor);
+		},
+		remove: async (protocolId) => {
+			const { planned, actor } = withReconcile();
+			return deletePlannedFor(planned, protocolId, actor);
+		},
 	};
 }

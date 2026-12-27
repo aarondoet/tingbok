@@ -139,7 +139,7 @@ function fakeProtocols() {
 				: { id: typeId, name: "Board", shortName: "B", anonymousRead: false },
 		),
 		editFrontMatter: vi.fn(async () => ({ changed: true })),
-		createPlanned: vi.fn(async (input: { originKey: string }) => ({
+		create: vi.fn(async (input: { originKey: string }) => ({
 			protocolId: "planned-new",
 			created: input.originKey !== "",
 		})),
@@ -205,7 +205,7 @@ describe("planning the meetings of a protocol", () => {
 			typeId: BOARD,
 			meetings: [meetingOf("N-10")],
 		});
-		expect(protocols.createPlanned).toHaveBeenCalledWith(
+		expect(protocols.create).toHaveBeenCalledWith(
 			expect.objectContaining({
 				frontMatter: {},
 				originKey: "builtin:meetings/meeting:N-10",
@@ -235,7 +235,7 @@ describe("planning the meetings of a protocol", () => {
 			typeId: BOARD,
 			meetings: [meetingOf("N-11", { location: "Room 2", title: "Budget" })],
 		});
-		expect(protocols.createPlanned).toHaveBeenCalledWith(
+		expect(protocols.create).toHaveBeenCalledWith(
 			expect.objectContaining({ frontMatter: { location: "Room 2" } }),
 		);
 		await planMeetings(ports, {
@@ -635,7 +635,7 @@ describe("the recurrence pass", () => {
 	it("creates each occurrence once, skips a type without a recurrence, and says how many it created", async () => {
 		const created: string[] = [];
 		const protocols = fakeProtocols();
-		protocols.createPlanned.mockImplementation(
+		protocols.create.mockImplementation(
 			async (input: { originKey: string }) => {
 				created.push(input.originKey);
 				return {

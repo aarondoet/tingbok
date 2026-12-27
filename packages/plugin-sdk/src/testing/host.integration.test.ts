@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { PluginId } from "../plugin/id.ts";
 import type { ServerContext } from "../plugin/context.ts";
 import { AccessDenied } from "../plugin/errors.ts";
+import type { PluginManifest } from "../plugin/manifest.ts";
 import { defineServer } from "../plugin/define.ts";
 import type { TestPlugin, TestHost, TestProtocol } from "./host.ts";
 import { createTestHost, databaseFromEnv } from "./host.ts";
@@ -98,6 +99,19 @@ describe("createTestHost over PostgreSQL", () => {
 	});
 });
 
+/** The plugin with another server that changes protocols at system level. */
+const writer = (
+	plugin: Awaited<ReturnType<typeof load>>,
+	server: never,
+): Awaited<ReturnType<typeof load>> => ({
+	...plugin,
+	server,
+	manifest: {
+		...plugin.manifest,
+		protocolAccess: ["edit", "create", "lifecycle"],
+	},
+});
+
 describe("the testkit's protocol reader", () => {
 	const database = useTestDatabase();
 
@@ -128,7 +142,7 @@ describe("the testkit's protocol reader", () => {
 			},
 		];
 		const host = await createTestHost({
-			plugins: [{ ...hello, server }],
+			plugins: [writer(hello, server)],
 			database: databaseFromEnv((await database).env),
 			protocols: [
 				{ id: "t", publicText: "", internalText: "", blocks },
@@ -198,13 +212,13 @@ describe("the testkit's protocol reader", () => {
 			},
 		}) as never;
 		const host = await createTestHost({
-			plugins: [{ ...hello, server }],
+			plugins: [writer(hello, server)],
 			database: databaseFromEnv((await database).env),
 			protocols: [],
 		});
 		try {
 			const ctx = captured!;
-			const { protocolId } = await ctx.protocols.createPlanned({
+			const { protocolId } = await ctx.protocols.create({
 				typeId: "t",
 				originKey: "planned-readback",
 				date: Temporal.PlainDate.from("2027-02-01"),
@@ -235,7 +249,7 @@ describe("the testkit's protocol reader", () => {
 			).resolves.toEqual({ changed: true });
 			expect(
 				await ctx.protocols.readText(protocolId, { version: "public" }),
-			).toContain("date: 2027-02-08T18:30:00");
+			).toContain("date: 2027-02-08 18:30");
 			await ctx.protocols.editFrontMatter({
 				protocolId,
 				key: "date",
@@ -245,18 +259,11 @@ describe("the testkit's protocol reader", () => {
 				await ctx.protocols.readText(protocolId, { version: "public" }),
 			).toContain("date: 2027-03-01");
 			// Without front matter or agenda, a planned protocol starts with none; another key stays when one is deleted.
-			await ctx.protocols.createPlanned({
+			await ctx.protocols.create({
 				typeId: "t",
 				originKey: "planned-other",
 				date: Temporal.PlainDate.from("2027-02-02"),
 			} as never);
-			await expect(
-				ctx.protocols.editFrontMatter({
-					protocolId,
-					key: "date",
-					change: () => 7,
-				}),
-			).resolves.toEqual({ changed: false });
 			await expect(
 				ctx.protocols.editFrontMatter({
 					protocolId: "no-such-planned",
@@ -266,7 +273,7 @@ describe("the testkit's protocol reader", () => {
 			).resolves.toEqual({ changed: false });
 			// The same origin key returns the planned protocol it created, and a deletion forgets the key.
 			await expect(
-				ctx.protocols.createPlanned({
+				ctx.protocols.create({
 					typeId: "t",
 					originKey: "planned-readback",
 					date: Temporal.PlainDate.from("2027-02-01"),
@@ -280,7 +287,7 @@ describe("the testkit's protocol reader", () => {
 			await expect(ctx.protocols.deletePlanned(protocolId)).resolves.toEqual({
 				deleted: true,
 			});
-			const again = await ctx.protocols.createPlanned({
+			const again = await ctx.protocols.create({
 				typeId: "t",
 				originKey: "planned-readback",
 				date: Temporal.PlainDate.from("2027-02-01"),
@@ -407,7 +414,7 @@ describe("the testkit's protocol reader", () => {
 			},
 		}) as never;
 		const host = await createTestHost({
-			plugins: [{ ...hello, server }],
+			plugins: [writer(hello, server)],
 			database: databaseFromEnv((await database).env),
 			protocols: given,
 		});
@@ -435,7 +442,7 @@ describe("the testkit's protocol reader", () => {
 					key: "attendees",
 					change: () => [],
 				}),
-			).toEqual({ changed: false });
+			).toEqual({ changed: true });
 			expect(await ctx.protocols.listIds({ limit: 5 })).toEqual(["b", "a"]);
 			expect(await ctx.protocols.listIds({ after: "a", limit: 5 })).toEqual([
 				"b",
@@ -738,7 +745,7 @@ describe("the testkit's protocol finder", () => {
 		}) as never;
 		const scratch = await database;
 		const host = await createTestHost({
-			plugins: [{ ...hello, server }],
+			plugins: [writer(hello, server)],
 			database: databaseFromEnv(scratch.env),
 			protocols: [
 				{ id: "b", typeId: "t", publicText: "open", internalText: "open" },
@@ -753,7 +760,7 @@ describe("the testkit's protocol finder", () => {
 		});
 		try {
 			const ctx = captured!;
-			await ctx.protocols.createPlanned({
+			await ctx.protocols.create({
 				originKey: "meeting-1",
 				typeId: "t",
 				date: Temporal.PlainDate.from("2026-02-02"),
@@ -963,7 +970,7 @@ describe("agenda, tree and access of fake protocols", () => {
 			access: "internal",
 		};
 		const host = await createTestHost({
-			plugins: [{ ...hello, server }],
+			plugins: [writer(hello, server)],
 			database: databaseFromEnv(scratch.env),
 			protocols: [
 				{
@@ -1199,6 +1206,145 @@ describe("the testkit's secrets, outgoing requests and group members", () => {
 			await expect(
 				captured!.http.fetch("http://127.0.0.1:1/", { timeoutMs: 500 }),
 			).rejects.toThrow();
+		} finally {
+			await host.close();
+		}
+	});
+});
+
+describe("changing the protocols of the testkit", () => {
+	const database = useTestDatabase();
+	const TEXT =
+		"---\ndate: 2026-02-01\n---\n\n## Opening\n\nHello.\n\n## Staff {internal}\n\nSecret.\n";
+
+	async function start(declared?: PluginManifest["protocolAccess"]) {
+		const hello = await load("example-hello");
+		let captured: ServerContext | undefined;
+		const server = defineServer({
+			manifest: {},
+			actions: {},
+			setup: (ctx) => {
+				captured = ctx;
+			},
+		}) as never;
+		const plugin = writer(hello, server);
+		const clock = new FakeClock("2026-03-04T10:00:00Z");
+		const host = await createTestHost({
+			plugins: [
+				declared === undefined
+					? plugin
+					: {
+							...plugin,
+							manifest: { ...plugin.manifest, protocolAccess: declared },
+						},
+			],
+			database: databaseFromEnv((await database).env),
+			clock,
+			protocols: [
+				{ id: "p", publicText: "## Opening\n\nHello.\n", internalText: TEXT },
+				{ id: "w", publicText: "x", internalText: "x", status: "in-progress" },
+			],
+			protocolAccess: { internal: ["reader"], edit: ["editor"] },
+		});
+		return { host, ctx: captured! };
+	}
+
+	it("edits a text for an editor, whose public version leaves internal items out", async () => {
+		const { host, ctx } = await start([]);
+		try {
+			const edit = (id: string) =>
+				host.as({ kind: "user", id }, () =>
+					ctx.protocols.edit({
+						protocolId: "p",
+						change: (draft) => {
+							draft.addItem({ title: "Budget", after: "opening" });
+						},
+					}),
+				);
+			await expect(edit("reader")).rejects.toThrow("a write needs edit");
+			await expect(edit("editor")).resolves.toEqual({ changed: true });
+			await expect(
+				host.as({ kind: "user", id: "editor" }, () =>
+					ctx.protocols.edit({ protocolId: "p", change: () => {} }),
+				),
+			).resolves.toEqual({ changed: false });
+			expect(await ctx.protocols.readText("p", { version: "public" })).toBe(
+				"---\ndate: 2026-02-01\n---\n\n## Opening\n\nHello.\n\n## Budget\n\n",
+			);
+			expect(await ctx.protocols.readAgenda("p")).toEqual([
+				{ position: 0, anchor: "opening", title: "Opening", internal: false },
+				{ position: 1, anchor: "budget", title: "Budget", internal: false },
+				{ position: 2, anchor: "internal-1", title: "", internal: true },
+			]);
+		} finally {
+			await host.close();
+		}
+	});
+
+	it("refuses a write at system level that the manifest does not declare", async () => {
+		const { host, ctx } = await start([]);
+		try {
+			await expect(
+				ctx.protocols.edit({ protocolId: "p", change: () => {} }),
+			).rejects.toThrow('protocolAccess: ["edit"]');
+			await expect(ctx.protocols.deletePlanned("planned-1")).rejects.toThrow(
+				'protocolAccess: ["create"]',
+			);
+			await expect(ctx.protocols.unpublish("p")).rejects.toThrow(
+				'protocolAccess: ["lifecycle"]',
+			);
+		} finally {
+			await host.close();
+		}
+	});
+
+	it("creates a protocol from a text, moves it along its lifecycle and refuses a wrong move", async () => {
+		const { host, ctx } = await start();
+		try {
+			const { protocolId } = await ctx.protocols.create({
+				typeId: "t",
+				date: Temporal.PlainDateTime.from("2026-05-06T18:30"),
+				frontMatter: { place: "Hall", note: undefined },
+				markdown: "## Imported\n",
+			});
+			expect(
+				await ctx.protocols.readText(protocolId, { version: "public" }),
+			).toBe(
+				'---\ndate: 2026-05-06 18:30\nplace: "Hall"\n---\n\n## Imported\n',
+			);
+			const status = async (id: string) =>
+				(await ctx.protocols.get(id))?.status;
+			const move = (to: "in-progress" | "draft") =>
+				ctx.protocols.changeStatus({ protocolId, to });
+			await expect(move("draft")).rejects.toThrow(
+				"is planned and cannot become draft",
+			);
+			await move("in-progress");
+			await move("draft");
+			await move("draft");
+			await ctx.protocols.publish({ protocolId });
+			expect(await ctx.protocols.get(protocolId)).toMatchObject({
+				status: "published",
+				publishedAt: Temporal.Instant.from("2026-03-04T10:00:00Z"),
+			});
+			await expect(
+				ctx.protocols.edit({ protocolId, change: () => {} }),
+			).rejects.toThrow("is published and cannot be changed");
+			await expect(ctx.protocols.deletePlanned(protocolId)).resolves.toEqual({
+				deleted: false,
+			});
+			await ctx.protocols.unpublish(protocolId);
+			expect(await status(protocolId)).toBe("draft");
+			expect(
+				(await ctx.protocols.get(protocolId))?.publishedAt,
+			).toBeUndefined();
+			await expect(
+				ctx.protocols.publish({ protocolId: "missing" }),
+			).rejects.toThrow("is missing and cannot become published");
+			await expect(
+				ctx.protocols.edit({ protocolId: "missing", change: () => {} }),
+			).rejects.toThrow("There is no protocol missing");
+			expect(await status("w")).toBe("in-progress");
 		} finally {
 			await host.close();
 		}

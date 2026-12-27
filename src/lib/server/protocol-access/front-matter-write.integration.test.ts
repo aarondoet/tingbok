@@ -78,6 +78,7 @@ const writeDeps = {
 	...readDeps,
 	registry: () => registry,
 	appendIn: store.appendIn,
+	pluginId: "test:lists",
 	afterCommit: () => {},
 };
 
@@ -303,8 +304,8 @@ describe("the writes of a plugin", () => {
 		const writes = pluginWrites({
 			...writeDeps,
 			afterCommit,
-			pluginId: "test:lists",
 			actor: () => actor,
+			demand: () => {},
 		});
 		const all = () => [
 			writes.editFrontMatter({

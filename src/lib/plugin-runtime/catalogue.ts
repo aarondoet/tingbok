@@ -3,7 +3,11 @@
  * cannot run, its warnings and suggestions, its dependencies and dependants. Pure: it takes the
  * resolution and the stored enablement, and returns plain data the admin screen renders with messages.
  */
-import type { DatasetAccess, PluginId } from "@tingbok/plugin-sdk";
+import type {
+	DatasetAccess,
+	PluginId,
+	ProtocolAccessRight,
+} from "@tingbok/plugin-sdk";
 import { satisfiesRange } from "@tingbok/plugin-sdk";
 import type { PluginRow } from "@tingbok/plugin-sdk/runtime";
 import type {
@@ -52,6 +56,8 @@ export type PluginView = {
 	degradedDependents: PluginId[];
 	/** What the plugin may do with the instance's datasets, when its manifest declares it (ADR 0074). */
 	datasetAccess?: DatasetAccess;
+	/** What it changes about protocols by itself (`protocolAccess` in its manifest). */
+	protocolAccess: readonly ProtocolAccessRight[];
 	hasMigrations: boolean;
 	/** Whether its database schema exists: it has data that can be removed. */
 	hasData: boolean;
@@ -141,6 +147,7 @@ export function catalogue({
 				(dependent) => running.has(dependent),
 			),
 			datasetAccess: plugin.manifest.datasetAccess,
+			protocolAccess: plugin.manifest.protocolAccess ?? [],
 			hasMigrations: plugin.hasMigrations,
 			hasData: plugin.hasData,
 		};
