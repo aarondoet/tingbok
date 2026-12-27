@@ -81,7 +81,11 @@ test("publishing replaces a hand-typed body of the block with its captured list"
 	await expect(
 		page.getByText("This protocol is published and cannot be edited."),
 	).toBeVisible();
-	// The published text is read-only and carries the captured stamp; the hand-typed body is gone.
-	await expect(page.locator("code", { hasText: "captured:" })).toBeVisible();
+	// The published page shows the block's list, without events here; the hand-typed body is gone.
+	await expect(
+		page
+			.getByRole("group", { name: "Upcoming events" })
+			.getByText("No events in this range."),
+	).toBeVisible();
 	await expect(page.getByText("Typed by hand")).toHaveCount(0);
 });
