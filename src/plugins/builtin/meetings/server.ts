@@ -5,7 +5,7 @@ import {
 	type I18nKey,
 } from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
-import { inArray, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, sql } from "drizzle-orm";
 import * as v from "valibot";
 import { BLOCK_LANG, isSuppliedUrl } from "./block.ts";
 import { registerDatasets } from "./datasets.ts";
@@ -16,9 +16,9 @@ import {
 	type MeetingPorts,
 	ensureRecurrences,
 	EVENT_SETTINGS,
-	locationOf,
 	meetingUrlOf,
 	nextMeetingsOf,
+	placeOf,
 	upcomingMeetingsOf,
 	planPublished,
 	pushProtocolEvent,
@@ -28,7 +28,7 @@ import {
 	todayOf,
 } from "./service.ts";
 import { followSchedule, type SchedulePorts } from "./schedule.ts";
-import { meeting, MEETING_SEQUENCE } from "./schema.ts";
+import { meeting, MEETING_SEQUENCE, scheduled } from "./schema.ts";
 import { m } from "./i18n.gen.js";
 import type {
 	ApprovalDenial,
@@ -325,13 +325,10 @@ export default defineServer({
 				const summary = await ctx.protocols.get(protocolId);
 				if (summary === undefined) return undefined;
 				if (summary.status !== "planned") return "started";
-				const location = await locationOf(ports(), protocolId);
-				return {
-					protocolId,
-					typeId: summary.typeId,
-					date: dateText(summary.date),
-					...(location === undefined ? {} : { location }),
-				};
+				const place = await placeOf(ports(), summary);
+				if (place === undefined) return "unreadable";
+				const { typeId } = summary;
+				return { protocolId, typeId, ...place, date: dateText(place.date) };
 			},
 			planned: (tx, event) => planned.emit(tx, event),
 			moved: (tx, event) => moved.emit(tx, event),
@@ -343,7 +340,16 @@ export default defineServer({
 				: followSchedule(schedule(), protocolId);
 		const id = "schedule";
 		ctx.hooks.after("protocol.create", follow, { id });
-		ctx.hooks.after("protocol.update-meta", follow, { id });
+		// The date and place of a planned protocol are only in its text, so each change of the text is looked at.
+		ctx.hooks.after(
+			"document.indexed",
+			async ({ protocolId }) => {
+				if ((await ctx.protocols.get(protocolId))?.status === "planned") {
+					await follow({ protocolId });
+				}
+			},
+			{ id },
+		);
 		ctx.hooks.after("protocol.status-change", follow, { id });
 		ctx.hooks.after("protocol.delete", follow, { id });
 
@@ -383,6 +389,10 @@ export default defineServer({
 		ctx.hooks.after("protocol.update-meta", async ({ protocolId }) => {
 			await pushProtocolEvent(ports(), protocolId);
 		});
+		// The host reports no changed start of a planned protocol; the plugin's own event does.
+		ctx.hooks.after("builtin:meetings/meeting.moved", ({ protocolId }) =>
+			pushProtocolEvent(ports(), protocolId),
+		);
 		ctx.hooks.after("protocol.delete", async ({ protocolId }) => {
 			await removeProtocolEvent(ports(), protocolId);
 		});
@@ -664,33 +674,65 @@ export default defineServer({
 				};
 			},
 			upcoming: async (options): Promise<UpcomingMeeting[]> => {
+				const { typeId, limit } = v.parse(upcomingOptions, options);
+				const today = await todayOf(ports());
 				const { protocols } = await ctx.protocols.find({
-					...v.parse(upcomingOptions, options),
+					...(typeId === undefined ? {} : { typeId }),
+					limit,
 					status: "planned",
-					dateFrom: await todayOf(ports()),
+					dateFrom: today,
 				});
+				// The host lists a planned protocol under its first date: these are the ones that were moved since.
+				const followed = await ctx.db
+					.select({ id: scheduled.protocolId })
+					.from(scheduled)
+					.where(
+						and(
+							gte(scheduled.date, today.toString()),
+							typeId === undefined ? undefined : eq(scheduled.typeId, typeId),
+						),
+					);
+				const known = new Set(protocols.map((protocol) => protocol.id));
+				const moved = await Promise.all(
+					followed
+						.filter((row) => !known.has(row.id))
+						.map((row) => ctx.protocols.get(row.id)),
+				);
+				const meetings = await Promise.all(
+					[...protocols, ...moved]
+						.filter((protocol) => protocol?.status === "planned")
+						.map(async (protocol) => ({
+							protocol: protocol!,
+							...((await placeOf(ports(), protocol!)) ?? {
+								date: protocol!.date,
+							}),
+						})),
+				);
+				const coming = meetings
+					.map((found) => ({ ...found, date: dateText(found.date) }))
+					.filter(({ date }) => date >= today.toString())
+					.sort((a, b) => a.date.localeCompare(b.date))
+					.slice(0, limit);
 				const links = await ctx.db
 					.select({ id: meeting.plannedProtocolId, title: meeting.title })
 					.from(meeting)
 					.where(
 						inArray(
 							meeting.plannedProtocolId,
-							protocols.map((protocol) => protocol.id),
+							coming.map(({ protocol }) => protocol.id),
 						),
 					);
 				const titles = new Map(links.map((link) => [link.id, link.title]));
 				return Promise.all(
-					protocols.map(async ({ id: protocolId, slug, typeId, date }) => {
-						const title = titles.get(protocolId);
-						const location = await locationOf(ports(), protocolId);
-						const url = await exported.meetingUrlOf(protocolId);
+					coming.map(async ({ protocol, ...place }) => {
+						const title = titles.get(protocol.id);
+						const url = await exported.meetingUrlOf(protocol.id);
 						return {
-							protocolId,
-							slug,
-							typeId,
-							date: dateText(date),
+							protocolId: protocol.id,
+							slug: protocol.slug,
+							typeId: protocol.typeId,
+							...place,
 							...(title == null ? {} : { title }),
-							...(location === undefined ? {} : { location }),
 							...(url === undefined ? {} : { url }),
 						};
 					}),

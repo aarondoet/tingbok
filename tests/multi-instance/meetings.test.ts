@@ -82,8 +82,7 @@ const planned = () =>
 		WHERE origin_key LIKE ${`builtin:meetings/meeting:%`}`;
 
 it("compiles a meeting block once on two instances, and plans its protocol once", async () => {
-	await activate(a!.url);
-	await activate(b!.url);
+	for (const { url } of [a!, b!]) await activate(url, "builtin:calendar");
 	await until(async () => {
 		const response = await fetch(`${b!.url}/test/plugin-pages`);
 		const state = (await response.json()) as { active: string[] };
@@ -140,21 +139,20 @@ it("compiles a meeting block once on two instances, and plans its protocol once"
 	const meeting = { protocolId: plannedId, typeId, location: "Room 2" };
 	const before = { date: "2999-03-01 18:00", location: "Room 2" };
 	await until(async () => (await told("planned")).length > 0);
-	// raw-sql: another date, as an edit of the front matter leaves it in the row.
-	await database.sql`
-		UPDATE protocol SET starts_at_local = '2999-03-08 18:00:00' WHERE id = ${plannedId}`;
-	const report = async (url: string) => {
+	const call = async (url: string, query: Record<string, string>) => {
 		const response = await fetch(
-			`${url}/test/meetings?${new URLSearchParams({ op: "changed", protocol: plannedId, type: typeId })}`,
+			`${url}/test/meetings?${new URLSearchParams({ protocol: plannedId, type: typeId, ...query })}`,
 		);
 		expect(response.status).toBe(200);
 	};
+	await call(a!.url, { op: "move", date: "2999-03-08 18:00" });
 	await Promise.all(
-		[a!, b!, a!, b!, a!, b!].map((instance) => report(instance.url)),
+		[a!, b!, a!, b!, a!, b!].map(({ url }) => call(url, { op: "indexed" })),
 	);
 	const reports = () => database.sql`
 		SELECT d.state FROM outbox_delivery d JOIN event_outbox e ON e.id = d.event_id
-		WHERE e.name = 'protocol.update-meta' AND e.payload->>'protocolId' = ${plannedId}`;
+		WHERE e.name = 'core:document.indexed' AND e.payload->>'protocolId' = ${plannedId}
+			AND e.payload->>'upToId' = '0'`;
 	await until(async () => {
 		const states = await reports();
 		return (
@@ -168,6 +166,13 @@ it("compiles a meeting block once on two instances, and plans its protocol once"
 	expect(await told("moved")).toEqual([
 		{ ...meeting, date: "2999-03-08 18:00", from: before },
 	]);
+	// The calendar event starts when the text of the planned protocol says, before the meeting begins too.
+	await until(async () => {
+		const [event] = await database.sql`
+			SELECT payload FROM plugin_builtin_calendar.source_event
+			WHERE source_key = ${`builtin:meetings/meeting:${plannedId}`}`;
+		return JSON.stringify(event?.payload ?? "").includes("2999-03-08T18:00");
+	});
 });
 
 it("serialises an approval set on two instances at once: one row, and each change audited once", async () => {

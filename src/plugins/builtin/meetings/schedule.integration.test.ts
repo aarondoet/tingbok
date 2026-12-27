@@ -99,17 +99,17 @@ describe("the events of a meeting", () => {
 
 	it("say once that it is planned, moved and cancelled, however often the hooks run", async () => {
 		await fire("protocol.create", "p-board", 2);
-		await fire("protocol.update-meta", "p-board");
+		await fire("document.indexed", "p-board");
 		expect(await events()).toEqual([
 			["planned", { ...event, date: "2999-02-01 19:00", location: "Room 2" }],
 		]);
 
 		board.date = "2999-02-08";
-		await fire("protocol.update-meta", "p-board", 2);
+		await fire("document.indexed", "p-board", 2);
 		board.publicText = "";
-		await fire("protocol.update-meta", "p-board");
+		await fire("document.indexed", "p-board");
 		board.publicText = at("Room 3");
-		await fire("protocol.update-meta", "p-board");
+		await fire("document.indexed", "p-board");
 		expect(await events()).toEqual([
 			[
 				"moved",
@@ -147,6 +147,66 @@ describe("the events of a meeting", () => {
 		board.date = "2999-02-01T19:00";
 		board.publicText = at("Room 2");
 		protocols.unshift(board);
+	});
+
+	it("follow the date and place that the text of the planned protocol names", async () => {
+		// The host keeps the date a protocol was planned with until it begins.
+		board.date = "2999-02-01";
+		const text = (lines: string) => `---\n${lines}\n---\n`;
+		board.publicText = text("date: 2999-02-01 19:00\nlocation: Room 2");
+		await fire("protocol.create", "p-board");
+		board.publicText = text("date: 2999-04-01 18:30\nlocation: Room 2");
+		await fire("document.indexed", "p-board", 2);
+		expect(await events()).toEqual([
+			["planned", { ...event, date: "2999-02-01 19:00", location: "Room 2" }],
+			[
+				"moved",
+				{
+					...event,
+					date: "2999-04-01 18:30",
+					location: "Room 2",
+					from: { date: "2999-02-01 19:00", location: "Room 2" },
+				},
+			],
+		]);
+		// While somebody is typing there may be no valid date, or no valid YAML.
+		for (const typed of ["date: 2999-04-0", "location: [", "date: null"]) {
+			board.publicText = text(typed);
+			await fire("document.indexed", "p-board");
+		}
+		await fire("document.indexed", "p-draft");
+		await fire("document.indexed", "p-unknown");
+		expect(await events()).toEqual([]);
+
+		// It is listed under the new date, also when the host's date is over.
+		board.date = "2020-02-01";
+		board.publicText = text("date: 2999-04-01 18:30");
+		const { upcoming } = host.exportsOf(MEETINGS) as MeetingsExports;
+		const listed = (await upcoming({ typeId: BOARD })).map(
+			({ protocolId, date }) => [protocolId, date],
+		);
+		expect(listed).toEqual([
+			["p-second", "2999-03-01"],
+			["p-board", "2999-04-01 18:30"],
+		]);
+		expect(await upcoming({ typeId: BOARD, limit: 1 })).toHaveLength(1);
+		// A date in the past is over, whatever date the host lists the protocol under.
+		board.date = "2999-02-01";
+		board.publicText = text("date: 2020-01-01");
+		expect(
+			(await upcoming({ typeId: BOARD })).map(({ protocolId }) => protocolId),
+		).toEqual(["p-second"]);
+		// An unreadable text leaves the date of the host.
+		board.publicText = text("location: [");
+		expect((await upcoming({ typeId: BOARD }))[0]).toMatchObject({
+			protocolId: "p-board",
+			date: "2999-02-01",
+		});
+		board.date = "2999-02-01T19:00";
+		board.publicText = at("Room 2");
+		await fire("protocol.delete", "p-board");
+		await fire("document.indexed", "p-board");
+		await events();
 	});
 
 	it("say nothing about a meeting that started, and nothing about one that never was planned", async () => {

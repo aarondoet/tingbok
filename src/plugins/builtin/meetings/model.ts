@@ -71,12 +71,23 @@ export function meetingsIn(tree: SyntaxRoot): Meeting[] {
 }
 
 /** The date and time a meeting block names, as the planned protocol starts. */
-export function plannedDateOf(data: MeetingBlockData): PlannedDate {
+export function plannedDateOf(data: { readonly date: string }): PlannedDate {
 	const date = data.date;
 	return date.length === 10
 		? Temporal.PlainDate.from(date)
 		: Temporal.PlainDateTime.from(date.replace(" ", "T"));
 }
+
+/** The date that the `date` key of a front matter names; undefined when it names none, as while it is typed. */
+export function plannedDateIn(value: unknown): PlannedDate | undefined {
+	if (typeof value !== "string" || !PLANNED_DATE.test(value)) return undefined;
+	try {
+		return plannedDateOf({ date: value });
+	} catch {
+		return undefined;
+	}
+}
+const PLANNED_DATE = /^\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2})?$/;
 
 /** A recurrence as the type stores it (`dtstart` as `YYYY-MM-DDTHH:mm`, with `exdates`). */
 export interface StoredRecurrence {

@@ -19,6 +19,8 @@ import {
 	dateText,
 	type Meeting,
 	meetingOriginKey,
+	plannedDateIn,
+	type PlannedDate,
 	plannedDateOf,
 	protocolSourceKey,
 	recurrenceOriginKey,
@@ -390,7 +392,9 @@ export async function pushProtocolEvent(
 		.select()
 		.from(meeting)
 		.where(eq(meeting.plannedProtocolId, protocolId));
-	const location = await locationOf(ports, protocolId);
+	const place: Place = (await placeOf(ports, protocol)) ?? {
+		date: protocol.date,
+	};
 	const audience = await audienceOf(ports, protocol.typeId, settings);
 	// The URL is internal: an event for everyone (anonymous readers) leaves it out.
 	const url = audience.everyone
@@ -404,8 +408,8 @@ export async function pushProtocolEvent(
 		{
 			sourceKey: protocolSourceKey(protocolId),
 			title: link?.title ?? type?.name ?? protocol.slug,
-			start: protocol.date,
-			...(location === undefined ? {} : { location }),
+			start: place.date,
+			...(place.location === undefined ? {} : { location: place.location }),
 			...urlField(url),
 			status: protocol.status === PLANNED ? "tentative" : "confirmed",
 			audience,
@@ -464,21 +468,41 @@ export async function audienceOf(
 		: { groups: readers.groups, sharedCalendar: true };
 }
 
-/** The location a protocol's front matter names (the `location` key the plugin claims), if any. */
-export async function locationOf(
-	ports: MeetingPorts,
-	protocolId: string,
-): Promise<string | undefined> {
-	const text = await ports.protocols.readText(protocolId, {
+/** When and where a meeting takes place. */
+export interface Place {
+	date: PlannedDate;
+	location?: string;
+}
+
+/**
+ * When and where a protocol's meeting takes place, from its front matter (`location` is the key the plugin claims).
+ * The host stores the start of a protocol once it has begun; the date of a planned one is that of its slug, so its
+ * text says when it starts. Undefined while the front matter cannot be read, as when somebody is typing in it.
+ */
+export async function placeOf(
+	ports: Pick<MeetingPorts, "protocols">,
+	protocol: { id: string; status: string; date: PlannedDate },
+): Promise<Place | undefined> {
+	const text = await ports.protocols.readText(protocol.id, {
 		version: "public",
 	});
-	if (text === undefined) return undefined;
-	const match = /^---\n([\s\S]*?)\n---/.exec(text);
-	if (match === null) return undefined;
-	const data = parseYaml(match[1]!) as unknown;
-	if (typeof data !== "object" || data === null) return undefined;
-	const location = (data as { location?: unknown }).location;
-	return typeof location === "string" && location !== "" ? location : undefined;
+	const match = /^---\n([\s\S]*?)\n---/.exec(text ?? "");
+	let data: { date?: unknown; location?: unknown };
+	try {
+		data = (parseYaml(match?.[1] ?? "") as typeof data | null) ?? {};
+	} catch {
+		return undefined;
+	}
+	const date =
+		protocol.status === PLANNED && data.date !== undefined
+			? plannedDateIn(data.date)
+			: protocol.date;
+	if (date === undefined) return undefined;
+	const { location } = data;
+	return {
+		date,
+		...(typeof location === "string" && location !== "" ? { location } : {}),
+	};
 }
 
 /** Removes a protocol's calendar event (its protocol is gone). */

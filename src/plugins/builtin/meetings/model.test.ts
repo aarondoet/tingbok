@@ -5,6 +5,7 @@ import {
 	dateText,
 	meetingOriginKey,
 	meetingsIn,
+	plannedDateIn,
 	plannedDateOf,
 	protocolSourceKey,
 	recurrenceOriginKey,
@@ -29,12 +30,19 @@ describe("the text of a planned protocol's date", () => {
 	});
 
 	it("reads the date of a meeting block back as a date or a date-time", () => {
-		expect(plannedDateOf({ date: "2027-02-01", agenda: [] }).toString()).toBe(
-			"2027-02-01",
+		expect(plannedDateOf({ date: "2027-02-01" }).toString()).toBe("2027-02-01");
+		expect(plannedDateOf({ date: "2027-02-01 19:05" }).toString()).toBe(
+			"2027-02-01T19:05:00",
 		);
-		expect(
-			plannedDateOf({ date: "2027-02-01 19:05", agenda: [] }).toString(),
-		).toBe("2027-02-01T19:05:00");
+	});
+
+	it("is read from a front matter once it is a whole date", () => {
+		const read = (value: unknown) => plannedDateIn(value)?.toString();
+		expect(read("2027-02-01")).toBe("2027-02-01");
+		expect(read("2027-02-01T19:05")).toBe("2027-02-01T19:05:00");
+		for (const typed of ["2027-02-0", "2027-02-31", "", 2027, null]) {
+			expect(read(typed)).toBeUndefined();
+		}
 	});
 });
 

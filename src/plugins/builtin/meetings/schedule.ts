@@ -14,8 +14,13 @@ import type { MeetingMoved, MeetingPlanned } from "./types.ts";
 /** What the schedule reads from the host, and where it announces. */
 export interface SchedulePorts {
 	db: PluginDb;
-	/** The meeting as its protocol names it; `started` once it is no longer planned, undefined when it is gone. */
-	current(protocolId: string): Promise<MeetingPlanned | "started" | undefined>;
+	/**
+	 * The meeting as its protocol names it; `started` once it is no longer planned, `unreadable` while its front
+	 * matter is not valid, undefined when it is gone.
+	 */
+	current(
+		protocolId: string,
+	): Promise<MeetingPlanned | "started" | "unreadable" | undefined>;
 	planned(tx: PluginDb, event: MeetingPlanned): Promise<void>;
 	moved(tx: PluginDb, event: MeetingMoved): Promise<void>;
 	cancelled(tx: PluginDb, event: MeetingPlanned): Promise<void>;
@@ -45,6 +50,7 @@ export async function followSchedule(
 			.from(scheduled)
 			.where(eq(scheduled.protocolId, protocolId));
 		const now = await ports.current(protocolId);
+		if (now === "unreadable") return;
 		if (now === undefined || now === "started") {
 			if (known === undefined) return;
 			await tx.delete(scheduled).where(eq(scheduled.protocolId, protocolId));
