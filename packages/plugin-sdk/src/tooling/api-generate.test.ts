@@ -90,6 +90,20 @@ describe("setupRegistrations", () => {
 		});
 	});
 
+	it("accepts an event that setup emits (nobody hears it while the API is read)", async () => {
+		const entry: SetupEntry = {
+			actions: {},
+			async setup(ctx) {
+				const started = ctx.events.define("started", v.object({}));
+				await started.emit(undefined as never, {});
+			},
+		};
+		await expect(setupRegistrations(ID, "1.0.0", entry)).resolves.toEqual({
+			actions: {},
+			events: ["started"],
+		});
+	});
+
 	it("lets setup act for somebody else, as it can in the app", async () => {
 		const seen: unknown[] = [];
 		const entry: SetupEntry = {

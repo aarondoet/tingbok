@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import { expectNoAxeViolationsInBothThemes } from "../../../tests/helpers/axe.ts";
@@ -9,7 +9,13 @@ import * as v from "valibot";
 import type { PluginId } from "@tingbok/plugin-sdk";
 import { settingsFields } from "../../../packages/plugin-sdk/src/runtime/settings-schema.ts";
 import type { RuleOption } from "#lib/rules/options.ts";
+import { callPluginAction } from "#lib/remote/plugin-actions.remote.ts";
 import RulesEditor from "./RulesEditor.svelte";
+
+vi.mock("#lib/remote/plugin-actions.remote.ts", () => ({
+	callPluginAction: vi.fn(),
+}));
+const call = vi.mocked(callPluginAction);
 
 useLocale("en");
 
@@ -130,6 +136,26 @@ describe("RulesEditor", () => {
 		).toBe("{}");
 	});
 
+	it("previews an action with the plugin that declares it", async () => {
+		call.mockResolvedValueOnce({ outcome: "queued" });
+		const screen = await render(RulesEditor, {
+			name: "rules",
+			legend: "Rules of this type",
+			rows: [
+				{ ...rows[0]!, action: invite.value, config: { note: "Welcome" } },
+			],
+			kinds,
+			actions: [...actions, invite],
+			protocols: [{ id: "p-1", slug: "2027-03-28-board" }],
+		});
+		await screen.getByRole("button", { name: "Preview" }).click();
+		await expect.poll(() => call.mock.calls).toHaveLength(1);
+		expect(call.mock.calls[0]![0]).toMatchObject({
+			plugin: "builtin:mail",
+			input: { protocolId: "p-1", config: { note: "Welcome" } },
+		});
+	});
+
 	it("shows the settings of a plugin's trigger, and drops them with the trigger", async () => {
 		const { value } = quorum;
 		const screen = await render(RulesEditor, {
@@ -238,6 +264,18 @@ describe("RulesEditor", () => {
 				.element(screen.getByRole("button", { name: "Preview" }))
 				.not.toBeInTheDocument();
 			await expectNoAxeViolationsInBothThemes(screen.container);
+
+			// Its settings can still be changed, for when the plugin runs again.
+			await screen.getByLabelText(/^Note of/).fill("changed");
+			await expect
+				.poll(() =>
+					[
+						...screen.container.querySelectorAll<HTMLInputElement>(
+							"input[type=hidden]",
+						),
+					].map((input) => input.value),
+				)
+				.toContain(JSON.stringify({ note: "changed" }));
 		},
 	);
 
