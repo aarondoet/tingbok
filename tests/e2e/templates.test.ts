@@ -48,6 +48,43 @@ test("the live preview follows the text, and the editor is accessible", async ({
 });
 
 test(
+	"a name another template has is refused at its field, and what was typed stays",
+	{ tag: ["@no-js"] },
+	async ({ page, expectAccessible }) => {
+		await signInAdmin(page, "Tara Templates");
+		const suffix = randomUUID().slice(0, 8);
+		const name = page.getByRole("textbox", {
+			name: "Name (required)",
+			exact: true,
+		});
+		const taken = page.getByText("Another template already has this name.");
+		const create = async (value: string) => {
+			await page.goto("/admin/templates");
+			await name.fill(value);
+			await page.getByRole("button", { name: "Create template" }).click();
+		};
+		await create(`First ${suffix}`);
+		await expect(page).toHaveURL(/\/admin\/templates\/[0-9a-f-]{36}$/);
+
+		await create(`First ${suffix}`);
+		await expect(taken).toBeVisible();
+		await expect(name).toHaveValue(`First ${suffix}`);
+		await expectAccessible();
+
+		// The same in the editor of another template, whose texts stay as they were typed.
+		await create(`Second ${suffix}`);
+		await expect(page).toHaveURL(/\/admin\/templates\/[0-9a-f-]{36}$/);
+		const header = page.getByRole("textbox", { name: /^Header/ });
+		await name.fill(`First ${suffix}`);
+		await header.fill("Typed header");
+		await page.getByRole("button", { name: "Save as new version" }).click();
+		await expect(taken).toBeVisible();
+		await expect(name).toHaveValue(`First ${suffix}`);
+		await expect(header).toHaveValue("Typed header");
+	},
+);
+
+test(
 	"a template is edited, selected for a type, and the type's PDF uses it",
 	{ tag: ["@no-js"] },
 	async ({ page }) => {

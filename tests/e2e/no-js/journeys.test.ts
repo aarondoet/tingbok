@@ -3,7 +3,7 @@ import type { Browser, Page } from "@playwright/test";
 import { signInAs, upsertMockUser } from "../../helpers/login.ts";
 import { expectNoScriptOnlyLinks } from "../../helpers/no-js.ts";
 import { expect, test } from "../test.ts";
-import { addAuthor } from "../author.ts";
+import { addAuthor, startMeeting } from "../author.ts";
 import { publishDraft } from "../draft.ts";
 
 /*
@@ -113,7 +113,7 @@ async function draftProtocol(
 		headers: { accept: "application/json", origin: new URL(page.url()).origin },
 	});
 	expect(upload.status(), await upload.text()).toBe(201);
-	await page.getByRole("button", { name: "Start meeting" }).click();
+	await startMeeting(page);
 	await addAuthor(page);
 	const source = page.getByRole("textbox", { name: "Protocol source text" });
 	await source.click();

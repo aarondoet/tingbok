@@ -1,8 +1,21 @@
 /*
  * The author of a protocol: every new meeting type has a required `author` field (SPEC 5.2), so a
- * protocol publishes only once its front matter names one. Helpers for the journeys that publish.
+ * protocol publishes only once its front matter names one. Helpers for the journeys that publish: the start of
+ * the meeting, which comes first, and the author.
  */
 import { expect, type Page } from "@playwright/test";
+
+/**
+ * Starts the meeting of the planned protocol the page shows, and returns once the page shows the new status.
+ * Starting is a form that loads the page again and mounts the editor anew. Without the wait, keys typed meanwhile
+ * are lost, and a reload before the server has stored the start shows the planned protocol, for good.
+ */
+export async function startMeeting(page: Page): Promise<void> {
+	await page.getByRole("button", { name: "Start meeting" }).click();
+	await expect(
+		page.getByText("In progress", { exact: true }).first(),
+	).toBeVisible();
+}
 
 /**
  * Adds `author: "<handle>"` as the line below the front matter's `date`, in the source editor of a
