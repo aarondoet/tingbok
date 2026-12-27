@@ -33,7 +33,7 @@ const FIXTURE = "tests/fixtures/plugins/example-surface";
 
 const GAPS = {
 	/** `SlotName`s that no page renders. */
-	slots: ["pdf.section"], // B13: becomes a server hook
+	slots: [] as string[],
 	/** `ReplaceableComponent`s that no page offers for replacement. */
 	overrides: [] as string[],
 	/** `UiExtensions` methods whose registrations nothing reads. */
@@ -41,16 +41,11 @@ const GAPS = {
 	/** Fields of a navigation entry that the navigation does not show. */
 	navigation: [] as string[],
 	/** Fields of a syntax contribution that nothing reads. */
-	syntax: [
-		"SyntaxContribution.transforms", // B13
-		"Identity.resolve", // B13
-		"CheckboxState.label", // B13
-		"CheckboxState.icon", // B13
-	],
+	syntax: [] as string[],
 	/** Steps of core hook points that never run. */
 	points: [] as string[],
 	/** Hook points a plugin declares and never fires. */
-	pluginPoints: ["builtin:people/person.resolve-extra"], // B13
+	pluginPoints: [] as string[],
 };
 
 /** What reads the registrations of each `UiExtensions` method. */
