@@ -6,6 +6,7 @@
  */
 import type { PluginId } from "@tingbok/plugin-sdk";
 import {
+	type ActorRef,
 	createTestHost,
 	databaseFromEnv,
 	type TestHost,
@@ -181,6 +182,29 @@ describe("confidentiality of the calendar block", () => {
 		};
 		expect(answer.mode).toBe("live");
 		expect(JSON.stringify(answer.events)).toContain(ALL_INTERNAL_MARKERS[0]!);
+	});
+
+	it("loads events into the view of a block for a reader of internal parts only", async () => {
+		const load = (protocolId: string, reader: ActorRef) =>
+			host
+				.surfaces(CAL)
+				.views.find((view) => view.lang === "calendar")!
+				.load(
+					{
+						protocolId,
+						version: "public",
+						blocks: [{ attributes: WINDOW, body: "" }],
+					},
+					reader,
+				);
+		expect(JSON.stringify(await load(LIVE, SYSTEM))).toContain(
+			ALL_INTERNAL_MARKERS[0]!,
+		);
+		for (const reader of [READER, { kind: "anonymous" } as const]) {
+			for (const id of [LIVE, "captured"]) {
+				expect(await load(id, reader)).toEqual([{}]);
+			}
+		}
 	});
 
 	it("gives a reader a captured list only, with no live events, for a published protocol", async () => {

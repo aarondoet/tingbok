@@ -1,4 +1,6 @@
 import { definePlugin, referenceLink } from "@tingbok/plugin-sdk";
+import * as v from "valibot";
+import { NOTE_LANG } from "./block.ts";
 import { m } from "./i18n.gen.js";
 
 /** Uses each extension point of the SDK once, in the smallest way that shows it works. */
@@ -12,6 +14,13 @@ export default definePlugin({
 		{ id: "example:surface.use", scope: "global", label: m.permission_use },
 	],
 	syntax: {
+		lang: NOTE_LANG,
+		body: "text",
+		schema: v.strictObject({ by: v.optional(v.string()) }),
+		docs: {
+			description: m.docs_note,
+			example: "```surface-note\n---\nby: anna\n---\nBring the keys\n```",
+		},
 		checkboxStates: [
 			{ char: "*", status: "starred", label: m.starred, icon: "star" },
 		],

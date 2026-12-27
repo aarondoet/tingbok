@@ -122,7 +122,9 @@ beforeAll(async () => {
 		],
 		database: databaseFromEnv(database.env),
 		protocols,
-		types: [{ id: "board", name: "Board", shortName: "BM" }],
+		types: [
+			{ id: "board", name: "Board", shortName: "BM", anonymousRead: true },
+		],
 	});
 	// The fixture's typed IDs refer to items the plugin has issued; the compile gives them out in a real protocol.
 	await issueIds({
@@ -176,6 +178,26 @@ describe("motions keep internal text from a reader without internal access", () 
 		);
 		expect(JSON.stringify(found)).toContain("M-1");
 		expect(leaked(JSON.stringify(found))).toEqual([]);
+	});
+
+	it("shows no internal text in a motion's view, to a signed-in reader or on the public page", async () => {
+		for (const { load } of host.surfaces(MOTIONS).views) {
+			for (const reader of [READER, { kind: "anonymous" } as const]) {
+				const shown = await load(
+					{
+						protocolId: "p-1",
+						version: "public",
+						blocks: ["M-1", "M-2"].map((id) => ({
+							attributes: { id },
+							body: "",
+						})),
+					},
+					reader,
+				);
+				expect(shown).toMatchObject([{ id: "M-1" }, { id: "M-2" }]);
+				expect(leaked(JSON.stringify(shown))).toEqual([]);
+			}
+		}
 	});
 
 	it("stores no sheet with internal text", async () => {

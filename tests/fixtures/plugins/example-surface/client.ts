@@ -1,9 +1,12 @@
 import { defineClient } from "@tingbok/plugin-sdk";
 import { m } from "./i18n.gen.js";
+import { NOTE_LANG } from "./block.ts";
 import DueField from "./DueField.svelte";
 import Header from "./Header.svelte";
 import Marker from "./Marker.svelte";
+import NoteBlock from "./NoteBlock.svelte";
 import Notes from "./Notes.svelte";
+import NoteView from "./NoteView.svelte";
 import Row from "./Row.svelte";
 import Tool from "./Tool.svelte";
 import UserEntry from "./UserEntry.svelte";
@@ -34,6 +37,7 @@ export default defineClient(({ ui }) => {
 		source: () => import("./source.ts"),
 	});
 	ui.editor.fieldWidget("todo", "due", DueField);
+	ui.render(NOTE_LANG, NoteBlock, { view: NoteView });
 	ui.dashboardWidget(Marker);
 	ui.settingsPanel("user", Marker);
 	ui.settingsPanel("admin", Marker);
