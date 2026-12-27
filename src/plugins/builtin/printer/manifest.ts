@@ -66,7 +66,7 @@ export const userSettings = v.object({
 
 export default definePlugin({
 	id: "builtin:printer",
-	version: "0.2.1",
+	version: "0.3.0",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,

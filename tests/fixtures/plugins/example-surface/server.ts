@@ -9,7 +9,7 @@ const saveOutput = v.object({ note: v.string() });
 export default defineServer({
 	manifest,
 	actions: { save: { input: saveInput, output: saveOutput } },
-	setup: ({ actions, db, hooks }) => {
+	setup: ({ actions, asSystem, db, hooks, protocols }) => {
 		const saved = hooks.defineHook("saved", saveInput);
 		hooks.before("auth.login", () => {});
 		hooks.before("plugin.disable", () => {});
@@ -29,5 +29,13 @@ export default defineServer({
 				return { note };
 			},
 		});
+		const titleOf = async (protocolId: string) =>
+			(await protocols.get(protocolId))?.title;
+		return {
+			/** The title of a protocol, for whoever the calling code acts for. */
+			titleOf,
+			/** The title of any protocol: this export answers for what its callers do with it. */
+			titleOfAny: (protocolId: string) => asSystem(() => titleOf(protocolId)),
+		};
 	},
 });

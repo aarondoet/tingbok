@@ -103,7 +103,7 @@ const message = Object.assign(() => "x", { key: "x" }) as never;
 const fakePrinter = {
 	manifest: definePlugin({
 		id: PRINTER,
-		version: "0.2.0",
+		version: "0.3.0",
 		apiVersion: "^0.0.0",
 		title: message,
 		description: message,
