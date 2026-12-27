@@ -37,6 +37,7 @@ import type { Attachments } from "./attachments.ts";
 import type { Rules } from "./rules.ts";
 import type { ProtocolDraft } from "./protocol-writes.ts";
 import type { BlockViewProps, Views } from "./views.ts";
+import type { Live } from "./live.ts";
 
 /** The Drizzle handle on the plugin's own pool, role and schema. */
 export type PluginDb = PgAsyncDatabase<PgQueryResultHKT, EmptyRelations>;
@@ -929,6 +930,8 @@ export interface ServerContext<
 	text: TextService;
 	/** The data of this plugin's blocks on the read-only and the public page of a protocol (see `ViewDefinition`). */
 	views: Views;
+	/** Telling the pages that are open that something changed; `useLive` in the browser listens. */
+	live: Live;
 }
 
 // ---- The client context ---------------------------------------------------------------------

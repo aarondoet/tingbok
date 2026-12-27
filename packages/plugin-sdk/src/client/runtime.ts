@@ -8,6 +8,7 @@ import type { Component } from "svelte";
 import type { SlotCondition } from "../plugin/context.ts";
 import type { PluginAccess, PluginClientExports } from "../plugin/exports.ts";
 import type { PluginId } from "../plugin/id.ts";
+import type { LiveParams } from "../plugin/live.ts";
 
 export const RUNTIME_CONTEXT = Symbol.for("tingbok.plugin-sdk.client-runtime");
 export const SCOPE_CONTEXT = Symbol.for("tingbok.plugin-sdk.plugin-scope");
@@ -30,6 +31,20 @@ export interface OverrideLayer {
 	component: AnyComponent;
 }
 
+/** What a component is told about a topic it listens to. */
+export interface LiveListener {
+	/** Something changed, or may have changed before the page listened. */
+	changed(): void;
+	/** Whether changes arrive from now on. */
+	connected(connected: boolean): void;
+}
+
+/** The page's connection for live updates. */
+export interface LiveSource {
+	/** Listens to a topic by its full name; returns what stops it. */
+	follow(topic: string, params: LiveParams, listener: LiveListener): () => void;
+}
+
 /**
  * Version-aware access to the client exports of the enabled plugins, for a component of `consumer`
  * (the plugin whose component asks; `undefined` for a host component). The declared range of the
@@ -43,4 +58,6 @@ export interface ClientAccess {
 	overrides(key: string): readonly OverrideLayer[];
 	/** Runs an action of a plugin on the server (the host's `callPluginAction`); absent outside a host. */
 	callAction?(plugin: PluginId, name: string, input: unknown): Promise<unknown>;
+	/** The live updates of the page (`useLive`); absent outside a host. */
+	live?: LiveSource;
 }

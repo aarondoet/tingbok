@@ -25,12 +25,14 @@ export {
 	type RecordedJob,
 	type TestAttachment,
 	type TestRule,
+	type RecordedLiveChange,
 	type RecordedRuleStart,
 	type TestDatabaseConfig,
 	type TestHost,
 	type TestHostOptions,
 	type TestPlugin,
 	type TestProtocol,
+	type TestLiveTopic,
 	type TestView,
 } from "./host.ts";
 export {

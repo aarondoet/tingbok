@@ -1,4 +1,5 @@
 import type { PluginId } from "@tingbok/plugin-sdk";
+import { liveKey } from "@tingbok/plugin-sdk/runtime";
 import * as v from "valibot";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -71,6 +72,28 @@ describe("the events of the engine", () => {
 			tx,
 			expect.objectContaining({ name: "core:user.created" }),
 		);
+	});
+});
+
+describe("live topics", () => {
+	it("tells every instance about a change in the plugin's own transaction", async () => {
+		publish.mockClear();
+		const tx = {} as never;
+		const { live } = registrations.registrar(PLUGIN);
+		live.define("item", {
+			params: v.object({ id: v.string() }),
+			allow: () => true,
+		});
+		try {
+			await live.notify(tx, "item", { id: "a" });
+			expect(publish).toHaveBeenCalledExactlyOnceWith(
+				tx,
+				"live",
+				liveKey(`${PLUGIN}/item`, { id: "a" }),
+			);
+		} finally {
+			registrations.forget(PLUGIN);
+		}
 	});
 });
 

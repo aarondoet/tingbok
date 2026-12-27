@@ -9,6 +9,7 @@ import {
 	type RegistrationDeps,
 } from "./registrations.ts";
 import { Temporal } from "../time/index.ts";
+import { liveKey } from "./live.ts";
 import type { DatasetDefinition } from "../plugin/datasets.ts";
 
 const TODOS = "builtin:todos" as PluginId;
@@ -19,6 +20,7 @@ function setup(active: readonly PluginId[] = [TODOS, OTHER]) {
 		isActive: vi.fn((plugin: PluginId) => active.includes(plugin)),
 		recordEvent: vi.fn(async () => undefined),
 		subscribeEvent: vi.fn(),
+		signalLive: vi.fn(async () => undefined),
 		asSystem: <T>(fn: () => T) => fn(),
 		enqueue: vi.fn(async () => "job-id"),
 		cancelQueued: vi.fn(async () => 2),
@@ -196,6 +198,7 @@ describe("declared actions", () => {
 		const registrations = createRegistrations({
 			isActive: () => true,
 			recordEvent: async () => undefined,
+			signalLive: async () => undefined,
 			subscribeEvent: vi.fn(),
 			asSystem: <T>(fn: () => T) => fn(),
 			enqueue: vi.fn(async () => null),
@@ -219,6 +222,7 @@ describe("declared actions", () => {
 		const registrations = createRegistrations({
 			isActive: () => true,
 			recordEvent: async () => undefined,
+			signalLive: async () => undefined,
 			subscribeEvent: vi.fn(),
 			asSystem: <T>(fn: () => T) => fn(),
 			enqueue: vi.fn(async () => null),
@@ -480,6 +484,56 @@ describe("views", () => {
 		registrations.forget(TODOS);
 		expect(registrations.view(TODOS, "todos")).toBeUndefined();
 		expect(registrations.view(OTHER, "todos")).toBe(other);
+	});
+});
+
+describe("live topics", () => {
+	const TX = {} as never;
+	const definition = {
+		params: v.object({ id: v.string(), deep: v.optional(v.unknown()) }),
+		allow: () => true,
+	} as never;
+
+	it("finds a topic by its full name while its plugin runs", () => {
+		const { deps, registrations, todos } = setup();
+		todos.live.define("item", definition);
+		registrations.registrar(OTHER).live.define("item", definition);
+		const found = { plugin: TODOS, topic: `${TODOS}/item`, definition };
+		expect(registrations.liveTopic(`${TODOS}/item`)).toEqual(found);
+		expect(registrations.surfaces(TODOS).live).toEqual([found]);
+		expect(registrations.liveTopic(`${TODOS}/list`)).toBeUndefined();
+		deps.isActive.mockReturnValueOnce(false);
+		expect(registrations.liveTopic(`${TODOS}/item`)).toBeUndefined();
+		registrations.forget(TODOS);
+		expect(registrations.liveTopic(`${TODOS}/item`)).toBeUndefined();
+		expect(registrations.liveTopic(`${OTHER}/item`)).toBeDefined();
+	});
+
+	it("refuses a name that is not lowercase, and one that is taken", () => {
+		const { todos } = setup();
+		todos.live.define("item", definition);
+		expect(() => todos.live.define("item", definition)).toThrow("already");
+		expect(() => todos.live.define("Item", definition)).toThrow("lowercase");
+	});
+
+	it("signals a change in the plugin's transaction, with params that fit the topic", async () => {
+		const { deps, todos } = setup();
+		todos.live.define("item", definition);
+		await todos.live.notify(TX, "item", { id: "a" });
+		expect(deps.signalLive).toHaveBeenCalledExactlyOnceWith(
+			TX,
+			liveKey(`${TODOS}/item`, { id: "a" }),
+		);
+		await expect(todos.live.notify(TX, "list", {})).rejects.toThrow(
+			"not defined",
+		);
+		await expect(todos.live.notify(TX, "item", {})).rejects.toThrow(
+			v.ValiError,
+		);
+		await expect(
+			todos.live.notify(TX, "item", { id: "a", deep: {} } as never),
+		).rejects.toThrow("plain values");
+		expect(deps.signalLive).toHaveBeenCalledOnce();
 	});
 });
 

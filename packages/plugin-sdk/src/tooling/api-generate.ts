@@ -76,6 +76,7 @@ export async function setupRegistrations(
 	const registrations = createRegistrations({
 		isActive: () => true,
 		recordEvent: async () => undefined,
+		signalLive: async () => undefined,
 		subscribeEvent: (name) => {
 			events.push(name);
 		},
@@ -108,6 +109,7 @@ export async function setupRegistrations(
 			availability: registrar.availability,
 			datasets: registrar.datasets,
 			views: registrar.views,
+			live: registrar.live,
 		},
 		plugins: {
 			get: () => undefined,

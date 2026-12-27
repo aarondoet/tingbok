@@ -8,14 +8,17 @@ import type { Transaction } from "../db/client.ts";
 
 /**
  * `cache`: invalidations; `collab`: collaboration rooms; `plugin`: plugin enable and disable; `plugin-events`:
- * a plugin's event waits for the relay. */
-export type BusChannel = "cache" | "collab" | "plugin" | "plugin-events";
+ * a plugin's event waits for the relay; `live`: something changed that open pages may show (ADR 0086).
+ */
+export type BusChannel =
+	"cache" | "collab" | "plugin" | "plugin-events" | "live";
 
 export const BUS_CHANNELS: readonly BusChannel[] = [
 	"cache",
 	"collab",
 	"plugin",
 	"plugin-events",
+	"live",
 ];
 
 /** The most bytes (UTF-8) a payload may have; the strictest transport limit minus the envelope. */

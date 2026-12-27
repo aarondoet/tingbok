@@ -10,6 +10,7 @@ import { setTimezoneResolver } from "#lib/time/timezone.ts";
 import { auditHookFailed } from "../server/audit/core.ts";
 import type { AuditRequest } from "../server/audit/log.ts";
 import { type KeyCheck, verifyApiKey } from "../server/api-keys/service.ts";
+import { bus } from "../server/bus/index.ts";
 import { db } from "../server/db/index.ts";
 import { logger } from "../server/log.ts";
 import { emit, outboxHandlers } from "../server/outbox/index.ts";
@@ -116,6 +117,8 @@ export function connectTimezoneHook(
 export const registrations: Registrations = createRegistrations({
 	isActive: (plugin) => activeOrder.includes(plugin),
 	recordEvent: recordPluginEvent,
+	signalLive: (tx, key) =>
+		bus().publish(tx as unknown as Transaction, "live", key),
 	subscribeEvent: subscribeWebhooks,
 	asSystem: acting.asSystem,
 	enqueue: enqueuePluginJob,
