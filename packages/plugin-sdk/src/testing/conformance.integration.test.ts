@@ -34,6 +34,7 @@ vi.mock("../../../../tests/fixtures/plugins/example-surface/i18n.gen.js", () =>
 		"permission_use",
 		"starred",
 		"docs_note",
+		"trigger_note_taken",
 	]),
 );
 

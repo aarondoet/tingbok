@@ -32,6 +32,7 @@ import type { PluginId } from "../plugin/id.ts";
 import type { PluginManifest } from "../plugin/manifest.ts";
 import type { AttachmentInfo, Attachments } from "../plugin/attachments.ts";
 import type { ProtocolAccessRight } from "../plugin/protocol-writes.ts";
+import type { Rules } from "../plugin/rules.ts";
 import type { ViewRequest } from "../plugin/views.ts";
 import type { Logger, LogFields } from "../log/index.ts";
 import {
@@ -63,12 +64,13 @@ import {
 	type SettingsStore,
 	pluginSettings,
 } from "../runtime/server-context.ts";
+import { rulesStartedBy, triggerOf } from "../runtime/rules.ts";
 import { ServerPlugins, setUpServers } from "../runtime/server-setup.ts";
 import {
 	pluginPassword,
+	emitInPluginOutbox,
 	OUTBOX_TABLE,
 	pluginSchemaName,
-	emitInPluginOutbox,
 	PluginDatabaseError,
 	provisionPluginSchema,
 	type PluginDb,
@@ -156,6 +158,8 @@ export interface TestHostOptions {
 	 * reader is unavailable, as for a host that does not model meeting types.
 	 */
 	types?: readonly TestType[];
+	/** The rules `ctx.rules.fire` can start (see `TestHost.ruleStarts`); none without it. */
+	rules?: readonly TestRule[];
 	/**
 	 * The Markdown-to-plain-text service (`ctx.text`). Without it the service is unavailable, as on a host that
 	 * does not provide it; a test passes the host's own converter.
@@ -255,6 +259,22 @@ export interface RecordedEvent {
 	payload: unknown;
 }
 
+/** A rule of a meeting type that waits for a plugin's trigger. In the test host it is a rule of every type. */
+export interface TestRule {
+	id: string;
+	/** The trigger's id, `<plugin>/<name>`. */
+	trigger: string;
+	/** What the rule chooses about the trigger; the schema's defaults without it. */
+	config?: Record<string, unknown>;
+}
+
+/** A rule that a plugin's `ctx.rules.fire` started. */
+export interface RecordedRuleStart {
+	rule: string;
+	protocolId: string;
+	key: string;
+}
+
 /** A job a plugin enqueued: its registered name (`<plugin>/<job>`) and its payload. */
 export interface RecordedJob {
 	name: string;
@@ -337,6 +357,8 @@ export interface TestHost {
 	 * in a transaction on its plugin's connection, and dry runs are rolled back.
 	 */
 	readonly datasets: DatasetRunner;
+	/** The rules the plugins started through `ctx.rules.fire`, of those the test gave (`rules`). */
+	readonly ruleStarts: readonly RecordedRuleStart[];
 	/** The purges the plugins made through `ctx.datasets`, which the app audits. */
 	readonly purges: readonly RecordedPurge[];
 	/**
@@ -1051,6 +1073,30 @@ function fakeRateLimit(
 	};
 }
 
+/** `ctx.rules` on the rules a test gives: a rule starts once per protocol and key, as in the app. */
+function fakeRules(
+	manifest: PluginManifest,
+	rules: readonly TestRule[],
+	starts: RecordedRuleStart[],
+): Rules {
+	return {
+		async fire(firing) {
+			const trigger = triggerOf(manifest, firing);
+			const waiting = rules.filter((rule) => rule.trigger === firing.trigger);
+			const { protocolId, key } = firing;
+			for (const { id } of await rulesStartedBy(trigger, firing, waiting)) {
+				const known = starts.some(
+					(start) =>
+						start.rule === id &&
+						start.protocolId === protocolId &&
+						start.key === key,
+				);
+				if (!known) starts.push({ rule: id, protocolId, key });
+			}
+		},
+	};
+}
+
 /**
  * `ctx.cache` of one plugin, over the testkit's clock: the same rules as the host for one instance (a value is
  * dropped by its topics and after its time to live). An invalidation applies at once: the testkit has one
@@ -1449,6 +1495,7 @@ export async function createTestHost(
 	const itemAppends: RecordedItemAppend[] = [];
 	const registrations: Registrations = createRegistrations({
 		isActive: (id) => running.has(id),
+		recordEvent: emitInPluginOutbox,
 		subscribeEvent: () => {},
 		asSystem: acting.asSystem,
 		enqueue: async (name, payload, options) => {
@@ -1495,9 +1542,9 @@ export async function createTestHost(
 			invalid: keyReference("ui_dataset_record_invalid"),
 			duplicate: keyReference("ui_dataset_record_duplicate"),
 		},
-		recordEvent: emitInPluginOutbox,
 	});
 	const purges: RecordedPurge[] = [];
+	const ruleStarts: RecordedRuleStart[] = [];
 	const protocolState: FakeProtocolState = {
 		changed: new Map(),
 		created: new Map(),
@@ -1556,6 +1603,7 @@ export async function createTestHost(
 					acting.run({ kind: "anonymous" }, fn),
 				),
 				secrets: fakeSecrets(entry.id),
+				rules: fakeRules(entry.manifest, options.rules ?? [], ruleStarts),
 				http: fakeHttp(),
 				datasets: createDatasetConsumer({
 					plugin: entry.id,
@@ -1629,6 +1677,7 @@ export async function createTestHost(
 			})),
 		datasets,
 		purges,
+		ruleStarts,
 		surfaces: (id) => {
 			const { actions, routes, views } = registrations.surfaces(id);
 			return {

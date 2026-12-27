@@ -11,6 +11,7 @@
 		"hookPoints": {},
 		"permissions": {},
 		"ruleActions": {},
+		"ruleTriggers": {},
 		"settings": {
 			"global": {
 				"entries": {

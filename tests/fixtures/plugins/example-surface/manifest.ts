@@ -1,6 +1,6 @@
 import { definePlugin, referenceLink } from "@tingbok/plugin-sdk";
 import * as v from "valibot";
-import { NOTE_LANG } from "./block.ts";
+import { NOTE_LANG, NOTE_TAKEN } from "./block.ts";
 import { m } from "./i18n.gen.js";
 
 /** Uses each extension point of the SDK once, in the smallest way that shows it works. */
@@ -37,6 +37,15 @@ export default definePlugin({
 		],
 	},
 	protocolAccess: ["edit", "create", "lifecycle", "attachments"],
+	ruleTriggers: [
+		{
+			id: NOTE_TAKEN,
+			label: m.trigger_note_taken,
+			config: v.object({
+				word: v.pipe(v.optional(v.string(), ""), v.title("trigger_word")),
+			}),
+		},
+	],
 	hookPoints: [{ name: "saved", modes: ["after"] }],
 	slots: [{ name: "note.actions" }],
 	components: [{ name: "Note" }],

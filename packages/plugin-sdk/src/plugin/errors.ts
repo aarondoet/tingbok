@@ -10,6 +10,7 @@ export type ManifestErrorCode =
 	| "invalid-slot"
 	| "invalid-component"
 	| "invalid-rule-action"
+	| "invalid-rule-trigger"
 	| "invalid-field"
 	| "invalid-env"
 	| "duplicate";

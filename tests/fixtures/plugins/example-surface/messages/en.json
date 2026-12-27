@@ -6,5 +6,7 @@
 	"tool": "Insert a sample",
 	"starred": "Starred",
 	"docs_note": "A note of the surface sample.",
-	"note_of": "Note of {$title}"
+	"note_of": "Note of {$title}",
+	"trigger_note_taken": "A note is taken",
+	"trigger_word": "Only for notes with this word"
 }

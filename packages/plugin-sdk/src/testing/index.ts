@@ -24,6 +24,8 @@ export {
 	type RecordedEvent,
 	type RecordedJob,
 	type TestAttachment,
+	type TestRule,
+	type RecordedRuleStart,
 	type TestDatabaseConfig,
 	type TestHost,
 	type TestHostOptions,

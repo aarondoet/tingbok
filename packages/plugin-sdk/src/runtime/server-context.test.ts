@@ -171,6 +171,7 @@ describe("the server context", () => {
 		const missing = {
 			storage: ["put", "get", "read", "list", "delete"],
 			attachments: ["list", "read", "add", "remove"],
+			rules: ["fire"],
 			access: ["canRead", "canReadInternal", "canEdit"],
 			protocols: [
 				"get",
