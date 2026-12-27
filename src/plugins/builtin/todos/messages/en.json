@@ -118,6 +118,7 @@
 	"docs_todo": "A todo with more text than fits on one line. A short todo is a task line; both are the same kind of item and take the same fields.",
 	"docs_todos": "Lists todos from earlier protocols where the block stands. The list is always current and is not stored in the text.",
 	"dataset_todos": "Todos",
+	"dataset_changes": "Changes of todos outside of protocols",
 	"export_todo": {
 		"message": "Todo {$id} of {$date :date}",
 		"description": "A heading in the summary of a person export"
@@ -161,5 +162,8 @@
 	"type_repeat_own": "Own number of days between reminders",
 	"type_days_hint": "Whole days, separated by commas, for example 7, 1, 0. Empty for none.",
 	"type_days_invalid": "Enter at most ten whole numbers from 0 to 3650, separated by commas.",
-	"type_repeat_invalid": "Enter a whole number from 1 to 3650."
+	"type_repeat_invalid": "Enter a whole number from 1 to 3650.",
+	"error_unknown_assignee": "One of the names is not in the people directory.",
+	"error_no_protocol": "There is no upcoming protocol of this meeting type that can be edited.",
+	"error_no_text": "A todo needs a text."
 }

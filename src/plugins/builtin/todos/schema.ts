@@ -2,15 +2,17 @@ import {
 	boolean,
 	index,
 	integer,
+	jsonb,
 	pgSchema,
 	primaryKey,
 	text,
 } from "drizzle-orm/pg-core";
+import type { TodoChange, WrittenValues } from "./model.ts";
 
 /*
- * The tables of `builtin:todos`, in the plugin's own schema. The documents stay the source of truth: every
- * table but the reminder log and the issued IDs is a projection of protocol texts, rebuilt per protocol at its
- * compile.
+ * The tables of `builtin:todos`, in the plugin's own schema. The documents and the changes made outside of them
+ * are the source of truth (docs/adr/0087-todo-changes-outside-protocols.md): every other table but the reminder
+ * log and the issued IDs is a projection, rebuilt per protocol at its compile.
  *
  * Dates are `YYYY-MM-DD` text and instants ISO text, so they sort as written.
  */
@@ -42,7 +44,7 @@ export const todoProtocol = todosSchema.table("todo_protocol", {
 	draftedAt: text("drafted_at"),
 });
 
-/** A todo's current state: what its occurrences add up to. */
+/** A todo's current state: what its occurrences and the changes outside of them add up to. */
 export const todo = todosSchema.table(
 	"todo",
 	{
@@ -91,10 +93,35 @@ export const todoOccurrence = todosSchema.table(
 		remind: text("remind"),
 		tags: text("tags").array(),
 		body: text("body"),
+		/** The instant each value was first seen in the text; null for rows from before these were kept. */
+		written: jsonb("written").$type<NonNullable<WrittenValues["written"]>>(),
 	},
 	(table) => [
 		primaryKey({ columns: [table.protocolId, table.position] }),
 		index("todo_occurrence_todo_id").on(table.todoId),
+	],
+);
+
+/** The changes made to todos outside of the protocols. */
+export const todoChange = todosSchema.table(
+	"todo_change",
+	{
+		id: text("id").primaryKey(),
+		todoId: text("todo_id").notNull(),
+		/** An instant with milliseconds, so that it sorts as written. */
+		at: text("at").notNull(),
+		values: jsonb("values").$type<TodoChange>().notNull(),
+		/** The protocol and the access of the occurrence that was the latest then: they decide who reads it. */
+		protocolId: text("protocol_id").notNull(),
+		access: text("access").notNull(),
+		/** The account that made it; null for an API key and for a plugin on its own. */
+		userId: text("user_id"),
+		/** The plugin that made it, when it was not made on the plugin's own pages. */
+		pluginId: text("plugin_id"),
+	},
+	(table) => [
+		index("todo_change_todo_id").on(table.todoId),
+		index("todo_change_user_id").on(table.userId),
 	],
 );
 

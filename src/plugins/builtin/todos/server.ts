@@ -1,4 +1,10 @@
-import { ActionAbort, defineServer, forActor } from "@tingbok/plugin-sdk";
+import {
+	ActionAbort,
+	defineServer,
+	exportsFor,
+	forActor,
+	type PluginDb,
+} from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import * as v from "valibot";
 import { assigneesOf, handleResolver, mineResolver } from "./assignees.ts";
@@ -20,7 +26,13 @@ import manifest, {
 	userSettings,
 } from "./manifest.ts";
 import { todosHtml } from "./pdf.ts";
-import { issuedOnly, stateOf, todosOf } from "./model.ts";
+import {
+	instantText,
+	issuedOnly,
+	stateOf,
+	type TodoChange,
+	todosOf,
+} from "./model.ts";
 import {
 	type NotifyDeps,
 	oneOffInstant,
@@ -45,9 +57,11 @@ import {
 	todoSource,
 } from "./search.ts";
 import { ownReminders } from "./type-form.ts";
-import type {} from "./types.ts";
+import type { TodoDenial, TodoInfo, TodoQuery, TodosExports } from "./types.ts";
 import {
+	type ChangeRow,
 	type Changes,
+	forgetChanges,
 	issueId,
 	issuedIds,
 	knownIds,
@@ -57,12 +71,17 @@ import {
 	removeProtocol,
 	updateProtocol,
 } from "./service.ts";
+import { visibleChanges } from "./view.ts";
+import { createWrites, mayChange, todoChangeInput } from "./write.ts";
 import { eq } from "drizzle-orm";
 
-/** Signed-in users see the todos of what they may read. */
+/** The days a change stays that belongs to no todo any more: its line may have been cut to be pasted again. */
+const LOST_CHANGE_DAYS = 30;
+
 /** The todos one full search sync writes per step. */
 const SEARCH_BATCH = 200;
 
+/** Signed-in users see the todos of what they may read. */
 const PERMISSION_READ = "builtin:todos.read";
 /** Carrying todos over writes into the protocol. */
 const PERMISSION_EDIT = "core:protocol.edit";
@@ -99,6 +118,8 @@ const todoView = v.object({
 	mine: v.optional(
 		v.object({ direct: v.boolean(), groups: v.array(v.string()) }),
 	),
+	/** What the reader may change about it here; absent where nothing can be changed. */
+	may: v.optional(v.object({ status: v.boolean(), edit: v.boolean() })),
 });
 
 export type TodoDto = v.InferOutput<typeof todoView>;
@@ -130,6 +151,25 @@ const place = v.object({
 
 export type PlaceDto = v.InferOutput<typeof place>;
 
+/** A change made outside of the protocols. An emptied field is null. */
+const madeChange = v.object({
+	/** The date and time of day in the instance's zone, `YYYY-MM-DDTHH:mm`. */
+	at: v.string(),
+	/** The account that made it, unless it is gone. */
+	by: v.optional(v.string()),
+	/** The plugin that made it, for that account or on its own. */
+	plugin: v.optional(v.string()),
+	status: v.optional(status),
+	start: v.optional(v.nullable(v.string())),
+	due: v.optional(v.nullable(v.string())),
+	since: v.optional(v.nullable(v.string())),
+	waiting: v.optional(v.nullable(v.string())),
+	assignees: v.optional(v.array(assignee)),
+	tags: v.optional(v.array(v.string())),
+});
+
+export type ChangeDto = v.InferOutput<typeof madeChange>;
+
 const text = v.pipe(v.string(), v.maxLength(200));
 
 const declared = {
@@ -142,6 +182,7 @@ const declared = {
 			dueFrom: v.optional(text),
 			dueTo: v.optional(text),
 			typeId: v.optional(text),
+			id: v.optional(v.pipe(v.string(), v.regex(TODO_ID))),
 		}),
 		output: v.object({
 			/** Whether assignees are on. */
@@ -158,7 +199,18 @@ const declared = {
 		output: v.object({
 			todo: v.optional(todoView),
 			places: v.array(place),
+			changes: v.array(madeChange),
+			/** Whether assignees are on. */
+			people: v.boolean(),
 		}),
+	},
+	change: {
+		input: v.object({
+			id: v.pipe(v.string(), v.regex(TODO_ID)),
+			change: todoChangeInput,
+		}),
+		/** The todo as it is now, if the user still sees it. */
+		output: v.object({ todo: v.optional(todoView) }),
 	},
 	ofProtocol: {
 		input: v.object({ protocolId: v.string() }),
@@ -282,6 +334,32 @@ export default defineServer({
 			await changedEvent.emit(tx, { todoIds: changes.changed });
 		};
 
+		const beforeChange = ctx.hooks.defineHook(
+			"todo.before-change",
+			v.object({
+				todoId: v.string(),
+				change: todoChangeInput,
+				userId: v.optional(v.string()),
+			}),
+		);
+		const beforeReminder = ctx.hooks.defineHook(
+			"reminder.before-send",
+			v.object({
+				todoId: v.string(),
+				personId: v.string(),
+				kind: v.picklist(["digest", "one-off"]),
+			}),
+		);
+		/** The reasons the handlers of one of the points above give. */
+		const denials = async (
+			point: typeof beforeChange | typeof beforeReminder,
+			payload: Record<string, unknown>,
+		): Promise<TodoDenial[]> =>
+			(await ctx.hooks.run(
+				point as never,
+				payload as never,
+			)) as unknown as TodoDenial[];
+
 		const notify: NotifyDeps = {
 			// Read when it is used: setup must work without a database.
 			get db() {
@@ -307,6 +385,8 @@ export default defineServer({
 			},
 			baseUrl: ctx.config.baseUrl,
 			now: () => Temporal.Now.instant(),
+			withheld: async (reminder) =>
+				(await denials(beforeReminder, reminder)).length > 0,
 		};
 
 		// The identity of a task line or `todo` block is the next value of the plugin's sequence, `T-<n>`.
@@ -393,6 +473,10 @@ export default defineServer({
 		ctx.jobs.define<{ slot: string }>("scan", async ({ slot }) => {
 			await ensureScan();
 			await scanReminders(notify, slot);
+			await forgetChanges(
+				ctx.db,
+				instantText(notify.now().subtract({ hours: 24 * LOST_CHANGE_DAYS })),
+			);
 		});
 
 		// -- The projection -------------------------------------------------------------------------
@@ -425,6 +509,7 @@ export default defineServer({
 					},
 					todos: issuedOnly(todosOf(tree), await issuedIds(ctx.db)),
 					agenda: (await ctx.protocols.readAgenda(protocolId)) ?? [],
+					at: instantText(notify.now()),
 				},
 				emit,
 			);
@@ -559,7 +644,8 @@ export default defineServer({
 
 		/**
 		 * Every ID the plugin knows. Status and body come only from occurrences in protocols before the linted
-		 * one, of types whose internal parts the reader may read.
+		 * one, of types whose internal parts the reader may read. A status set outside of the protocols comes last,
+		 * so that a line that says otherwise is pointed out.
 		 */
 		ctx.hooks.collect("lint.occurrences", async ({ protocolId, actor }) => {
 			const forReader = forActor(ctx, actor);
@@ -577,17 +663,23 @@ export default defineServer({
 					),
 				),
 			);
-			const occurrences = [...stored.values()].flatMap((entry) =>
-				entry.occurrences
-					.filter(
-						(found) =>
-							found.protocolId !== protocolId &&
-							found.startsAt < startsAt &&
-							readable.has(found.typeId) &&
-							(found.access === "public" || rights(found.protocolId).internal),
-					)
-					.map((found) => ({
-						id: entry.todo.id,
+			const occurrences = [...stored.values()].flatMap((entry) => {
+				const earlier = entry.occurrences.filter(
+					(found) =>
+						found.protocolId !== protocolId &&
+						found.startsAt < startsAt &&
+						readable.has(found.typeId) &&
+						(found.access === "public" || rights(found.protocolId).internal),
+				);
+				const changes = visibleChanges(
+					entry.changes.filter((change) => change.values.status !== undefined),
+					entry.occurrences,
+					rights,
+				);
+				const { id } = entry.todo;
+				return [
+					...earlier.map((found) => ({
+						id,
 						protocolId: found.protocolId,
 						...(found.values.status === undefined
 							? {}
@@ -596,7 +688,17 @@ export default defineServer({
 							? {}
 							: { body: found.values.body }),
 					})),
-			);
+					...(changes.length === 0
+						? []
+						: [
+								{
+									id,
+									protocolId: changes.at(-1)!.protocolId,
+									status: stateOf(earlier, changes).status,
+								},
+							]),
+				];
+			});
 			const given = new Set(occurrences.map((entry) => entry.id));
 			const others = (await knownIds(ctx.db))
 				.filter((id) => !given.has(id))
@@ -648,7 +750,13 @@ export default defineServer({
 				createdOn: view.occurrences[0]!.startsAt.slice(0, 10),
 				protocols: new Set(view.places.map((entry) => entry.protocolId)).size,
 			});
-			return { typeName, assignees, todo };
+			const may = mayChange(ctx, found);
+			/** A todo where the reader can change it. */
+			const own = async (entry: VisibleTodo): Promise<TodoDto> => ({
+				...(await todo(entry)),
+				may: await may(entry),
+			});
+			return { typeName, assignees, todo, own };
 		};
 
 		// An action reads through its own transaction: a second connection of the plugin's small pool, taken
@@ -658,6 +766,42 @@ export default defineServer({
 			ids?: readonly string[],
 			access: ReadAccess = ctx.access,
 		) => visibleTodos(access, (await load(db, ids)).values());
+
+		const writes = createWrites({
+			ctx,
+			people,
+			visible,
+			denials: (input) => denials(beforeChange, input),
+			issueId: (protocolId) => issueId(ctx.db, protocolId),
+			emit,
+			remindAgain: async ({ occurrences }) => {
+				for (const { protocolId, todoId, remind } of occurrences) {
+					if (remind === undefined) continue;
+					await scheduleReminders(protocolId, {
+						set: [{ todoId, remind }],
+						removed: [],
+					});
+				}
+			},
+			now: notify.now,
+			today: async () =>
+				notify
+					.now()
+					.toZonedDateTimeISO(await ctx.time.getTimezone())
+					.toPlainDate(),
+		});
+
+		ctx.actions.define("change", {
+			...declared.change,
+			permission: PERMISSION_READ,
+			handler: async (input, { db }) => {
+				await writes.change(db, input.id, input.change as TodoChange);
+				const [entry] = await visible(db, [input.id]);
+				return entry === undefined
+					? {}
+					: { todo: await presenter().own(entry) };
+			},
+		});
 
 		ctx.actions.define("typeSettings", {
 			...declared.typeSettings,
@@ -709,7 +853,7 @@ export default defineServer({
 			handler: async (input, { db, actor }) => {
 				const directory = people();
 				const present = presenter();
-				let todos = await visible(db);
+				let todos = await visible(db, input.id ? [input.id] : undefined);
 				const mine = new Map<string, NonNullable<TodoDto["mine"]>>();
 				if (input.scope === "mine") {
 					const user =
@@ -762,7 +906,7 @@ export default defineServer({
 					todos: await Promise.all(
 						filtered.sort(byDue).map(async (entry) => {
 							const own = mine.get(entry.stored.todo.id);
-							const dto = await present.todo(entry);
+							const dto = await present.own(entry);
 							return own === undefined ? dto : { ...dto, mine: own };
 						}),
 					),
@@ -775,8 +919,12 @@ export default defineServer({
 			permission: PERMISSION_READ,
 			handler: async (input, { db }) => {
 				const [entry] = await visible(db, [input.id]);
-				if (entry === undefined) return { places: [] };
+				const directory = { people: people() !== undefined };
+				if (entry === undefined) {
+					return { places: [], changes: [], ...directory };
+				}
 				const present = presenter();
+				const shown = await present.own(entry);
 				const places: PlaceDto[] = [];
 				for (const found of entry.view.places) {
 					const summary = await ctx.protocols.get(found.protocolId);
@@ -786,14 +934,22 @@ export default defineServer({
 							other.protocolId === found.protocolId &&
 							other.position === found.position,
 					);
-					// The todo as it stood there: what the reader sees up to that occurrence.
+					// The todo as it stood there: what the reader sees up to that occurrence, with the changes made
+					// before its line was written.
+					const written = Object.values(occurrence?.written ?? {})
+						.toSorted()
+						.at(-1);
 					const state =
 						occurrence === undefined
 							? undefined
 							: stateOf(
-									entry.view.occurrences
-										.slice(0, entry.view.occurrences.indexOf(occurrence) + 1)
-										.map((other) => other.values),
+									entry.view.occurrences.slice(
+										0,
+										entry.view.occurrences.indexOf(occurrence) + 1,
+									),
+									entry.view.changes.filter(
+										(change) => written !== undefined && change.at < written,
+									),
 								);
 					places.push({
 						protocolId: found.protocolId,
@@ -818,7 +974,33 @@ export default defineServer({
 								}),
 					});
 				}
-				return { todo: await present.todo(entry), places };
+				const zone = await ctx.time.getTimezone();
+				const describe = async (change: ChangeRow): Promise<ChangeDto> => {
+					const { assignees, ...values } = change.values;
+					// Whoever may read the todo may read who changed it, as with the author of a line.
+					const by =
+						change.userId === null
+							? undefined
+							: await ctx.asSystem(() => ctx.users.get(change.userId!));
+					return {
+						...values,
+						...(assignees === undefined
+							? {}
+							: { assignees: await present.assignees(assignees) }),
+						at: Temporal.Instant.from(change.at)
+							.toZonedDateTimeISO(zone)
+							.toPlainDateTime()
+							.toString({ smallestUnit: "minute" }),
+						...(by === undefined ? {} : { by: by.name }),
+						...(change.pluginId === null ? {} : { plugin: change.pluginId }),
+					};
+				};
+				return {
+					todo: shown,
+					places,
+					changes: await Promise.all(entry.view.changes.map(describe)),
+					...directory,
+				};
 			},
 		});
 
@@ -831,7 +1013,7 @@ export default defineServer({
 					view.places.some((found) => found.protocolId === input.protocolId),
 				);
 				return {
-					todos: await Promise.all(todos.sort(byDue).map(present.todo)),
+					todos: await Promise.all(todos.sort(byDue).map(present.own)),
 				};
 			},
 		});
@@ -1024,6 +1206,44 @@ export default defineServer({
 				calendar: calendar() !== undefined,
 				mail: (await ctx.plugins.get("builtin:mail")?.isConfigured()) ?? false,
 			}),
+		});
+
+		// -- What other plugins use -----------------------------------------------------------------
+
+		const infoOf = ({ stored, view }: VisibleTodo): TodoInfo => ({
+			id: stored.todo.id,
+			typeId: stored.todo.typeId,
+			...view.state,
+			draft: stored.todo.draft,
+			createdOn: view.occurrences[0]!.startsAt.slice(0, 10),
+			protocolIds: [...new Set(view.places.map((entry) => entry.protocolId))],
+		});
+		/** The todos that whoever the code acts for sees on the pages: none without the right to open them. */
+		const readable = async (db: PluginDb, ids?: readonly string[]) =>
+			(await ctx.permissions.allows({ permission: PERMISSION_READ }))
+				? visible(db, ids)
+				: [];
+		const find = async ({ ids, protocolId, ...filter }: TodoQuery) => {
+			const todos = (await readable(ctx.db, ids)).filter(
+				({ view }) =>
+					protocolId === undefined ||
+					view.places.some((found) => found.protocolId === protocolId),
+			);
+			return (await filterTodos(todos, filter, people()))
+				.sort(byDue)
+				.map(infoOf);
+		};
+		return exportsFor((caller): TodosExports => {
+			const change = (id: string, input: TodoChange) =>
+				writes.change(ctx.db, id, input, caller);
+			return {
+				get: async (id) => (await find({ ids: [id] }))[0],
+				list: (query = {}) => find(query),
+				create: writes.create,
+				change,
+				setStatus: (id, status) => change(id, { status }),
+				assign: (id, handles) => change(id, { assignees: [...handles] }),
+			};
 		});
 	},
 });

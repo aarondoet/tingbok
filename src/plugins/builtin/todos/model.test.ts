@@ -2,7 +2,15 @@ import { describe, expect, it } from "vitest";
 import * as v from "valibot";
 import { parse } from "../../../lib/syntax/parse.ts";
 import { createSyntaxRegistry } from "../../../lib/syntax/registry.ts";
-import { issuedOnly, occurrencesOf, stateOf, todosOf } from "./model.ts";
+import { Temporal } from "@tingbok/plugin-sdk/time";
+import {
+	instantText,
+	issuedOnly,
+	occurrencesOf,
+	stateOf,
+	todosOf,
+	writtenAt,
+} from "./model.ts";
 
 const registry = createSyntaxRegistry([
 	{
@@ -151,9 +159,16 @@ describe("the state of a todo", () => {
 	it("takes what a later occurrence writes and inherits the rest", () => {
 		expect(
 			stateOf([
-				{ status: "open", due: "2026-12-20", body: "Ask", assignees: ["a"] },
-				{ status: "resolved" },
-				{ body: "Asked twice" },
+				{
+					values: {
+						status: "open",
+						due: "2026-12-20",
+						body: "Ask",
+						assignees: ["a"],
+					},
+				},
+				{ values: { status: "resolved" } },
+				{ values: { body: "Asked twice" } },
 			]),
 		).toEqual({
 			status: "resolved",
@@ -162,6 +177,96 @@ describe("the state of a todo", () => {
 			assignees: ["a"],
 			tags: [],
 		});
+	});
+});
+
+describe("a change made outside of the protocols", () => {
+	const monday = "2026-12-21T10:00:00.000Z";
+	const friday = "2026-12-25T10:00:00.000Z";
+	const sunday = "2026-12-27T10:00:00.000Z";
+	const line = {
+		values: { status: "open", due: "2027-01-10", assignees: ["anna"] },
+		written: { status: monday, due: monday, assignees: monday },
+	} as const satisfies Parameters<typeof stateOf>[0][number];
+
+	it("counts over what stood in the text before, also on the agenda of a later meeting", () => {
+		const state = stateOf(
+			[line],
+			[{ at: friday, values: { status: "resolved" } }],
+		);
+		expect(state).toMatchObject({ status: "resolved", due: "2027-01-10" });
+	});
+
+	it("gives way to what is written later, field by field", () => {
+		const state = stateOf(
+			[{ ...line, written: { ...line.written, due: sunday } }],
+			[{ at: friday, values: { status: "resolved", due: "2027-02-01" } }],
+		);
+		expect(state).toMatchObject({ status: "resolved", due: "2027-01-10" });
+	});
+
+	it("counts over a value that has no instant, and gives way at the same instant", () => {
+		const made = [{ at: friday, values: { status: "waiting" } }] as const;
+		expect(stateOf([{ values: line.values }], made).status).toBe("waiting");
+		expect(
+			stateOf([{ values: line.values, written: { status: friday } }], made)
+				.status,
+		).toBe("open");
+	});
+
+	it("empties a field, and the last change counts", () => {
+		const state = stateOf(
+			[line],
+			[
+				{ at: friday, values: { due: null, assignees: [], tags: ["a"] } },
+				{ at: sunday, values: { tags: ["b"] } },
+			],
+		);
+		expect(state).toEqual({
+			status: "open",
+			assignees: [],
+			tags: ["b"],
+			body: "",
+		});
+	});
+
+	it("is stored with milliseconds, so that the instants sort as text", () => {
+		const text = (value: string) => instantText(Temporal.Instant.from(value));
+		expect(text("2026-12-25T10:00:00Z")).toBe(friday);
+		expect(text("2026-12-25T10:00:00Z") < text("2026-12-25T10:00:00.5Z")).toBe(
+			true,
+		);
+	});
+});
+
+describe("the instants of the values in a text", () => {
+	const old = "2026-12-21T10:00:00.000Z";
+	const now = "2026-12-25T10:00:00.000Z";
+
+	it("are kept while a value stands and are new for a changed one", () => {
+		expect(
+			writtenAt(
+				{ status: "open", due: "2027-01-10", tags: ["a", "b"] },
+				{
+					values: { status: "open", due: "2027-01-01", tags: ["a", "b"] },
+					written: { status: old, due: old, tags: old },
+				},
+				now,
+			),
+		).toEqual({ status: old, due: now, tags: old });
+	});
+
+	it("are new for a new occurrence, and stay unknown for an unchanged value from before", () => {
+		expect(writtenAt({ status: "open" }, undefined, now)).toEqual({
+			status: now,
+		});
+		expect(
+			writtenAt(
+				{ status: "open", body: "Ask" },
+				{ values: { status: "open", body: "Asked" } },
+				now,
+			),
+		).toEqual({ body: now });
 	});
 });
 

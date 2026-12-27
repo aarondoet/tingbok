@@ -118,6 +118,7 @@
 	"docs_todo": "Ein Todo mit mehr Text, als in eine Zeile passt. Ein kurzes Todo ist eine Aufgabenzeile; beide sind dieselbe Art von Eintrag und haben dieselben Felder.",
 	"docs_todos": "Listet an dieser Stelle Todos aus früheren Protokollen auf. Die Liste ist immer aktuell und wird nicht im Text gespeichert.",
 	"dataset_todos": "Todos",
+	"dataset_changes": "Änderungen an Todos außerhalb von Protokollen",
 	"export_todo": "Todo {$id} vom {$date :date}",
 	"export_text": "Text",
 	"export_tags": "Schlagwörter",
@@ -155,5 +156,8 @@
 	"type_repeat_own": "Eigene Anzahl Tage zwischen Erinnerungen",
 	"type_days_hint": "Ganze Tage, durch Kommas getrennt, zum Beispiel 7, 1, 0. Leer für keine.",
 	"type_days_invalid": "Höchstens zehn ganze Zahlen von 0 bis 3650 eingeben, durch Kommas getrennt.",
-	"type_repeat_invalid": "Eine ganze Zahl von 1 bis 3650 eingeben."
+	"type_repeat_invalid": "Eine ganze Zahl von 1 bis 3650 eingeben.",
+	"error_unknown_assignee": "Einer der Namen steht nicht im Personenverzeichnis.",
+	"error_no_protocol": "Es gibt kein kommendes Protokoll dieses Sitzungstyps, das bearbeitet werden kann.",
+	"error_no_text": "Ein Todo braucht einen Text."
 }

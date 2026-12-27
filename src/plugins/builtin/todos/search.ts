@@ -8,7 +8,8 @@ import type { I18nKey, PluginDb } from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import { m } from "./i18n.gen.js";
 import { stateOf, type TodoState } from "./model.ts";
-import { load } from "./service.ts";
+import { load, type Stored } from "./service.ts";
+import { viewOf } from "./view.ts";
 
 export const TODO_KIND = "builtin:todos/todo";
 export const todoSource = (todoId: string) => `${TODO_KIND}:${todoId}`;
@@ -65,7 +66,7 @@ export interface TodoRow {
 	body: string;
 	/** The access of the latest occurrence. */
 	access: string;
-	/** What the public occurrences alone add up to. */
+	/** What the public occurrences and changes alone add up to. */
 	shown: TodoState;
 }
 
@@ -82,17 +83,20 @@ export async function loadTodoRows(db: PluginDb, ids: readonly string[]) {
 		ids.map((id) => [id, []]),
 	);
 	for (const [id, stored] of await load(db, ids)) {
-		const open = stored.occurrences.filter(({ access }) => access === "public");
-		todos.set(id, {
-			...stored.todo,
-			shown: stateOf(open.map(({ values }) => values)),
-		});
+		todos.set(id, { ...stored.todo, shown: publicState(stored) });
 		appearances.set(
 			id,
 			stored.appearances.map(({ access, typeId }) => ({ access, typeId })),
 		);
 	}
 	return { todos, appearances };
+}
+
+/** What a todo looks like to somebody who may read every protocol, but no internal part. */
+function publicState(stored: Stored): TodoState {
+	const view = viewOf(stored, () => ({ read: true, internal: false }));
+	// Nobody sees a todo whose latest occurrence is internal; its public entry then shows no state.
+	return view?.state ?? stateOf([]);
 }
 
 /** The first line of a plain text, cut to the title's length. */

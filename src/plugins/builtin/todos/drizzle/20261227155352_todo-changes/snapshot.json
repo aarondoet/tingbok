@@ -1,0 +1,292 @@
+{
+	"type": "diff",
+	"version": "10",
+	"dialect": "postgres",
+	"id": "3fe66188-d764-4f2d-a9bc-cdf70d631e17",
+	"prevIds": ["ea005027-fdd5-4f88-9c24-35ece7a1ba25"],
+	"footprints": [
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_builtin_todos", "todo_change"],
+			"writes": [
+				"s|tbl|plugin_builtin_todos.todo_change",
+				"n|tbl|plugin_builtin_todos.todo_change",
+				"e|tbl|plugin_builtin_todos.todo_change",
+				"n|rel|plugin_builtin_todos.todo_change",
+				"n|type|plugin_builtin_todos.todo_change",
+				"n|rel|plugin_builtin_todos.todo_change_pkey"
+			],
+			"reads": ["n|sch|plugin_builtin_todos"]
+		},
+		{
+			"statementType": "add_column",
+			"statementTarget": [
+				"column",
+				"plugin_builtin_todos",
+				"todo_occurrence",
+				"written"
+			],
+			"writes": [
+				"s|col|plugin_builtin_todos.todo_occurrence.written",
+				"n|col|plugin_builtin_todos.todo_occurrence.written",
+				"e|col|plugin_builtin_todos.todo_occurrence.written"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_todos.todo_occurrence",
+				"n|sch|plugin_builtin_todos"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_builtin_todos",
+				"todo_change",
+				"todo_change_todo_id"
+			],
+			"writes": [
+				"s|idx|plugin_builtin_todos.todo_change_todo_id",
+				"n|idx|plugin_builtin_todos.todo_change_todo_id",
+				"e|idx|plugin_builtin_todos.todo_change_todo_id",
+				"n|rel|plugin_builtin_todos.todo_change_todo_id"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_todos.todo_change",
+				"n|sch|plugin_builtin_todos",
+				"n|col|plugin_builtin_todos.todo_change.todo_id"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_builtin_todos",
+				"todo_change",
+				"todo_change_user_id"
+			],
+			"writes": [
+				"s|idx|plugin_builtin_todos.todo_change_user_id",
+				"n|idx|plugin_builtin_todos.todo_change_user_id",
+				"e|idx|plugin_builtin_todos.todo_change_user_id",
+				"n|rel|plugin_builtin_todos.todo_change_user_id"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_todos.todo_change",
+				"n|sch|plugin_builtin_todos",
+				"n|col|plugin_builtin_todos.todo_change.user_id"
+			]
+		}
+	],
+	"deltas": [
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_todos",
+				"name": "todo_change",
+				"isRlsEnabled": false,
+				"entityType": "tables"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_todos",
+				"table": "todo_change",
+				"name": "id",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_todos",
+				"table": "todo_change",
+				"name": "todo_id",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_todos",
+				"table": "todo_change",
+				"name": "at",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_todos",
+				"table": "todo_change",
+				"name": "values",
+				"type": "jsonb",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_todos",
+				"table": "todo_change",
+				"name": "protocol_id",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_todos",
+				"table": "todo_change",
+				"name": "access",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_todos",
+				"table": "todo_change",
+				"name": "user_id",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_todos",
+				"table": "todo_change",
+				"name": "plugin_id",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_todos",
+				"table": "todo_occurrence",
+				"name": "written",
+				"type": "jsonb",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_todos",
+				"table": "todo_change",
+				"name": "todo_change_todo_id",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "todo_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_todos",
+				"table": "todo_change",
+				"name": "todo_change_user_id",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "user_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_todos",
+				"table": "todo_change",
+				"name": "todo_change_pkey",
+				"columns": ["id"],
+				"nameExplicit": false,
+				"entityType": "pks"
+			}
+		}
+	]
+}

@@ -1,21 +1,26 @@
 /*
  * The projection of `builtin:todos`: a protocol's occurrences, references and the todos they add up to, kept in
- * the plugin's own tables. Every change of one protocol is one transaction under one advisory lock, so two
- * instances that reconcile at once never mix their rows, and it reports what changed for the events.
+ * the plugin's own tables, and the changes made to todos outside of the protocols. Every change is one
+ * transaction under one advisory lock, so two instances that write at once never mix their rows, and it reports
+ * what changed for the events.
  */
 import type { AgendaEntry, PluginDb } from "@tingbok/plugin-sdk";
-import { asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, lt, notExists, sql } from "drizzle-orm";
 import type { TodoStatus } from "./block.ts";
 import {
 	occurrencesOf,
 	type ProtocolTodos,
 	stateOf,
+	type TodoChange,
 	type TodoValues,
+	writtenAt,
+	type WrittenValues,
 } from "./model.ts";
 import {
 	todo,
 	TODO_SEQUENCE,
 	todoAppearance,
+	todoChange,
 	todoIssued,
 	todoOccurrence,
 	todoProtocol,
@@ -26,6 +31,8 @@ import { comparePlaces, type StoredOccurrence } from "./view.ts";
 export type TodoRow = typeof todo.$inferSelect;
 export type ProtocolRow = typeof todoProtocol.$inferSelect;
 export type AppearanceRow = typeof todoAppearance.$inferSelect;
+/** A change made outside of the protocols. */
+export type ChangeRow = typeof todoChange.$inferSelect;
 
 /** A stored occurrence with the facts of its protocol. */
 export interface OccurrenceRow extends StoredOccurrence {
@@ -47,6 +54,8 @@ export interface Stored {
 	todo: TodoRow;
 	occurrences: OccurrenceRow[];
 	appearances: AppearanceEntry[];
+	/** Earliest first. */
+	changes: ChangeRow[];
 }
 
 /** What one change did to the todos. */
@@ -99,6 +108,14 @@ export async function knownIds(db: PluginDb): Promise<string[]> {
 
 const optional = <T>(value: T | null): T | undefined => value ?? undefined;
 
+/** The values an occurrence row writes, and when. */
+function writtenOf(row: typeof todoOccurrence.$inferSelect): WrittenValues {
+	return {
+		values: valuesOf(row),
+		...(row.written === null ? {} : { written: row.written }),
+	};
+}
+
 /** The values an occurrence row writes. */
 function valuesOf(row: typeof todoOccurrence.$inferSelect): TodoValues {
 	const entries = Object.entries({
@@ -143,10 +160,15 @@ export async function load(
 			eq(todoProtocol.protocolId, todoAppearance.protocolId),
 		)
 		.where(inArray(todoAppearance.todoId, found));
+	const changes = await db
+		.select()
+		.from(todoChange)
+		.where(inArray(todoChange.todoId, found))
+		.orderBy(asc(todoChange.at), asc(todoChange.id));
 	const result = new Map<string, Stored>(
 		todos.map((row) => [
 			row.id,
-			{ todo: row, occurrences: [], appearances: [] },
+			{ todo: row, occurrences: [], appearances: [], changes: [] },
 		]),
 	);
 	for (const { todo_occurrence: row, todo_protocol: protocol } of occurrences) {
@@ -159,7 +181,7 @@ export async function load(
 			startsAt: protocol.startsAt,
 			typeId: protocol.typeId,
 			draft: protocol.draft,
-			values: valuesOf(row),
+			...writtenOf(row),
 			...(remind === undefined ? {} : { remind }),
 		});
 	}
@@ -171,6 +193,7 @@ export async function load(
 			draft: protocol.draft,
 		});
 	}
+	for (const change of changes) result.get(change.todoId)!.changes.push(change);
 	for (const stored of result.values()) {
 		stored.occurrences.sort(comparePlaces);
 		stored.appearances.sort(comparePlaces);
@@ -188,8 +211,9 @@ async function idsOf(tx: PluginDb, protocolId: string): Promise<string[]> {
 }
 
 /**
- * Writes a todo's row from its occurrences. A todo without any occurrence is deleted, with its appearances and
- * reminder log. Its owning type never changes; its origin is its earliest remaining occurrence.
+ * Writes a todo's row from its occurrences and changes. A todo without any occurrence is deleted, with its
+ * appearances and reminder log. Its changes stay for a while (`forgetChanges`): a line that is cut and pasted
+ * can be gone for one compile. Its owning type never changes; its origin is its earliest remaining occurrence.
  */
 async function recompute(tx: PluginDb, id: string): Promise<void> {
 	const rows = await tx
@@ -208,7 +232,7 @@ async function recompute(tx: PluginDb, id: string): Promise<void> {
 			startsAt: protocol.startsAt,
 			typeId: protocol.typeId,
 			draft: protocol.draft,
-			values: valuesOf(row),
+			...writtenOf(row),
 		}))
 		.sort(comparePlaces);
 	const first = occurrences[0];
@@ -218,7 +242,12 @@ async function recompute(tx: PluginDb, id: string): Promise<void> {
 		await tx.delete(todoReminderLog).where(eq(todoReminderLog.todoId, id));
 		return;
 	}
-	const state = stateOf(occurrences.map((occurrence) => occurrence.values));
+	const changes = await tx
+		.select()
+		.from(todoChange)
+		.where(eq(todoChange.todoId, id))
+		.orderBy(asc(todoChange.at), asc(todoChange.id));
+	const state = stateOf(occurrences, changes);
 	const current = {
 		originProtocolId: first.protocolId,
 		createdOn: first.startsAt.slice(0, 10),
@@ -284,21 +313,20 @@ function changesOf(
 }
 
 /**
- * Runs a change of one protocol's rows, recomputes the todos it touches and emits what differs, all in one
- * transaction. `incoming` names the todos the change may bring in.
+ * Runs a change of the rows of the todos that `idsOf` names, recomputes them and emits what differs, all in one
+ * transaction under the lock.
  */
-async function project(
+async function apply(
 	db: PluginDb,
-	protocolId: string,
-	incoming: readonly string[],
-	mutate: (tx: PluginDb) => Promise<void>,
+	idsOf: (tx: PluginDb) => Promise<readonly string[]>,
+	mutate: (tx: PluginDb, before: ReadonlyMap<string, Stored>) => Promise<void>,
 	emit: EmitChanges,
 ): Promise<Changes> {
 	return db.transaction(async (tx) => {
 		await lock(tx);
-		const ids = [...new Set([...(await idsOf(tx, protocolId)), ...incoming])];
+		const ids = [...new Set(await idsOf(tx))];
 		const before = await load(tx, ids);
-		await mutate(tx);
+		await mutate(tx, before);
 		for (const id of ids) await recompute(tx, id);
 		const changes = changesOf(ids, before, await load(tx, ids));
 		if (changes.changed.length > 0) await emit(tx, changes);
@@ -306,11 +334,90 @@ async function project(
 	});
 }
 
+/** `apply` for one protocol's rows. `incoming` names the todos the change may bring in. */
+const project = (
+	db: PluginDb,
+	protocolId: string,
+	incoming: readonly string[],
+	mutate: (tx: PluginDb) => Promise<void>,
+	emit: EmitChanges,
+): Promise<Changes> =>
+	apply(
+		db,
+		async (tx) => [...(await idsOf(tx, protocolId)), ...incoming],
+		mutate,
+		emit,
+	);
+
+/** Who changes a todo outside of the protocols: an account, a plugin, or a plugin for an account. */
+export interface ChangeAuthor {
+	userId?: string;
+	pluginId?: string;
+}
+
+/**
+ * Records a change made outside of the protocols. Nothing happens to a todo that is gone. The change is as public
+ * as the latest occurrence of the todo.
+ */
+export async function changeTodo(
+	db: PluginDb,
+	input: {
+		todoId: string;
+		values: TodoChange;
+		by: ChangeAuthor;
+		at: string;
+	},
+	emit: EmitChanges,
+): Promise<Changes> {
+	const { todoId, values, by, at } = input;
+	return apply(
+		db,
+		async () => [todoId],
+		async (tx, before) => {
+			const latest = before.get(todoId)?.occurrences.at(-1);
+			if (latest === undefined) return;
+			await tx.insert(todoChange).values({
+				id: crypto.randomUUID(),
+				todoId,
+				at,
+				values,
+				protocolId: latest.protocolId,
+				access: latest.access,
+				userId: by.userId ?? null,
+				pluginId: by.pluginId ?? null,
+			});
+		},
+		emit,
+	);
+}
+
+/** Deletes the changes made before `before` to todos that no longer exist. */
+export async function forgetChanges(
+	db: PluginDb,
+	before: string,
+): Promise<void> {
+	await db
+		.delete(todoChange)
+		.where(
+			and(
+				lt(todoChange.at, before),
+				notExists(
+					db
+						.select({ id: todo.id })
+						.from(todo)
+						.where(eq(todo.id, todoChange.todoId)),
+				),
+			),
+		);
+}
+
 /** What a protocol's compile projects. */
 export interface Reconcile {
 	protocol: ProtocolRow;
 	todos: ProtocolTodos;
 	agenda: readonly AgendaEntry[];
+	/** The instant of the compile, for the values that are new in the text (`instantText`). */
+	at: string;
 }
 
 /** The one-off reminders of a protocol: the todos that have one, and those that lost theirs. */
@@ -328,7 +435,7 @@ export async function reconcile(
 	input: Reconcile,
 	emit: EmitChanges,
 ): Promise<{ changes: Changes; reminders: Reminders }> {
-	const { protocol, todos, agenda } = input;
+	const { protocol, todos, agenda, at } = input;
 	const { protocolId } = protocol;
 	const reminders: Reminders = { set: [], removed: [] };
 	const incoming = todos.appearances.map((entry) => entry.todoId);
@@ -337,10 +444,13 @@ export async function reconcile(
 		protocolId,
 		incoming,
 		async (tx) => {
-			const reminded = await tx
-				.select({ id: todoOccurrence.todoId, remind: todoOccurrence.remind })
+			const stood = await tx
+				.select()
 				.from(todoOccurrence)
-				.where(eq(todoOccurrence.protocolId, protocolId));
+				.where(eq(todoOccurrence.protocolId, protocolId))
+				.orderBy(asc(todoOccurrence.position));
+			/** The rows of each todo that stood in the text, in its order. */
+			const before = Map.groupBy(stood, (row) => row.todoId);
 			await tx
 				.delete(todoOccurrence)
 				.where(eq(todoOccurrence.protocolId, protocolId));
@@ -374,6 +484,7 @@ export async function reconcile(
 						access: entry.access,
 						...entry.values,
 						remind: entry.remind ?? null,
+						written: writtenAt(entry.values, takeWritten(before, entry), at),
 					})),
 				);
 			}
@@ -391,15 +502,24 @@ export async function reconcile(
 			}));
 			reminders.removed = [
 				...new Set(
-					reminded
-						.filter((row) => row.remind !== null && !wanted.has(row.id))
-						.map((row) => row.id),
+					stood
+						.filter((row) => row.remind !== null && !wanted.has(row.todoId))
+						.map((row) => row.todoId),
 				),
 			];
 		},
 		emit,
 	);
 	return { changes, reminders };
+}
+
+/** Takes the next row of an occurrence's todo: the n-th occurrence of a todo is compared with its n-th before. */
+function takeWritten(
+	before: ReadonlyMap<string, (typeof todoOccurrence.$inferSelect)[]>,
+	entry: { todoId: string },
+): WrittenValues | undefined {
+	const row = before.get(entry.todoId)?.shift();
+	return row === undefined ? undefined : writtenOf(row);
 }
 
 /** Removes a protocol from the projection, as a compile of an empty text does, and forgets the protocol. */

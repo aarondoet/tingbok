@@ -384,6 +384,8 @@ describe("the projection", () => {
 		expect((await list({}, SYSTEM)).todos.map((t) => t.id)).toContain("T-3");
 		await expect(call(TODOS, "get", { id: "T-3" }, ADMIN)).resolves.toEqual({
 			places: [],
+			changes: [],
+			people: true,
 		});
 	});
 
@@ -697,6 +699,7 @@ describe("reminders", () => {
 			id === "p-1" ? { title: "Meeting p-1", date: "2099-03-02" } : undefined,
 		baseUrl: "http://localhost",
 		now: () => now,
+		withheld: async () => false,
 	});
 	const scan = (run: string) => scanReminders(deps(), run);
 	const draftedAt = "2099-03-02T13:00:00Z";
@@ -830,6 +833,36 @@ describe("reminders", () => {
 		mails.length = 0;
 		await scan("d");
 		expect(mails).toEqual([]);
+	});
+
+	it("leaves out a todo that another plugin keeps back, for that person and for good", async () => {
+		write(
+			first,
+			"- [ ] Kept back {#T-20 assignees=ben,workgroup due=2099-03-28}",
+			"- [ ] Sent {#T-21 assignees=anna due=2099-03-28}",
+		);
+		await compile(first);
+		mails.length = 0;
+		at("2099-03-27T09:00:00Z");
+		const asked: unknown[] = [];
+		const withheld: NotifyDeps["withheld"] = async (reminder) => {
+			asked.push(reminder);
+			return reminder.todoId === "T-20";
+		};
+		await scanReminders({ ...deps(), withheld }, "w-1");
+		expect(asked).toHaveLength(3);
+		expect(asked).toContainEqual({
+			todoId: "T-20",
+			personId: "P-1",
+			kind: "digest",
+		});
+		// Ben has nothing else, so there is no mail for him.
+		expect(to()).toEqual(["anna@example.org"]);
+		expect(mails[0]!.text).toContain("T-21");
+		expect(mails[0]!.text).not.toContain("T-20");
+		// An hour later nobody is asked again, and nothing comes after all.
+		await scanReminders({ ...deps(), withheld: async () => false }, "w-2");
+		expect(mails).toHaveLength(1);
 	});
 });
 
@@ -1012,7 +1045,7 @@ describe("a protocol that says little", () => {
 		protocols.splice(protocols.indexOf(bare), 1);
 		await expect(
 			call(TODOS, "get", { id: "T-60" }, ADMIN),
-		).resolves.toMatchObject({ places: [] });
+		).resolves.toMatchObject({ places: [], changes: [], people: true });
 		await compile(bare);
 	});
 

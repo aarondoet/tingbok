@@ -5,7 +5,7 @@
 import type { TodoStatus } from "./block.ts";
 import type { VisibleTodo } from "./query.ts";
 
-const CHARS: Record<TodoStatus, string> = {
+export const CHARS: Record<TodoStatus, string> = {
 	open: " ",
 	"in-progress": "/",
 	waiting: "?",

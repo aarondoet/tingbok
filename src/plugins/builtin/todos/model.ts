@@ -3,6 +3,7 @@
  * the state of a todo as its occurrences add up to it. No I/O.
  */
 import type { NodeAccess, SyntaxNode, SyntaxRoot } from "@tingbok/plugin-sdk";
+import type { Temporal } from "@tingbok/plugin-sdk/time";
 import {
 	isReminder,
 	listOf,
@@ -225,17 +226,85 @@ export function issuedOnly(
 	};
 }
 
+/** What an occurrence writes, with the instant each value was first seen in the text. */
+export interface WrittenValues {
+	values: TodoValues;
+	/** Absent for a value that has stood there since before such instants were kept. */
+	written?: Partial<Record<keyof TodoValues, string>>;
+}
+
+/** What a change outside of the protocols sets. `null` empties a field; the text of a todo is never changed. */
+export interface TodoChange {
+	status?: TodoStatus;
+	assignees?: string[];
+	tags?: string[];
+	start?: string | null;
+	due?: string | null;
+	since?: string | null;
+	waiting?: string | null;
+}
+
+/** A change outside of the protocols and when it was made. */
+export interface MadeChange {
+	at: string;
+	values: TodoChange;
+}
+
+/** An instant as the plugin stores and compares it: always with milliseconds, so that the texts sort by time. */
+export const instantText = (instant: Temporal.Instant): string =>
+	instant.toString({ smallestUnit: "millisecond" });
+
 /**
  * The state of a todo from the values of its occurrences, earliest first: each one overrides what it writes and
- * inherits the rest.
+ * inherits the rest. A change made outside of the protocols (`changes`, earliest first) counts for each field it
+ * sets, unless the value that stands in the text was written after it.
+ *
+ * What counts is when a value was written, not when the meeting is: a todo that already stands on the agenda of
+ * the next meeting as open stays done when somebody ticks it off before.
  */
-export function stateOf(occurrences: readonly TodoValues[]): TodoState {
-	const state: TodoState = {
+export function stateOf(
+	occurrences: readonly WrittenValues[],
+	changes: readonly MadeChange[] = [],
+): TodoState {
+	const state: Record<string, unknown> = {
 		status: "open",
 		assignees: [],
 		tags: [],
 		body: "",
 	};
-	for (const values of occurrences) Object.assign(state, values);
-	return state;
+	const written: Record<string, string | undefined> = {};
+	for (const occurrence of occurrences) {
+		for (const [field, value] of Object.entries(occurrence.values)) {
+			state[field] = value;
+			written[field] = occurrence.written?.[field as keyof TodoValues];
+		}
+	}
+	for (const change of changes) {
+		for (const [field, value] of Object.entries(change.values)) {
+			if (change.at <= (written[field] ?? "")) continue;
+			if (value === null) delete state[field];
+			else state[field] = value;
+		}
+	}
+	return state as unknown as TodoState;
+}
+
+/**
+ * The instants of an occurrence's values: a value that stood there before keeps its instant, any other one was
+ * written `now`.
+ */
+export function writtenAt(
+	values: TodoValues,
+	before: WrittenValues | undefined,
+	now: string,
+): Partial<Record<keyof TodoValues, string>> {
+	return Object.fromEntries(
+		Object.entries(values).flatMap(([name, value]) => {
+			const field = name as keyof TodoValues;
+			const same =
+				JSON.stringify(before?.values[field]) === JSON.stringify(value);
+			const instant = same ? before!.written?.[field] : now;
+			return instant === undefined ? [] : [[field, instant]];
+		}),
+	);
 }
