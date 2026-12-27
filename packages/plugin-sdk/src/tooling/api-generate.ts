@@ -118,6 +118,7 @@ export async function setupRegistrations(
 		},
 		localeOf: async () => "en",
 		timeZone: async () => "UTC",
+		languages: () => ["en"],
 	} as unknown as ContextServices;
 	try {
 		await entry.setup(buildServerContext(services));

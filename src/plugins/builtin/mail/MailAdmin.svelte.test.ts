@@ -31,6 +31,7 @@ const DELIVERY = {
 	kind: "publish",
 	state: "queued",
 	to: "board@example.org",
+	cc: [],
 	subject: "Minutes: Board meeting",
 	attempts: 0,
 	createdAt: "2026-01-05T10:00:00Z",
@@ -40,6 +41,8 @@ const DELIVERY = {
 type Options = {
 	deliveries?: unknown[];
 	fail?: Record<string, Error>;
+	sending?: { chosen: string; ready: boolean; transports: unknown[] };
+	chooseOutcome?: "saved" | "unknown";
 	retryOutcome?: "queued" | "not-retryable" | "not-found";
 };
 
@@ -51,6 +54,17 @@ function fakeServer(options: Options) {
 			calls.push({ action, input });
 			if (options.fail && action in options.fail) throw options.fail[action];
 			if (action === "deliveries") return options.deliveries ?? [];
+			if (action === "transports")
+				return {
+					...(options.sending ?? { chosen: "", ready: true, transports: [] }),
+				};
+			if (action === "chooseTransport") {
+				const outcome = options.chooseOutcome ?? "saved";
+				if (outcome === "saved") {
+					options.sending!.chosen = (input as { key: string }).key;
+				}
+				return { outcome };
+			}
 			if (action === "retry")
 				return { outcome: options.retryOutcome ?? "queued" };
 			if (action === "testMail")
@@ -220,6 +234,89 @@ describe("MailAdmin", () => {
 			),
 		);
 		expect(screen.container.querySelector('[role="status"]')).toBeNull();
+	});
+
+	it("names the plugin that sent a mail, and who got a copy", async () => {
+		const { screen } = await show({
+			deliveries: [
+				{
+					...DELIVERY,
+					sender: "example:office",
+					cc: ["bo@example.org", "cy@example.org"],
+				},
+			],
+		});
+		await expect
+			.element(screen.getByRole("cell", { name: "example:office" }))
+			.toBeVisible();
+		await expect
+			.element(screen.getByText("Copy to bo@example.org, cy@example.org"))
+			.toBeVisible();
+	});
+
+	const SERVICE = { key: "example:service/api", label: "Mail service" };
+
+	it("offers no choice of what sends the mails while there is only SMTP", async () => {
+		const { screen } = await show();
+		await expect
+			.element(screen.getByRole("combobox", { name: "Send through" }))
+			.not.toBeInTheDocument();
+	});
+
+	it("takes the choice of what sends the mails", async () => {
+		const { calls, screen } = await show({
+			sending: { chosen: "", ready: true, transports: [SERVICE] },
+		});
+		const choice = screen.getByRole("combobox", { name: "Send through" });
+		await expect.element(choice).toHaveValue("");
+		await expectNoAxeViolations(screen.container);
+		await choice.selectOptions("Mail service");
+		await expect
+			.element(screen.getByRole("status"))
+			.toHaveTextContent("The choice was saved.");
+		expect(calls).toContainEqual({
+			action: "chooseTransport",
+			input: { key: SERVICE.key },
+		});
+		await expect.element(choice).toHaveValue(SERVICE.key);
+		await choice.selectOptions("SMTP server");
+		await expect.element(choice).toHaveValue("");
+	});
+
+	it("says when the choice was not saved", async () => {
+		const sending = { chosen: "", ready: true, transports: [SERVICE] };
+		for (const options of [
+			{ sending, chooseOutcome: "unknown" as const },
+			{ sending, fail: { chooseTransport: new Error("down") } },
+		]) {
+			const { screen } = await show(options);
+			await screen
+				.getByRole("combobox", { name: "Send through" })
+				.selectOptions("Mail service");
+			await expect
+				.element(screen.getByRole("alert"))
+				.toHaveTextContent("The choice could not be saved.");
+			await screen.unmount();
+		}
+	});
+
+	it("keeps showing a chosen transport whose plugin is off, with a warning", async () => {
+		const { screen } = await show({
+			sending: { chosen: SERVICE.key, ready: false, transports: [] },
+		});
+		await expect
+			.element(screen.getByRole("combobox", { name: "Send through" }))
+			.toHaveValue(SERVICE.key);
+		await expect
+			.element(screen.getByText(/^No mail can be sent now/))
+			.toBeVisible();
+	});
+
+	it("reports when it cannot read what sends the mails", async () => {
+		const { screen } = await show({ fail: { transports: new Error("down") } });
+		await expect
+			.element(screen.getByRole("alert"))
+			.toHaveTextContent("The delivery log could not be loaded.");
 	});
 
 	it("has no accessibility violations", async () => {

@@ -13,5 +13,12 @@
 	"use_new_name": "Use the new name",
 	"waiting": ".input {$count :integer}\n.match $count\n0 {{No messages}}\none {{One message}}\n* {{{$count} messages}}",
 	"kept": "The example keeps this todo as it is.",
-	"nickname": "Nickname"
+	"nickname": "Nickname",
+	"greet": "Greet somebody",
+	"no_greeting": "There is no greeting yet.",
+	"greetings": "Greetings",
+	"greet_to": "Whom to greet",
+	"shelf": "The shelf of the surface sample",
+	"mailing_list": "A list of the surface sample",
+	"mailing_list_name": "Name of the list"
 }

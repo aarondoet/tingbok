@@ -1,16 +1,23 @@
 <!--
-	The settings of a plugin's rule action, in a rule row of the rules form (see `RuleSettings`). With JavaScript the
-	editor also previews the rule's mail for a protocol of the type, and sends a test of it to the signed-in
-	administrator.
+	The settings of a plugin's rule action, in a rule row of the rules form (see `RuleSettings`). When the plugin
+	offers it, the editor also shows what the action would do for a protocol of the type, and tries it out on whoever
+	asks (`rulePreview` in the SDK). Needs JavaScript.
 -->
 <script lang="ts">
+	import { onMount } from "svelte";
 	import * as v from "valibot";
 	import { Button, Field, P, Select } from "@tingbok/plugin-sdk/ui";
 	import type { Field as SettingField } from "@tingbok/plugin-sdk/runtime";
 	import { m } from "#lib/i18n/generated/messages.js";
 	import RuleSettings from "#lib/components/RuleSettings.svelte";
 	import { callPluginAction } from "#lib/remote/plugin-actions.remote.ts";
-	import type { PluginId } from "@tingbok/plugin-sdk";
+	import {
+		type PluginId,
+		rulePreview,
+		type RulePreviewAnswer,
+	} from "@tingbok/plugin-sdk";
+	import { DEFAULT_LOCALE } from "#lib/i18n/locales.ts";
+	import type { LanguageChoice } from "#lib/components/FieldsEditor.svelte";
 
 	type ProtocolOption = { id: string; slug: string };
 
@@ -28,6 +35,13 @@
 		protocols: ProtocolOption[];
 		/** The action's name, for the section's heading. */
 		label: string;
+		/** The names of the plugin's actions that preview and test it, when it has them. */
+		preview?: string;
+		test?: string;
+		/** The meeting type of the rule. */
+		typeId: string;
+		/** The languages of the instance. */
+		languages: LanguageChoice[];
 	};
 	let {
 		field,
@@ -37,71 +51,55 @@
 		config = $bindable(),
 		protocols,
 		label,
+		preview,
+		test,
+		typeId,
+		languages,
 	}: Props = $props();
 
 	// The preview and the test use the protocol and the language the administrator picks.
 	// svelte-ignore state_referenced_locally
 	let protocolId = $state(protocols[0]?.id ?? "");
-	let locale = $state<"en" | "de">("en");
+	// svelte-ignore state_referenced_locally
+	let locale = $state(languages[0]?.tag ?? DEFAULT_LOCALE);
 
-	const NOTICES = [
-		"invalid-config",
-		"not-found",
-		"no-template",
-		"queued",
-		"no-address",
-	] as const;
-	type Notice = (typeof NOTICES)[number];
+	// The language of the page, which the list may not hold.
+	onMount(() => {
+		const own = document.documentElement.lang;
+		if (languages.some(({ tag }) => tag === own)) locale = own;
+	});
 
-	// `ok` carries the rendered mail; every other outcome is a notice about why nothing was rendered or sent.
-	const OutcomeOutput = v.union([
-		v.object({
-			outcome: v.literal("ok"),
-			subject: v.string(),
-			body: v.string(),
-		}),
-		v.object({ outcome: v.picklist(NOTICES) }),
-	]);
-	type Outcome = v.InferOutput<typeof OutcomeOutput>;
-	let outcome = $state<Outcome | undefined>(undefined);
+	let answer = $state<RulePreviewAnswer | undefined>();
 	let failed = $state(false);
 
-	/** Sends the editor's settings to the plugin's preview or test action, and keeps its answer. */
-	async function run(name: "previewRule" | "testRule") {
+	/** Sends the editor's settings to the plugin's action, and keeps its answer. */
+	async function run(name: string) {
 		failed = false;
+		answer = undefined;
 		try {
-			const answer = await callPluginAction({
-				plugin,
-				name,
-				input: { protocolId, locale, config: $state.snapshot(config) },
-			});
-			const parsed = v.safeParse(OutcomeOutput, answer);
-			outcome = parsed.success ? parsed.output : undefined;
-			failed = !parsed.success;
+			answer = v.parse(
+				rulePreview.output,
+				await callPluginAction({
+					plugin,
+					name,
+					input: {
+						typeId,
+						protocolId,
+						locale,
+						config: $state.snapshot(config),
+					},
+				}),
+			);
 		} catch {
-			outcome = undefined;
 			failed = true;
-		}
-	}
-
-	function noticeText(notice: Notice): string {
-		switch (notice) {
-			case "invalid-config":
-				return m.meeting_type_rule_outcome_invalid_config();
-			case "not-found":
-				return m.meeting_type_rule_outcome_not_found();
-			case "no-template":
-				return m.meeting_type_rule_outcome_no_template();
-			case "queued":
-				return m.meeting_type_rule_outcome_queued();
-			case "no-address":
-				return m.meeting_type_rule_outcome_no_address();
 		}
 	}
 </script>
 
-<RuleSettings {field} {label} {fields} {texts} bind:config>
-	{#if protocols.length === 0}
+<RuleSettings {field} {label} {fields} {texts} {languages} bind:config>
+	{#if preview === undefined && test === undefined}
+		<!-- The plugin offers neither. -->
+	{:else if protocols.length === 0}
 		<P class="text-sm text-muted">{m.meeting_type_rule_no_protocols()}</P>
 	{:else}
 		<div class="flex flex-wrap items-end gap-2">
@@ -116,32 +114,36 @@
 			</Field>
 			<Field label={m.meeting_type_rule_locale()}>
 				<Select bind:value={locale}>
-					<option value="en">{m.meeting_type_rule_locale_en()}</option>
-					<option value="de">{m.meeting_type_rule_locale_de()}</option>
+					{#each languages as language (language.tag)}
+						<!-- The value is spread: a plain `value={…}` makes Svelte add a fallback for a missing value, which can never be taken. -->
+						<option {...{ value: language.tag }}>{language.label}</option>
+					{/each}
 				</Select>
 			</Field>
-			<Button type="button" onclick={() => run("previewRule")}>
-				{m.meeting_type_rule_preview()}
-			</Button>
-			<Button type="button" onclick={() => run("testRule")}>
-				{m.meeting_type_rule_test()}
-			</Button>
+			{#if preview !== undefined}
+				<Button type="button" onclick={() => run(preview)}>
+					{m.meeting_type_rule_preview()}
+				</Button>
+			{/if}
+			{#if test !== undefined}
+				<Button type="button" onclick={() => run(test)}>
+					{m.meeting_type_rule_test()}
+				</Button>
+			{/if}
 		</div>
 	{/if}
 	{#if failed}
 		<P role="alert">{m.meeting_type_rule_outcome_failed()}</P>
-	{:else if outcome !== undefined}
-		{#if outcome.outcome === "ok"}
-			<div role="status" class="grid gap-1 rounded bg-fg/5 p-1.5">
-				<P class="font-medium">
-					{m.meeting_type_rule_preview_subject({
-						subject: outcome.subject,
-					})}
-				</P>
-				<pre class="whitespace-pre-wrap text-sm">{outcome.body}</pre>
-			</div>
+	{:else if answer !== undefined}
+		{#if "notice" in answer}
+			<P role="status">{answer.notice}</P>
 		{:else}
-			<P role="status">{noticeText(outcome.outcome)}</P>
+			<div role="status" class="grid gap-1 rounded bg-fg/5 p-1.5">
+				{#if answer.title !== undefined}
+					<P class="font-medium">{answer.title}</P>
+				{/if}
+				<pre class="whitespace-pre-wrap text-sm">{answer.text}</pre>
+			</div>
 		{/if}
 	{/if}
 </RuleSettings>

@@ -778,6 +778,26 @@ export function conformanceChecks(
 			},
 		},
 		{
+			name: "defines the actions that preview and test its rule actions",
+			async run() {
+				await withHost(options, options.plugins, (host) => {
+					assertProvisioned(host, options.id);
+					const missing = (plugin().manifest.ruleActions ?? [])
+						.flatMap(({ preview, test }) => [preview, test])
+						.filter(
+							(name) =>
+								name !== undefined &&
+								host.action(options.id, name) === undefined,
+						);
+					assert.deepEqual(
+						missing,
+						[],
+						"actions named by a rule action that setup does not define (ctx.actions.define)",
+					);
+				});
+			},
+		},
+		{
 			name: "loads views only for the block types its manifest declares",
 			async run() {
 				await withHost(options, options.plugins, (host) => {

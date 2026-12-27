@@ -131,6 +131,8 @@ export interface TestHostOptions {
 	clock?: FakeClock;
 	/** The instance time zone. Default: UTC. */
 	timeZone?: string;
+	/** The languages of the instance (`ctx.languages`); English and German by default. */
+	languages?: readonly string[];
 	/** The instance base URL. Default: `http://localhost`. */
 	baseUrl?: string;
 	/** The site's name (`ctx.seo.site`). Default: `Tingbok`. */
@@ -1642,6 +1644,7 @@ export async function createTestHost(
 					},
 				}),
 				timeZone: async () => timeZone,
+				languages: () => options.languages ?? ["en", "de"],
 				...(options.types
 					? { types: fakeTypeReader(options.types, acting.current) }
 					: {}),

@@ -21,6 +21,7 @@
 	import RuleActionConfig from "#lib/components/RuleActionConfig.svelte";
 	import RuleSettings from "#lib/components/RuleSettings.svelte";
 	import type { RuleOption } from "#lib/rules/options.ts";
+	import type { LanguageChoice } from "#lib/components/FieldsEditor.svelte";
 
 	type Row = RuleRowData & { key: number };
 	type RuleField = "kind" | "minutes" | "action";
@@ -37,6 +38,10 @@
 		actions: RuleOption[];
 		/** The protocols of the type a rule's preview can use. */
 		protocols?: { id: string; slug: string }[];
+		/** The meeting type the rules belong to. */
+		typeId: string;
+		/** The languages of the instance, for settings with a value per language. */
+		languages: LanguageChoice[];
 		/** The validation problems of the whole list, from the form. */
 		error?: string[];
 		/** The validation problems of one row's field, from the form (`rules[index].field`). */
@@ -54,6 +59,8 @@
 		rowErrors = () => undefined,
 		named = (path: string) => path,
 		protocols = [],
+		typeId,
+		languages,
 	}: Props = $props();
 
 	/** The option a row has chosen. */
@@ -135,13 +142,17 @@
 				</Select>
 			</Field>
 			{#if trigger?.part && trigger.part.fields.length > 0}
-				<RuleSettings
-					field={named(`${name}[${index}].triggerConfig`)}
-					label={trigger.part.label}
-					fields={trigger.part.fields}
-					texts={trigger.part.texts}
-					bind:config={row.triggerConfig}
-				/>
+				<!-- Another trigger has settings of its own: its form starts anew. -->
+				{#key row.kind}
+					<RuleSettings
+						field={named(`${name}[${index}].triggerConfig`)}
+						label={trigger.part.label}
+						fields={trigger.part.fields}
+						texts={trigger.part.texts}
+						{languages}
+						bind:config={row.triggerConfig}
+					/>
+				{/key}
 			{/if}
 			<Field
 				label={m.meeting_type_rule_offset()}
@@ -180,18 +191,25 @@
 					label={action.part.label}
 					fields={action.part.fields}
 					texts={action.part.texts}
+					{languages}
 					bind:config={row.config}
 				/>
 			{:else if action?.part}
-				<RuleActionConfig
-					field={named(`${name}[${index}].config`)}
-					plugin={action.part.plugin}
-					label={action.part.label}
-					fields={action.part.fields}
-					texts={action.part.texts}
-					{protocols}
-					bind:config={row.config}
-				/>
+				{#key row.action}
+					<RuleActionConfig
+						field={named(`${name}[${index}].config`)}
+						plugin={action.part.plugin}
+						label={action.part.label}
+						fields={action.part.fields}
+						texts={action.part.texts}
+						preview={action.part.preview}
+						test={action.part.test}
+						{typeId}
+						{protocols}
+						{languages}
+						bind:config={row.config}
+					/>
+				{/key}
 			{/if}
 			<Checkbox name={named(`${name}[${index}].remove`)} value="on">
 				{m.meeting_type_rule_remove()}

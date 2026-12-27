@@ -353,7 +353,12 @@ ruleTriggers: [
 	},
 ],
 ruleActions: [
-	{ id: "acme:quorum/announce", label: m.action_announce, config: v.object({}) },
+	{
+		id: "acme:quorum/announce",
+		label: m.action_announce,
+		config: v.object({}),
+		preview: "previewAnnouncement",
+	},
 ],
 ```
 
@@ -385,6 +390,29 @@ ctx.hooks.after("rule.action", async ({ actionId, protocolId, ruleRunId }) => {
 });
 ```
 
+**Preview and test.** `preview` and `test` of a rule action name actions of your plugin. The rule editor shows a button for each one you name, for whoever manages the meeting type. Spread `rulePreview` into the declaration of the action for its input and output:
+
+```ts
+// actions.ts
+previewAnnouncement: rulePreview,
+
+// server.ts
+ctx.actions.define("previewAnnouncement", {
+	...declared.previewAnnouncement,
+	permission: "core:meeting-type.manage",
+	meetingType: "typeId",
+	handler: async ({ typeId, protocolId, locale, config }) => {
+		const protocol = await ctx.protocols.get(protocolId);
+		if (protocol?.typeId !== typeId) return { notice: m.not_found() };
+		return { title: m.action_announce(), text: await textOf(protocol, locale) };
+	},
+});
+```
+
+- `config` holds the settings on the screen, which may not be saved or valid yet. Check them against your schema.
+- Check that the protocol belongs to the type, as above: the permission is only checked for the type.
+- Answer `{ title?, text }` to show what the action would write, or `{ notice }` to say what happened or why there is nothing to show.
+
 While your plugin is switched off, rules with one of its triggers or actions wait, and the editor shows them as inactive. In tests, `createTestHost({ rules: [{ id, trigger, config }] })` gives the rules, and `host.ruleStarts` lists what your plugin started.
 
 ## Protocols, access and other plugins
@@ -393,6 +421,7 @@ While your plugin is switched off, rules with one of its triggers or actions wai
 - `ctx.access.canRead(protocolId)`, `canReadInternal` and `canEdit` say what whoever the code acts for may do. `ctx.protocols` already leaves out what they may not read; ask before you return something your plugin stored from a protocol. `canEdit` stands for `core:protocol.edit`, also while the text is frozen, for a route or a handler that treats editors differently. An action that only editors may call names the permission instead.
 - `ctx.protocols.readAgenda(protocolId)` lists the agenda items with their public-safe titles, and `ctx.protocols.appendToItem({ protocolId, anchor, markdown })` appends Markdown to one of them as a structured edit.
 - `ctx.time.getTimezone({ protocolId, typeId, userId })` answers with the time zone of a protocol, a meeting type or a user. Each id is optional; give all you know, because the `time.timezone` hook of another plugin decides by them. Without an answer from a hook it is the zone of the instance.
+- `ctx.languages()` lists the languages of the instance, those of language plugins included.
 - `ProtocolSummary.draftedAt` is when a protocol first became a draft.
 - `ctx.protocols.find({ publicOnly: true, order: "published", limit })` lists the protocols that have a public page by their last publish, the newest first. Call it in `ctx.asAnonymous` for a public list: that leaves out what a `permission.check` hook refuses to visitors.
 - `ctx.seo.indexing(page)` is the decision whether search engines may list a page, after every setting and hook. Leave out of a public list what may not be listed. `ctx.seo.site()` gives the name of the site.
@@ -400,7 +429,8 @@ While your plugin is switched off, rules with one of its triggers or actions wai
 - `builtin:motions` lets you `get` and `list` motions and decide one in the text of a protocol with `setStatus`, with a reason. Two hook points let you take part in decisions: `ctx.hooks.resolve("builtin:motions/motion.outcome", …)` judges a vote by a rule of your own in place of its category, and `ctx.hooks.collect("builtin:motions/motion.before-decide", …)` refuses a decision with a reason, which also blocks publishing a status that was typed by hand. `MotionCard` and `VoteBar` (`usePlugin("builtin:motions")`) show motions on your own pages and can be replaced, and the slots `builtin:motions/motion.card` and `builtin:motions/motion.page` add to the ones of the app.
 - `builtin:todos` lets you `get` and `list` todos, `create` one in a protocol that can still be edited, and `change` one (`setStatus`, `assign`) outside of its protocols. `builtin:todos/todo.before-change` and `builtin:todos/reminder.before-send` can refuse with a reason. `TodoRow` and `TodoList` (`usePlugin("builtin:todos")`) show todos on your own pages, the slots `builtin:todos/todo.actions` and `builtin:todos/todo.page` add to the ones of the app.
 - `builtin:people` lets you read and change people, groups and memberships, for whoever your code acts for: reading needs `builtin:people.read`, changing `builtin:people.manage`. Handlers of `builtin:people/person.before-archive`, `person.before-merge` and `person.before-forget` return a reason to object; an admin can go on with a reason of their own, a retention rule keeps the person. The slots `builtin:people/person.card` (readers see it too) and `builtin:people/people-group.card` add to the cards, and `person.resolve-extra` adds badges. `registerField` adds a field, see below.
-- `builtin:people` also shows whether a person or group wants reminders (`reminders`), and `builtin:mail` answers `isConfigured()`: whether an SMTP server is set.
+- `builtin:people` also shows whether a person or group wants reminders (`reminders`).
+- `builtin:mail` sends mail with `sendMail`, when `isConfigured()` says that mail is set up. A handler of `builtin:mail/mail.before-queue` sees each new mail with the plugin that sends it, and changes its recipients, copies, answer address, text and files, or refuses it. `registerTransport` adds a way to send mail and `registerRecipientType` a kind of recipients, see below.
 
 ### A field on people
 
@@ -429,6 +459,47 @@ ctx.hooks.after("plugin.enable", ({ pluginId }) => {
 - Refuse a value in `check`, not in `write`. An error in `write` undoes the change of the person, but not what other plugins already wrote for it: every plugin has a database connection of its own.
 - `write` gets `null` to remove a value, also when a person is merged or forgotten. That is tried again after an error, so writing the same thing twice must do no harm.
 - `fieldsOf` gives you the fields of all plugins for some people, as far as whoever your code acts for may see them.
+
+### A way to send mail, and kinds of recipients
+
+Register both in your setup, and again when `builtin:mail` is enabled later, like a field on people:
+
+```ts
+const mail = ctx.plugins.get("builtin:mail");
+mail?.registerTransport({
+	id: "api",
+	label: m.transport,
+	isConfigured: async () => (await apiKey()) !== undefined,
+	send: ({ deliveryId, to, cc, replyTo, subject, text, html, attachments }) =>
+		postToService(/* … */),
+});
+mail?.registerRecipientType({
+	id: "holder",
+	label: m.holders_of_an_office,
+	value: m.name_of_the_office,
+	resolve: async ({ typeId, value }) =>
+		(await holdersOf(typeId, value)).map((personId) => ({ personId })),
+});
+```
+
+- An admin chooses one transport for the whole instance. While it is chosen, nothing goes out through SMTP, also when your plugin is off.
+- `send` resolves once the service has taken over the mail. When it throws, the mail is tried again, five times in all, and the log shows the message of the error, so leave secrets out of it. `deliveryId` stays the same for every attempt: pass it on if the service recognises repeated requests.
+- Your plugin has its own settings, the sender's address among them, and declares the hosts it talks to.
+- A kind of recipients appears in the settings of a meeting type and in the rules for mail. `value` is the label of a text they ask for; leave it out when you need none. Answer with people (`personId`) or addresses.
+- `resolve` runs when the mails are written. When it throws, the other recipients get their mail and yours are tried again.
+
+### Letting others add to your plugin
+
+`createProviders(ctx.plugins)` keeps what other plugins register with one of your exports. `exportsFor` tells you who calls:
+
+```ts
+const shapes = createProviders<Shape>(ctx.plugins);
+return exportsFor((caller) => ({
+	registerShape: (shape: Shape) => shapes.register(caller, shape),
+}));
+```
+
+`shapes.list()` and `shapes.get(key)` leave out the plugins that are off. Store the key, `<plugin id>/<id>`, in your settings.
 
 ## Caching
 
@@ -844,6 +915,10 @@ The host renders each settings scope from its schema. A value is normally unset 
 
 - An optional boolean or list with `v.metadata({ inherit: true })` can be left unset, for a setting that overrides another scope only when someone chooses to. A boolean then offers "As the default", "On" and "Off"; a list has a checkbox for giving an own value, which may be empty.
 - A nullable number also offers "Switched off", which stores `null`. Blank still means unset.
+
+**A value per language.** `perLanguage(v.string())` holds a text for each language, `perLanguage(v.object({ … }))` several fields. The form shows them once for every language of the instance and stores only what somebody filled in, as `{ en: …, fr: … }`. Which language to use when one is missing is up to you.
+
+**A control of your own.** `v.metadata({ widget: "acme:quorum/room" })` on a text shows the component you register with `ctx.ui.settingWidget("acme:quorum/room", RoomField)`, in the settings of plugins and in the rules of a meeting type. It gets `SettingWidgetProps`. Other plugins can name it too; while your plugin is off, the field is a plain text.
 
 ## Public API and versions
 

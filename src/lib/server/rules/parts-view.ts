@@ -35,6 +35,9 @@ export type PluginRulePartView = {
 	texts: Record<string, string>;
 	/** Its plugin does not run, so the rules that use it wait. */
 	inactive: boolean;
+	/** The names of the plugin's actions that preview and test it. */
+	preview?: string;
+	test?: string;
 };
 
 /** One that a stored rule names and no plugin of this build declares: the rule can only be changed or removed. */
@@ -71,7 +74,18 @@ function viewsOf(
 			...textsOf(owner, sourceId, fields),
 			[label.key]: labelText,
 		};
-		return [{ id, plugin: owner, label: labelText, fields, texts, inactive }];
+		return [
+			{
+				id,
+				plugin: owner,
+				label: labelText,
+				fields,
+				texts,
+				inactive,
+				preview: entry.preview,
+				test: entry.test,
+			},
+		];
 	});
 	return [...known, ...[...unknown].map((id) => ({ id, plugin: null }))];
 }

@@ -1,9 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-svelte";
 import * as v from "valibot";
 import { settingsFields } from "../../../packages/plugin-sdk/src/runtime/settings-schema.ts";
 import { expectNoAxeViolationsInBothThemes } from "../../../tests/helpers/axe.ts";
 import { useLocale } from "../../../tests/helpers/i18n.ts";
+import Provide from "../../../tests/helpers/plugin-client/Provide.svelte";
+import Widget from "../../../tests/helpers/plugin-client/Widget.svelte";
 import "../../app.css";
 import { callPluginAction } from "#lib/remote/plugin-actions.remote.ts";
 import RuleActionConfig from "./RuleActionConfig.svelte";
@@ -28,6 +30,31 @@ const protocols = [
 	{ id: "p-2", slug: "2027-04-04-board" },
 ];
 
+const languages = [
+	{ tag: "de", label: "German" },
+	{ tag: "en", label: "English" },
+	{ tag: "fr", label: "French" },
+];
+
+const common = {
+	field: "rules[0].config",
+	plugin: "builtin:mail",
+	fields,
+	texts,
+	config: {},
+	protocols,
+	label: "Invitation",
+	preview: "previewRule",
+	test: "testRule",
+	typeId: "t-1",
+	languages,
+} as const;
+
+const root = document.documentElement;
+afterEach(() => {
+	root.lang = "";
+});
+
 beforeEach(() => {
 	call.mockReset();
 });
@@ -35,13 +62,8 @@ beforeEach(() => {
 describe("RuleActionConfig", () => {
 	it("renders the action's fields and posts the stored settings in a hidden field", async () => {
 		const screen = await render(RuleActionConfig, {
-			field: "rules[0].config",
-			plugin: "builtin:mail",
-			fields,
-			texts,
+			...common,
 			config: { subject: "Board" },
-			protocols,
-			label: "Invitation",
 		});
 		await expect.element(screen.getByLabelText("Subject")).toHaveValue("Board");
 		expect(
@@ -52,16 +74,45 @@ describe("RuleActionConfig", () => {
 		await expectNoAxeViolationsInBothThemes(screen.container);
 	});
 
-	it("keeps the hidden field in step with the fields the administrator edits", async () => {
-		const screen = await render(RuleActionConfig, {
-			field: "rules[0].config",
-			plugin: "builtin:mail",
-			fields,
-			texts,
-			config: {},
-			protocols,
-			label: "Invitation",
+	it("shows the control of a plugin for a field that names it, and a plain text without it", async () => {
+		const props = {
+			...common,
+			fields: settingsFields(
+				v.object({
+					target: v.pipe(
+						v.string(),
+						v.metadata({ widget: "builtin:mail/recipient" }),
+						v.title("subject_label"),
+					),
+				}),
+			),
+			config: { target: "@ada" },
+		};
+		const plain = await render(RuleActionConfig, props);
+		await expect
+			.element(plain.getByRole("textbox", { name: "Subject" }))
+			.toHaveValue("@ada");
+		await plain.unmount();
+		const runtime = {
+			settingWidgets: () => ["builtin:mail/recipient"],
+			slots: () => [{ plugin: "builtin:mail", order: 0, component: Widget }],
+		};
+		const screen = await render(Provide, {
+			props: { runtime: runtime as never, target: RuleActionConfig, props },
 		});
+		await screen.getByRole("button", { name: "Subject: @ada" }).click();
+		await expect
+			.poll(
+				() =>
+					screen.container.querySelector<HTMLInputElement>(
+						"input[name='rules[0].config']",
+					)?.value,
+			)
+			.toBe('{"target":"g-7"}');
+	});
+
+	it("keeps the hidden field in step with the fields the administrator edits", async () => {
+		const screen = await render(RuleActionConfig, common);
 		await screen.getByLabelText("Subject").fill("Agenda");
 		await expect
 			.poll(
@@ -73,20 +124,15 @@ describe("RuleActionConfig", () => {
 			.toContain('"subject":"Agenda"');
 	});
 
-	it("previews the rule's mail for the chosen protocol and language", async () => {
+	it("previews the action for the chosen protocol and language", async () => {
+		root.lang = "en";
 		call.mockResolvedValue({
-			outcome: "ok",
-			subject: "Invitation: Board",
-			body: "Agenda:\npublic text",
+			title: "Subject: Invitation: Board",
+			text: "Agenda:\npublic text",
 		});
 		const screen = await render(RuleActionConfig, {
-			field: "rules[0].config",
-			plugin: "builtin:mail",
-			fields,
-			texts,
+			...common,
 			config: { subject: "Board" },
-			protocols,
-			label: "Invitation",
 		});
 		await screen.getByRole("button", { name: "Preview" }).click();
 		await expect
@@ -95,75 +141,69 @@ describe("RuleActionConfig", () => {
 		await expect
 			.element(screen.getByText("Agenda:\npublic text", { exact: false }))
 			.toBeVisible();
-		expect(call).toHaveBeenCalledWith({
+		expect(call).toHaveBeenLastCalledWith({
 			plugin: "builtin:mail",
 			name: "previewRule",
-			input: { protocolId: "p-1", locale: "en", config: { subject: "Board" } },
+			input: {
+				typeId: "t-1",
+				protocolId: "p-1",
+				locale: "en",
+				config: { subject: "Board" },
+			},
 		});
 		await expectNoAxeViolationsInBothThemes(screen.container);
-	});
 
-	it("previews the protocol the administrator picks", async () => {
-		call.mockResolvedValueOnce({ outcome: "not-found" });
-		const screen = await render(RuleActionConfig, {
-			field: "rules[0].config",
-			plugin: "builtin:mail",
-			fields,
-			texts,
-			config: {},
-			protocols,
-			label: "Invitation",
-		});
 		await screen.getByLabelText("Protocol").selectOptions("p-2");
+		await screen.getByLabelText("Language").selectOptions("fr");
 		await screen.getByRole("button", { name: "Preview" }).click();
-		expect(call).toHaveBeenLastCalledWith({
-			plugin: "builtin:mail",
-			name: "previewRule",
-			input: { protocolId: "p-2", locale: "en", config: {} },
+		expect(call.mock.lastCall![0]).toMatchObject({
+			input: { protocolId: "p-2", locale: "fr" },
 		});
 	});
 
-	it("sends a test to the administrator and says so, and says why it cannot", async () => {
-		call.mockResolvedValueOnce({ outcome: "queued", deliveryId: "d-1" });
-		const screen = await render(RuleActionConfig, {
-			field: "rules[0].config",
-			plugin: "builtin:mail",
-			fields,
-			texts,
-			config: {},
-			protocols,
-			label: "Invitation",
-		});
-		await screen.getByLabelText("Language").selectOptions("de");
+	it("starts with the first language when the page's is not in the list", async () => {
+		root.lang = "it";
+		const screen = await render(RuleActionConfig, common);
+		await expect.element(screen.getByLabelText("Language")).toHaveValue("de");
+	});
+
+	it("tests the action, and shows what the plugin says about it", async () => {
+		call.mockResolvedValueOnce({ notice: "The test is on its way." });
+		const screen = await render(RuleActionConfig, common);
 		await screen.getByRole("button", { name: "Send a test to me" }).click();
 		await expect
-			.element(
-				screen.getByText("The test mail is queued and will arrive shortly."),
-			)
-			.toBeVisible();
-		expect(call).toHaveBeenLastCalledWith({
-			plugin: "builtin:mail",
-			name: "testRule",
-			input: { protocolId: "p-1", locale: "de", config: {} },
-		});
-		call.mockResolvedValueOnce({ outcome: "no-template" });
+			.element(screen.getByRole("status"))
+			.toHaveTextContent("The test is on its way.");
+		expect(call.mock.lastCall![0]).toMatchObject({ name: "testRule" });
+		call.mockResolvedValueOnce({ text: "Only a text" });
 		await screen.getByRole("button", { name: "Preview" }).click();
 		await expect
-			.element(screen.getByText("This language has no complete template yet."))
-			.toBeVisible();
+			.element(screen.getByRole("status"))
+			.toHaveTextContent("Only a text");
 	});
 
-	it("reports a preview that cannot be made, and a shape the editor does not know", async () => {
-		call.mockRejectedValueOnce(new Error("offline"));
+	it("offers only what the plugin has", async () => {
 		const screen = await render(RuleActionConfig, {
-			field: "rules[0].config",
-			plugin: "builtin:mail",
-			fields,
-			texts,
-			config: {},
-			protocols,
-			label: "Invitation",
+			...common,
+			test: undefined,
 		});
+		const preview = screen.getByRole("button", { name: "Preview" });
+		const test = screen.getByRole("button", { name: "Send a test to me" });
+		await expect.element(preview).toBeVisible();
+		await expect.element(test).not.toBeInTheDocument();
+		await screen.rerender({ preview: undefined, test: "testRule" });
+		await expect.element(preview).not.toBeInTheDocument();
+		await expect.element(test).toBeVisible();
+		await screen.rerender({ test: undefined });
+		await expect.element(test).not.toBeInTheDocument();
+		await expect
+			.element(screen.getByLabelText("Protocol"))
+			.not.toBeInTheDocument();
+	});
+
+	it("reports a preview that cannot be made, and an answer the editor does not know", async () => {
+		call.mockRejectedValueOnce(new Error("offline"));
+		const screen = await render(RuleActionConfig, common);
 		await screen.getByRole("button", { name: "Preview" }).click();
 		await expect
 			.element(screen.getByRole("alert"))
@@ -175,42 +215,11 @@ describe("RuleActionConfig", () => {
 			.toHaveTextContent("The preview could not be made. Try again.");
 	});
 
-	it("says why a preview or a test was not made, for each notice", async () => {
-		const screen = await render(RuleActionConfig, {
-			field: "rules[0].config",
-			plugin: "builtin:mail",
-			fields,
-			texts,
-			config: {},
-			protocols,
-			label: "Invitation",
-		});
-		const notices: [string, string][] = [
-			[
-				"invalid-config",
-				"The settings do not fit the action. Save the rules to see the problem.",
-			],
-			["not-found", "The protocol was not found."],
-			["no-template", "This language has no complete template yet."],
-			["queued", "The test mail is queued and will arrive shortly."],
-			["no-address", "Your account has no email address for a test."],
-		];
-		for (const [notice, text] of notices) {
-			call.mockResolvedValueOnce({ outcome: notice });
-			await screen.getByRole("button", { name: "Preview" }).click();
-			await expect.element(screen.getByText(text)).toBeVisible();
-		}
-	});
-
 	it("says that a type without protocols has nothing to preview", async () => {
 		const screen = await render(RuleActionConfig, {
-			field: "rules[0].config",
-			plugin: "builtin:mail",
-			fields,
-			texts,
-			config: {},
+			...common,
 			protocols: [],
-			label: "Invitation",
+			languages: [],
 		});
 		await expect
 			.element(
@@ -223,15 +232,7 @@ describe("RuleActionConfig", () => {
 	});
 
 	it("falls back to the key of a text it does not have", async () => {
-		const screen = await render(RuleActionConfig, {
-			field: "rules[0].config",
-			plugin: "builtin:mail",
-			fields,
-			texts: {},
-			config: {},
-			protocols,
-			label: "Invitation",
-		});
+		const screen = await render(RuleActionConfig, { ...common, texts: {} });
 		await expect.element(screen.getByLabelText("subject_label")).toBeVisible();
 	});
 });

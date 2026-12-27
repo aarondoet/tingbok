@@ -1,8 +1,16 @@
-import { definePlugin, referenceLink } from "@tingbok/plugin-sdk";
+import { definePlugin, perLanguage, referenceLink } from "@tingbok/plugin-sdk";
 import * as v from "valibot";
 import { NOTE_LANG, NOTE_TAKEN } from "./block.ts";
 import { m } from "./i18n.gen.js";
 import { renamedAuthor } from "./lint.ts";
+
+/** A greeting in every language somebody wrote one in. */
+export const greetingSettings = v.object({
+	greetings: v.pipe(
+		v.optional(perLanguage(v.string()), {}),
+		v.title("greetings"),
+	),
+});
 
 /** Uses each extension point of the SDK once, in the smallest way that shows it works. */
 export default definePlugin({
@@ -14,6 +22,7 @@ export default definePlugin({
 	dependencies: {
 		optional: {
 			"builtin:attendance": "^0.8.0",
+			"builtin:mail": "^0.7.0",
 			"builtin:motions": "^0.10.0",
 			"builtin:people": "^0.7.0",
 			"builtin:todos": "^0.13.0",
@@ -54,6 +63,28 @@ export default definePlugin({
 			config: v.object({
 				word: v.pipe(v.optional(v.string(), ""), v.title("trigger_word")),
 			}),
+		},
+	],
+	settings: {
+		global: greetingSettings,
+	},
+	ruleActions: [
+		{
+			id: "example:surface/greet",
+			label: m.greet,
+			config: v.object({
+				to: v.pipe(
+					v.optional(
+						v.pipe(
+							v.string(),
+							v.metadata({ widget: "example:surface/person" }),
+						),
+						"",
+					),
+					v.title("greet_to"),
+				),
+			}),
+			preview: "previewGreeting",
 		},
 	],
 	hookPoints: [{ name: "saved", modes: ["after"] }],

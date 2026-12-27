@@ -28,6 +28,8 @@ describe("ruleActionViews", () => {
 			plugin: "builtin:mail",
 			label: "Invitation",
 			inactive: false,
+			preview: "previewRule",
+			test: "testRule",
 		});
 		expect(invitation.fields.map((field) => field.key)).toEqual([
 			"recipients",

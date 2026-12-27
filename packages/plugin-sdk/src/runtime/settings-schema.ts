@@ -64,6 +64,14 @@ export type ListField = Common & { kind: "list"; item: "text" | "number" };
 /** An array of objects, edited as repeatable rows. */
 export type RowsField = Common & { kind: "rows"; fields: Field[] };
 /**
+ * One value per language (`perLanguage`), stored as a record from the language tag to the value. `item` describes the
+ * value of any language; its key is empty, because the language is the key.
+ */
+export type LanguagesField = Common & {
+	kind: "languages";
+	item: TextField | GroupField;
+};
+/**
  * A setting the plugin edits in a panel of its own (`v.metadata({ custom: true })`): any schema, which the
  * generated form leaves out and the admin's generic save refuses. The plugin writes it with `ctx.settings`.
  */
@@ -77,6 +85,7 @@ export type Field =
 	| GroupField
 	| ListField
 	| RowsField
+	| LanguagesField
 	| CustomField;
 
 /** A plain object of settings values. */
@@ -95,6 +104,8 @@ const TEXT_WIDGETS = new Set([
 	"calendar-shared",
 	"time",
 ]);
+/** A control another name owns: `<pluginId>/<name>`, which that plugin provides (`ui.settingWidget`). */
+const PLUGIN_WIDGET = /^[a-z0-9-]+:[a-z0-9-]+\/[a-z0-9-]+$/;
 const BOOLEAN_WIDGETS = new Set(["switch", "checkbox"]);
 const CHOICE_WIDGETS = new Set(["select", "radio"]);
 const TEXT_ACTIONS = new Set([
@@ -145,7 +156,7 @@ function fieldOf(
 	walk: Walk,
 	inCollection: boolean,
 ): Field {
-	const path = prefix ? `${prefix}.${key}` : key;
+	const path = prefix && key ? `${prefix}.${key}` : prefix || key;
 	const issue = (message: string) => walk.issues.push({ path, message });
 	let optional = false;
 	let nullable = false;
@@ -229,7 +240,7 @@ function fieldOf(
 	switch (inner.type) {
 		case "string": {
 			rejectActions(TEXT_ACTIONS);
-			checkWidget(TEXT_WIDGETS);
+			if (!PLUGIN_WIDGET.test(widget ?? "")) checkWidget(TEXT_WIDGETS);
 			if (secret && widget !== undefined && widget !== "password") {
 				issue("a secret text is shown as a password");
 			}
@@ -309,6 +320,26 @@ function fieldOf(
 			}
 			issue(`a list of "${itemType}" values is not supported`);
 			return { ...common, kind: "list", item: "text" };
+		}
+		case "record": {
+			if (meta.perLanguage !== true) {
+				issue("a record is supported only as perLanguage(…)");
+			}
+			rejectActions(new Set());
+			checkWidget(new Set());
+			// Inside a collection no field can be a secret, and a value per language is stored the same way.
+			const item = fieldOf(
+				(inner as unknown as { value: v.GenericSchema }).value,
+				"",
+				path,
+				walk,
+				true,
+			);
+			if (item.kind === "text" || item.kind === "group") {
+				return { ...common, kind: "languages", item };
+			}
+			issue(`a "${item.kind}" value per language is not supported`);
+			return { ...common, kind: "text", format: "text" };
 		}
 		default:
 			issue(`the kind "${inner.type}" is not supported in settings`);
@@ -417,7 +448,8 @@ export function maskSecrets(fields: readonly Field[], values: Values): Values {
 /**
  * The stored values after a write, as the new state: `patch` applied to `base` (the current
  * plaintext). `undefined` leaves a field as it is; `null` clears it; `OFF` stores `null` in a
- * nullable number; a blank secret keeps the stored secret. Nested groups are patched field by field. Lists and rows are replaced whole.
+ * nullable number; a blank secret keeps the stored secret. Nested groups are patched field by field. Lists, rows and
+ * values per language are replaced whole.
  */
 export function applyPatch(
 	fields: readonly Field[],

@@ -32,6 +32,7 @@ const templates = {
 	en: { subject: "Minutes: {{ protocol.title }}", body: "See the PDF." },
 	de: empty,
 };
+const languages = ["en", "de"];
 const stored = {
 	recipients: [
 		{ target: "board@example.org", access: "internal" },
@@ -39,11 +40,19 @@ const stored = {
 	],
 	dryRun: false,
 	templates,
+	languages,
+};
+/** What the form sends for `stored`: only the languages somebody wrote in. */
+const sent = {
+	recipients: stored.recipients,
+	dryRun: false,
+	templates: { en: templates.en },
 };
 const nothing = {
 	recipients: [],
 	dryRun: false,
-	templates: { en: empty, de: empty },
+	templates: {},
+	languages,
 };
 const ok = { invalid: [], noTemplate: false, broken: [], warnings: [] };
 
@@ -60,6 +69,7 @@ async function mount(answers: Answers = {}) {
 		props: { typeId: "board", registerSave },
 		answers: {
 			typeSettings: () => structuredClone(stored),
+			recipientTypes: () => [],
 			saveTypeSettings: () => ok,
 			...answers,
 		},
@@ -94,7 +104,7 @@ describe("the mail settings of a type", () => {
 			await expectNoAxeViolationsInBothThemes(screen.container);
 		});
 		expect(await save()).toBe(true);
-		expect(saved()).toEqual([{ typeId: "board", ...stored }]);
+		expect(saved()).toEqual([{ typeId: "board", ...sent }]);
 		await expect
 			.element(screen.getByText("The mail settings were saved."))
 			.toBeVisible();
@@ -118,7 +128,7 @@ describe("the mail settings of a type", () => {
 			.getByRole("combobox", { name: /recipient 1/ })
 			.selectOptions("internal");
 		await screen.getByRole("checkbox", { name: /dry run/ }).click();
-		const german = screen.getByRole("group", { name: "German" });
+		const german = screen.getByRole("group", { name: "Deutsch" });
 		await german.getByRole("textbox", { name: "Subject" }).fill("Protokoll");
 		await german.getByRole("textbox", { name: "Body" }).fill("Siehe PDF.");
 		expect(await save()).toBe(true);
@@ -128,7 +138,6 @@ describe("the mail settings of a type", () => {
 				recipients: [{ target: "@board", access: "internal" }],
 				dryRun: true,
 				templates: {
-					en: empty,
 					de: { subject: "Protokoll", body: "Siehe PDF." },
 				},
 			},
@@ -150,7 +159,7 @@ describe("the mail settings of a type", () => {
 			.element(screen.getByRole("group", { name: "English" }))
 			.not.toBeInTheDocument();
 		await save();
-		expect(saved()).toEqual([{ typeId: "board", ...stored, recipients: [] }]);
+		expect(saved()).toEqual([{ typeId: "board", ...sent, recipients: [] }]);
 	});
 
 	it("mark a wrong recipient and a missing template, and say that nothing was saved", async () => {
@@ -197,7 +206,7 @@ describe("the mail settings of a type", () => {
 				/The template has an error: .?tag not closed, line:2/,
 			);
 		await expect
-			.element(text("German", "Subject"))
+			.element(text("Deutsch", "Subject"))
 			.toHaveAccessibleDescription(/no such filter/);
 		await expect
 			.element(text("English", "Subject"))
@@ -227,6 +236,70 @@ describe("the mail settings of a type", () => {
 		]) {
 			await expect.element(screen.getByText(text)).toBeVisible();
 		}
+	});
+
+	it("offer every language of the instance, and any other with a template, by its own name", async () => {
+		const { screen, save, saved } = await mount({
+			typeSettings: () => ({
+				...structuredClone(stored),
+				templates: { it: { subject: "Verbale", body: "In allegato." } },
+				languages: ["en", "fr"],
+			}),
+		});
+		for (const name of ["English", "français", "italiano"]) {
+			await expect
+				.element(screen.getByRole("group", { name }))
+				.toBeInTheDocument();
+		}
+		expect(await save()).toBe(true);
+		expect(saved()).toMatchObject([
+			{ templates: { it: { subject: "Verbale", body: "In allegato." } } },
+		]);
+	});
+
+	it("offer the recipients of other plugins", async () => {
+		const { screen, save, saved } = await mount({
+			recipientTypes: () => [
+				{
+					key: "example:offices/holder",
+					label: "Holders of an office",
+					valueLabel: "Office",
+				},
+				{ key: "example:offices/all", label: "Everybody with an office" },
+			],
+			saveTypeSettings: () => ({
+				...ok,
+				warnings: [{ target: "example:gone/x", reason: "unknown-type" }],
+			}),
+		});
+		const kind = (number: number) =>
+			screen.getByRole("combobox", { name: `Kind of recipient ${number}` });
+		await expect.element(kind(1)).toHaveValue("");
+		await kind(1).selectOptions("Holders of an office");
+		await screen.getByRole("textbox", { name: "Office" }).fill("Chair");
+		await kind(2).selectOptions("Everybody with an office");
+		await expect
+			.element(screen.getByRole("textbox", { name: /^Recipient/ }))
+			.not.toBeInTheDocument();
+		await forEachPointer(async () => {
+			await expectNoAxeViolationsInBothThemes(screen.container);
+		});
+		expect(await save()).toBe(true);
+		expect(saved()).toMatchObject([
+			{
+				recipients: [
+					{ target: "example:offices/holder:Chair", access: "internal" },
+					{ target: "example:offices/all", access: "public" },
+				],
+			},
+		]);
+		await expect
+			.element(screen.getByText(/^example:gone\/x: nobody gets mail/))
+			.toBeVisible();
+		await kind(1).selectOptions("Address or @handle");
+		await expect
+			.element(screen.getByRole("textbox", { name: /^Recipient 1/ }))
+			.toHaveValue("");
 	});
 
 	it("says when saving failed", async () => {

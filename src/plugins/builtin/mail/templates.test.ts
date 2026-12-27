@@ -131,6 +131,15 @@ describe("pickTemplate", () => {
 		expect(pickTemplate({ en }, "fr")).toEqual({ locale: "en", ...en });
 	});
 
+	it("uses the language a regional one belongs to, and the region's own when it has one", () => {
+		const fr = { subject: "Compte rendu", body: "Ci-joint." };
+		expect(pickTemplate({ en, fr }, "fr-CA")).toEqual({ locale: "fr", ...fr });
+		expect(pickTemplate({ en, fr, "fr-CA": de }, "fr-CA")).toEqual({
+			locale: "fr-CA",
+			...de,
+		});
+	});
+
 	it("uses German when English is not complete, for a recipient of either language", () => {
 		expect(pickTemplate({ de }, "en")).toEqual({ locale: "de", ...de });
 		expect(pickTemplate({ de }, "fr")).toEqual({ locale: "de", ...de });

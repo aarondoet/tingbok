@@ -19,6 +19,7 @@ import VoteBar from "./VoteBar.svelte";
 import Widget from "./Widget.svelte";
 import type {} from "./types.ts";
 import type {} from "../../../../src/plugins/builtin/attendance/types.ts";
+import type {} from "../../../../src/plugins/builtin/mail/types.ts";
 import type {} from "../../../../src/plugins/builtin/motions/types.ts";
 import type {} from "../../../../src/plugins/builtin/people/types.ts";
 import type {} from "../../../../src/plugins/builtin/todos/types.ts";
@@ -62,5 +63,5 @@ export default defineClient(({ ui }) => {
 	ui.dashboardWidget(Marker);
 	ui.settingsPanel("user", Marker);
 	ui.settingsPanel("admin", Marker);
-	ui.settingWidget("example-surface", Widget);
+	ui.settingWidget("example:surface/person", Widget);
 });

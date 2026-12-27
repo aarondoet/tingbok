@@ -925,6 +925,11 @@ export interface ServerContext<
 	rules: Rules;
 	/** The zone of a protocol, a meeting type or a user, else the instance's (`ctx.time.getTimezone`). */
 	time: { getTimezone(context?: TimezoneContext): Promise<string> };
+	/**
+	 * The languages of this instance as canonical BCP 47 tags: those the app and the enabled plugins have texts in.
+	 * They change when a plugin is enabled or disabled, so ask when you need them.
+	 */
+	languages(): readonly string[];
 	seo: Seo;
 	/** Plain text of Markdown (`ctx.text.toPlainText`), the text search indexes. */
 	text: TextService;
@@ -1258,7 +1263,10 @@ export interface UiExtensions {
 	}): void;
 	settingsPanel(scope: "admin" | "user", component: Component<any>): void; // eslint-disable-line @typescript-eslint/no-explicit-any -- any props
 	dashboardWidget(component: Component<any>, options?: SlotOptions): void; // eslint-disable-line @typescript-eslint/no-explicit-any -- any props
-	/** The control the settings form shows for a text field with `widget: name` (see `SettingWidgetProps`). */
+	/**
+	 * The control the forms of settings show for a text field with `widget: name` (see `SettingWidgetProps`). Call it
+	 * `<pluginId>/<name>`; a field with such a name is a plain text while the plugin is off.
+	 */
 	settingWidget(name: string, component: Component<SettingWidgetProps>): void;
 	editor: {
 		/**

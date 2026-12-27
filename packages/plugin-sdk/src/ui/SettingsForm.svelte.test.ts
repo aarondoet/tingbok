@@ -5,6 +5,7 @@ import { render } from "vitest-browser-svelte";
 import * as v from "valibot";
 import { expectNoAxeViolationsInBothThemes } from "../../../../tests/helpers/axe.ts";
 import { useLocale } from "../../../../tests/helpers/i18n.ts";
+import { perLanguage } from "../plugin/per-language.ts";
 import { settingsFields } from "../runtime/settings-schema.ts";
 import type { SettingWidgetProps } from "../plugin/context.ts";
 import SettingsForm from "./SettingsForm.svelte";
@@ -465,6 +466,139 @@ describe("SettingsForm with a custom widget", () => {
 		await expect
 			.element(empty.getByRole("button", { name: "Group:" }))
 			.toBeVisible();
+	});
+});
+
+describe("SettingsForm with a value per language", () => {
+	const fields = settingsFields(
+		v.object({
+			greeting: v.pipe(
+				v.optional(perLanguage(v.string()), {}),
+				v.title("greeting"),
+				v.description("greeting.help"),
+			),
+			templates: perLanguage(
+				v.object({
+					subject: v.pipe(v.optional(v.string()), v.title("subject")),
+					scope: v.optional(
+						v.pipe(
+							v.picklist(["a", "b"]),
+							v.metadata({ widget: "radio" }),
+							v.title("scope"),
+						),
+					),
+					rows: v.array(v.object({ note: v.optional(v.string()) })),
+				}),
+			),
+			more: v.object({ name: perLanguage(v.string()) }),
+			lines: v.array(v.object({ name: perLanguage(v.string()) })),
+		}),
+	);
+	const texts: Record<string, string> = {
+		greeting: "Greeting",
+		"greeting.help": "Above every mail.",
+		subject: "Subject",
+		scope: "Scope",
+	};
+	const languages = [
+		{ tag: "en", label: "English" },
+		{ tag: "pt-BR", label: "Portuguese (Brazil)" },
+	];
+	const open = async (values: Record<string, unknown>) => {
+		const onsave = vi.fn();
+		const onchange = vi.fn();
+		const screen = await render(SettingsForm, {
+			fields,
+			values,
+			secrets: [],
+			languages,
+			text: (key: string) => texts[key] ?? key,
+			issues: [{ path: "templates.en.subject", message: "too long" }],
+			onsave,
+			onchange,
+		});
+		return {
+			screen,
+			onchange,
+			saved: async () => {
+				await screen.getByRole("button", { name: "Save settings" }).click();
+				return onsave.mock.lastCall![0] as Record<string, unknown>;
+			},
+		};
+	};
+
+	it("shows the value for every language, and sends those that are filled in", async () => {
+		const { screen, saved, onchange } = await open({});
+		const greeting = screen.getByRole("group", { name: "Greeting" });
+		await expect.element(greeting.getByText("Above every mail.")).toBeVisible();
+		await greeting.getByLabelText("Portuguese (Brazil)").fill("Olá");
+		const english = screen
+			.getByRole("group", { name: "templates" })
+			.getByRole("group", { name: "English" });
+		await expect
+			.element(english.getByText("This value is not valid."))
+			.toBeVisible();
+		await english.getByLabelText("Subject").fill("Minutes");
+		await expect
+			.poll(() => onchange.mock.lastCall![0])
+			.toEqual({
+				greeting: { "pt-BR": "Olá" },
+				templates: { en: { subject: "Minutes", rows: [] } },
+				more: { name: {} },
+				lines: [],
+			});
+		expect(await saved()).toEqual({
+			greeting: { "pt-BR": "Olá" },
+			templates: { en: { subject: "Minutes", rows: [] } },
+			more: { name: {} },
+			lines: [],
+		});
+		await expectNoAxeViolationsInBothThemes(screen.container);
+	});
+
+	it("chooses for one language without changing the others", async () => {
+		const { screen, saved } = await open({
+			templates: { "pt-BR": { subject: "Ata", scope: "a" } },
+		});
+		const templates = screen.getByRole("group", { name: "templates" });
+		await templates
+			.getByRole("group", { name: "English" })
+			.getByRole("radio", { name: "b" })
+			.click();
+		expect((await saved()).templates).toEqual({
+			en: { scope: "b", rows: [] },
+			"pt-BR": { subject: "Ata", scope: "a", rows: [] },
+		});
+	});
+
+	it("keeps the stored value of a language the instance no longer has, until it is emptied", async () => {
+		const { screen, saved } = await open({
+			greeting: { fr: "Bonjour", it: "" },
+			lines: [{ name: { fr: "Bureau" } }],
+		});
+		const greeting = screen.getByRole("group", { name: "Greeting" });
+		await expect
+			.element(greeting.getByLabelText("italiano"))
+			.not.toBeInTheDocument();
+		const french = greeting.getByLabelText("français");
+		await expect.element(french).toHaveValue("Bonjour");
+		expect(await saved()).toMatchObject({
+			greeting: { fr: "Bonjour" },
+			lines: [{ name: { fr: "Bureau" } }],
+		});
+		await french.fill("");
+		await expect.element(french).toBeVisible();
+		expect((await saved()).greeting).toEqual({});
+	});
+
+	it("leaves a blank optional value out of a row, which is stored as a whole", async () => {
+		const { screen, saved } = await open({
+			templates: { en: { subject: "Minutes", rows: [{ note: "x" }] } },
+		});
+		await screen.getByLabelText("note").fill("");
+		expect((await saved()).templates).toEqual({
+			en: { subject: "Minutes", rows: [{}] },
+		});
 	});
 });
 

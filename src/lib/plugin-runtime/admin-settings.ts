@@ -38,7 +38,9 @@ function textKeysOf(fields: readonly Field[]): string[] {
 		const nested =
 			field.kind === "group" || field.kind === "rows"
 				? textKeysOf(field.fields)
-				: [];
+				: field.kind === "languages"
+					? textKeysOf([field.item])
+					: [];
 		return [...own, ...nested];
 	});
 }

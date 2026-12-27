@@ -353,7 +353,12 @@ ruleTriggers: [
 	},
 ],
 ruleActions: [
-	{ id: "acme:quorum/announce", label: m.action_announce, config: v.object({}) },
+	{
+		id: "acme:quorum/announce",
+		label: m.action_announce,
+		config: v.object({}),
+		preview: "previewAnnouncement",
+	},
 ],
 ```
 
@@ -385,6 +390,29 @@ ctx.hooks.after("rule.action", async ({ actionId, protocolId, ruleRunId }) => {
 });
 ```
 
+**Vorschau und Test.** `preview` und `test` einer Regelaktion nennen Aktionen deines Plugins. Der Regeleditor zeigt für jede genannte eine Schaltfläche, für alle, die die Sitzungsart verwalten. Übernimm `rulePreview` in die Deklaration der Aktion, für ihre Ein- und Ausgabe:
+
+```ts
+// actions.ts
+previewAnnouncement: rulePreview,
+
+// server.ts
+ctx.actions.define("previewAnnouncement", {
+	...declared.previewAnnouncement,
+	permission: "core:meeting-type.manage",
+	meetingType: "typeId",
+	handler: async ({ typeId, protocolId, locale, config }) => {
+		const protocol = await ctx.protocols.get(protocolId);
+		if (protocol?.typeId !== typeId) return { notice: m.not_found() };
+		return { title: m.action_announce(), text: await textOf(protocol, locale) };
+	},
+});
+```
+
+- `config` enthält die Einstellungen, die gerade im Editor stehen. Sie sind vielleicht noch nicht gespeichert oder gültig; prüfe sie gegen dein Schema.
+- Prüfe wie oben, dass das Protokoll zur Sitzungsart gehört: Die Berechtigung wird nur für die Sitzungsart geprüft.
+- Antworte mit `{ title?, text }`, um zu zeigen, was die Aktion schreiben würde, oder mit `{ notice }`, um zu sagen, was passiert ist oder warum es nichts zu zeigen gibt.
+
 Solange dein Plugin ausgeschaltet ist, warten Regeln mit einem seiner Auslöser oder einer seiner Aktionen, und der Editor zeigt sie als inaktiv. In Tests gibt `createTestHost({ rules: [{ id, trigger, config }] })` die Regeln vor, und `host.ruleStarts` nennt, was dein Plugin gestartet hat.
 
 ## Protokolle, Zugriff und andere Plugins
@@ -393,6 +421,7 @@ Solange dein Plugin ausgeschaltet ist, warten Regeln mit einem seiner Auslöser 
 - `ctx.access.canRead(protocolId)`, `canReadInternal` und `canEdit` sagen, was der darf, für den der Code handelt. `ctx.protocols` lässt schon weg, was er nicht lesen darf; frage, bevor du etwas zurückgibst, das dein Plugin aus einem Protokoll gespeichert hat. `canEdit` steht für `core:protocol.edit`, auch solange der Text eingefroren ist, für eine Route oder einen Handler, der Bearbeitende anders behandelt. Eine Aktion, die nur Bearbeitende aufrufen dürfen, nennt stattdessen die Berechtigung.
 - `ctx.protocols.readAgenda(protocolId)` listet die Tagesordnungspunkte mit ihren öffentlich unbedenklichen Titeln, und `ctx.protocols.appendToItem({ protocolId, anchor, markdown })` fügt an einen davon Markdown als strukturierte Änderung an.
 - `ctx.time.getTimezone({ protocolId, typeId, userId })` gibt die Zeitzone eines Protokolls, einer Sitzungsart oder eines Benutzers zurück. Jede ID ist optional; gib alle an, die du kennst, denn der Hook `time.timezone` eines anderen Plugins entscheidet danach. Antwortet kein Hook, ist es die Zeitzone der Instanz.
+- `ctx.languages()` nennt die Sprachen der Instanz, auch die aus Sprach-Plugins.
 - `ProtocolSummary.draftedAt` ist der Zeitpunkt, zu dem ein Protokoll erstmals ein Entwurf wurde.
 - `ctx.protocols.find({ publicOnly: true, order: "published", limit })` listet die Protokolle mit öffentlicher Seite nach ihrer letzten Veröffentlichung, das neueste zuerst. Rufe es für eine öffentliche Liste in `ctx.asAnonymous` auf: Dann fehlt, was ein `permission.check`-Hook Besuchern verweigert.
 - `ctx.seo.indexing(page)` ist die Entscheidung, ob Suchmaschinen eine Seite aufnehmen dürfen, nach allen Einstellungen und Hooks. Lass in einer öffentlichen Liste weg, was nicht aufgenommen werden darf. `ctx.seo.site()` gibt den Namen der Website.
@@ -400,7 +429,8 @@ Solange dein Plugin ausgeschaltet ist, warten Regeln mit einem seiner Auslöser 
 - Mit `builtin:motions` liest du Anträge (`get`, `list`) und entscheidest einen mit `setStatus` im Text eines Protokolls, mit Begründung. Über zwei Hook-Punkte wirkst du an Entscheidungen mit: `ctx.hooks.resolve("builtin:motions/motion.outcome", …)` bewertet eine Abstimmung nach einer eigenen Regel statt nach ihrer Abstimmungsart, und `ctx.hooks.collect("builtin:motions/motion.before-decide", …)` lehnt eine Entscheidung mit einer Begründung ab; das blockiert auch die Veröffentlichung eines von Hand eingetippten Status. `MotionCard` und `VoteBar` (`usePlugin("builtin:motions")`) zeigen Anträge auf deinen eigenen Seiten und lassen sich ersetzen, die Slots `builtin:motions/motion.card` und `builtin:motions/motion.page` ergänzen die der App.
 - Mit `builtin:todos` liest du Aufgaben (`get`, `list`), legst mit `create` eine in einem noch bearbeitbaren Protokoll an und änderst eine mit `change` (`setStatus`, `assign`) außerhalb ihrer Protokolle. `builtin:todos/todo.before-change` und `builtin:todos/reminder.before-send` können mit einer Begründung ablehnen. `TodoRow` und `TodoList` (`usePlugin("builtin:todos")`) zeigen Aufgaben auf deinen eigenen Seiten, die Slots `builtin:todos/todo.actions` und `builtin:todos/todo.page` ergänzen die der App.
 - Mit `builtin:people` liest und änderst du Personen, Gruppen und Mitgliedschaften, mit den Rechten dessen, für den dein Code handelt: Lesen braucht `builtin:people.read`, Ändern `builtin:people.manage`. Handler von `builtin:people/person.before-archive`, `person.before-merge` und `person.before-forget` geben einen Grund zurück, um zu widersprechen; ein Admin kann mit eigener Begründung fortfahren, eine Aufbewahrungsregel behält die Person. Die Slots `builtin:people/person.card` (auch für Lesende sichtbar) und `builtin:people/people-group.card` ergänzen die Karten, `person.resolve-extra` ergänzt Abzeichen. `registerField` fügt ein Feld hinzu, siehe unten.
-- `builtin:people` zeigt außerdem, ob eine Person oder Gruppe Erinnerungen möchte (`reminders`), und `builtin:mail` beantwortet `isConfigured()`: ob ein SMTP-Server eingestellt ist.
+- `builtin:people` zeigt außerdem, ob eine Person oder Gruppe Erinnerungen möchte (`reminders`).
+- `builtin:mail` versendet mit `sendMail` E-Mails, wenn der Versand laut `isConfigured()` eingerichtet ist. Ein Handler von `builtin:mail/mail.before-queue` sieht jede neue Mail mit dem Plugin, das sie sendet, und ändert Empfänger, Kopien, Antwortadresse, Text und Dateien oder lehnt sie ab. `registerTransport` ergänzt einen Versandweg und `registerRecipientType` eine Art von Empfängern, siehe unten.
 
 ### Ein Feld für Personen
 
@@ -429,6 +459,47 @@ ctx.hooks.after("plugin.enable", ({ pluginId }) => {
 - Lehne einen Wert in `check` ab, nicht in `write`. Ein Fehler in `write` macht die Änderung an der Person rückgängig, aber nicht, was andere Plugins dafür schon geschrieben haben: Jedes Plugin hat eine eigene Datenbankverbindung.
 - `write` bekommt `null`, um einen Wert zu entfernen, auch wenn eine Person zusammengeführt oder vergessen wird. Das wird nach einem Fehler wiederholt; dasselbe zweimal zu schreiben darf also nicht schaden.
 - `fieldsOf` gibt dir die Felder aller Plugins für einige Personen, soweit derjenige sie sehen darf, für den dein Code handelt.
+
+### Ein Versandweg für E-Mails und Arten von Empfängern
+
+Registriere beides in deinem Setup und noch einmal, wenn `builtin:mail` später aktiviert wird, wie ein Feld für Personen:
+
+```ts
+const mail = ctx.plugins.get("builtin:mail");
+mail?.registerTransport({
+	id: "api",
+	label: m.transport,
+	isConfigured: async () => (await apiKey()) !== undefined,
+	send: ({ deliveryId, to, cc, replyTo, subject, text, html, attachments }) =>
+		postToService(/* … */),
+});
+mail?.registerRecipientType({
+	id: "holder",
+	label: m.holders_of_an_office,
+	value: m.name_of_the_office,
+	resolve: async ({ typeId, value }) =>
+		(await holdersOf(typeId, value)).map((personId) => ({ personId })),
+});
+```
+
+- Ein Admin wählt einen Versandweg für die ganze Instanz. Solange er gewählt ist, geht nichts über SMTP hinaus, auch wenn dein Plugin ausgeschaltet ist.
+- `send` ist fertig, sobald der Dienst die Mail übernommen hat. Bei einem Fehler wird die Mail erneut versucht, insgesamt fünfmal, und das Versandprotokoll zeigt die Fehlermeldung; lass Geheimnisse darin weg. `deliveryId` bleibt bei jedem Versuch gleich: Gib sie weiter, wenn der Dienst wiederholte Anfragen erkennt.
+- Dein Plugin hat seine eigenen Einstellungen, auch die Absenderadresse, und deklariert die Hosts, die es anspricht.
+- Eine Art von Empfängern erscheint in den Einstellungen einer Sitzungsart und in den Regeln für E-Mails. `value` ist die Bezeichnung eines Textes, nach dem dort gefragt wird; lass es weg, wenn du keinen brauchst. Antworte mit Personen (`personId`) oder Adressen.
+- `resolve` läuft, wenn die Mails geschrieben werden. Bei einem Fehler bekommen die anderen Empfänger ihre Mail, und deine werden erneut versucht.
+
+### Andere dein Plugin ergänzen lassen
+
+`createProviders(ctx.plugins)` verwaltet, was andere Plugins über einen deiner Exporte registrieren. `exportsFor` sagt dir, wer aufruft:
+
+```ts
+const shapes = createProviders<Shape>(ctx.plugins);
+return exportsFor((caller) => ({
+	registerShape: (shape: Shape) => shapes.register(caller, shape),
+}));
+```
+
+`shapes.list()` und `shapes.get(key)` lassen ausgeschaltete Plugins weg. Speichere in deinen Einstellungen den Schlüssel, `<Plugin-ID>/<id>`.
 
 ## Zwischenspeichern
 
@@ -844,6 +915,10 @@ Der Host baut das Formular jedes Geltungsbereichs aus dessen Schema. Normalerwei
 
 - Ein optionaler Wahrheitswert oder eine optionale Liste mit `v.metadata({ inherit: true })` kann ungesetzt bleiben, für eine Einstellung, die einen anderen Geltungsbereich nur dann überschreibt, wenn jemand das möchte. Ein Wahrheitswert bietet dann „Wie der Standard“, „An“ und „Aus“; eine Liste hat ein Kästchen für einen eigenen Wert, der auch leer sein darf.
 - Eine Zahl, die `null` sein darf, bietet zusätzlich „Ausgeschaltet“ und speichert dann `null`. Leer bedeutet weiterhin nicht gesetzt.
+
+**Ein Wert je Sprache.** `perLanguage(v.string())` hält einen Text für jede Sprache, `perLanguage(v.object({ … }))` mehrere Felder. Das Formular zeigt sie einmal für jede Sprache der Instanz und speichert nur, was jemand ausgefüllt hat, als `{ en: …, fr: … }`. Welche Sprache einspringt, wenn eine fehlt, entscheidest du.
+
+**Ein eigenes Bedienelement.** `v.metadata({ widget: "acme:quorum/room" })` an einem Text zeigt die Komponente, die du mit `ctx.ui.settingWidget("acme:quorum/room", RoomField)` registrierst, in den Einstellungen von Plugins und in den Regeln einer Sitzungsart. Sie bekommt `SettingWidgetProps`. Auch andere Plugins können sie nennen; solange dein Plugin ausgeschaltet ist, ist das Feld ein einfacher Text.
 
 ## Öffentliche API und Versionen
 

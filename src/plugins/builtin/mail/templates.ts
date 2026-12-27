@@ -5,7 +5,7 @@
  */
 import { Liquid } from "liquidjs";
 import { setTemplateCheck } from "./template-check.ts";
-import { DEFAULT_LOCALE, TEMPLATE_LOCALES } from "./types.ts";
+import { DEFAULT_LOCALE } from "./types.ts";
 
 const engine = new Liquid({
 	strictFilters: true,
@@ -53,7 +53,7 @@ export const SAMPLES = {
 
 /** One text of a template that cannot be rendered, with the engine's message (English, with line and column). */
 export type TemplateProblem = {
-	language: (typeof TEMPLATE_LOCALES)[number];
+	language: string;
 	field: "subject" | "body";
 	message: string;
 };
@@ -67,10 +67,10 @@ export function templateProblems(
 	sample: TemplateVariables,
 ): TemplateProblem[] {
 	const problems: TemplateProblem[] = [];
-	for (const language of TEMPLATE_LOCALES) {
+	for (const [language, template] of Object.entries(templates)) {
 		for (const field of ["subject", "body"] as const) {
 			try {
-				engine.parseAndRenderSync(templates[language]?.[field] ?? "", sample);
+				engine.parseAndRenderSync(template[field], sample);
 			} catch (error) {
 				problems.push({ language, field, message: (error as Error).message });
 			}
@@ -86,34 +86,39 @@ setTemplateCheck(
 /** A complete template: a subject and a body, both filled. */
 export type Template = { locale: string; subject: string; body: string };
 
-/** The template as the settings hold it: each language optional, each field possibly empty. */
-export type TemplateSettings = Partial<
-	Record<(typeof TEMPLATE_LOCALES)[number], { subject: string; body: string }>
+/** The templates as the settings hold them, by language; each field possibly empty. */
+export type TemplateSettings = Readonly<
+	Record<string, { subject: string; body: string }>
 >;
 
+/** The language and those it belongs to, the closest first: `pt-BR`, `pt`. */
+function withParents(locale: string): string[] {
+	const parts = locale.split("-");
+	return parts.map((_, index) =>
+		parts.slice(0, parts.length - index).join("-"),
+	);
+}
+
 /**
- * The template of a recipient: the one in the recipient's language when it is complete; otherwise the first
- * complete one, the default language's before the others. `undefined` when no language has a complete one.
+ * The template of a recipient: the one in the recipient's language, or in the language it belongs to, when it is
+ * complete; otherwise the default language's, and then the first complete one. `undefined` when no language has a
+ * complete one.
  */
 export function pickTemplate(
 	templates: TemplateSettings,
 	locale: string,
 ): Template | undefined {
-	const complete = (language: string): Template | undefined => {
-		const candidate = templates[language as keyof TemplateSettings];
-		return candidate !== undefined &&
-			candidate.subject !== "" &&
-			candidate.body !== ""
-			? { locale: language, subject: candidate.subject, body: candidate.body }
-			: undefined;
-	};
-	const fallbacks = [
-		DEFAULT_LOCALE,
-		...TEMPLATE_LOCALES.filter((language) => language !== DEFAULT_LOCALE),
-	];
-	const own = TEMPLATE_LOCALES.find((language) => language === locale);
-	return (
-		(own === undefined ? undefined : complete(own)) ??
-		fallbacks.map(complete).find((found) => found !== undefined)
-	);
+	const complete = Object.keys(templates)
+		.sort()
+		.filter((language) => {
+			const { subject, body } = templates[language]!;
+			return subject !== "" && body !== "";
+		});
+	const language =
+		[...withParents(locale), DEFAULT_LOCALE].find((candidate) =>
+			complete.includes(candidate),
+		) ?? complete[0];
+	return language === undefined
+		? undefined
+		: { locale: language, ...templates[language]! };
 }

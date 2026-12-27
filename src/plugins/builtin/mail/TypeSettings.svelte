@@ -19,17 +19,15 @@
 	} from "@tingbok/plugin-sdk/ui";
 	import { onMount, tick } from "svelte";
 	import { m } from "./i18n.gen.js";
+	import RecipientField, {
+		type RecipientChoice,
+	} from "./RecipientField.svelte";
 
 	const { typeId, registerSave }: TypeFormSectionProps = $props();
 
 	const actions = usePluginActions("builtin:mail");
 	type Stored = Awaited<ReturnType<typeof actions.typeSettings>>;
 	type Answer = Awaited<ReturnType<typeof actions.saveTypeSettings>>;
-
-	const LANGUAGES = [
-		{ key: "en", label: m.setting_template_en },
-		{ key: "de", label: m.setting_template_de },
-	] as const;
 
 	/** What a template may use: `TemplateVariables` without the agenda, which only rule mails have. */
 	const VARIABLES =
@@ -39,25 +37,46 @@
 	let outcome = $state<"saved" | "refused" | "failed" | undefined>();
 	let answer = $state.raw<Answer | undefined>();
 	let section = $state<HTMLFieldSetElement>();
-	const form = $state<Stored>({
+	let types = $state.raw<RecipientChoice[]>([]);
+	/** The languages to write in: those of the instance, and any other with a template. */
+	let languages = $state.raw<{ tag: string; name: string }[]>([]);
+	const form = $state<Omit<Stored, "languages">>({
 		recipients: [],
 		dryRun: false,
-		templates: {
-			en: { subject: "", body: "" },
-			de: { subject: "", body: "" },
-		},
+		templates: {},
 	});
+
+	const isBlank = ({ subject, body }: { subject: string; body: string }) =>
+		subject === "" && body === "";
 
 	const warnings = {
 		"unknown-handle": m.type_warning_unknown,
 		archived: m.type_warning_archived,
 		"people-unavailable": m.type_warning_people_off,
+		"unknown-type": m.type_warning_unknown_type,
 	};
 
 	onMount(async () => {
 		phase = "loading";
 		try {
-			Object.assign(form, await actions.typeSettings({ typeId }));
+			const [{ languages: available, ...stored }, choices] = await Promise.all([
+				actions.typeSettings({ typeId }),
+				actions.recipientTypes({}),
+			]);
+			types = choices;
+			languages = [
+				...new Set([...available, ...Object.keys(stored.templates)]),
+			].map((tag) => ({
+				tag,
+				name: new Intl.DisplayNames([tag], { type: "language" }).of(tag)!,
+			}));
+			const templates = Object.fromEntries(
+				languages.map(({ tag }) => [
+					tag,
+					stored.templates[tag] ?? { subject: "", body: "" },
+				]),
+			);
+			Object.assign(form, stored, { templates });
 			phase = "ready";
 		} catch {
 			phase = "failed";
@@ -92,9 +111,13 @@
 			({ target }) => target.trim() !== "",
 		);
 		try {
+			const { templates, ...rest } = $state.snapshot(form);
 			answer = await actions.saveTypeSettings({
 				typeId,
-				...$state.snapshot(form),
+				...rest,
+				templates: Object.fromEntries(
+					Object.entries(templates).filter(([, own]) => !isBlank(own)),
+				),
 			});
 			outcome =
 				answer.invalid.length > 0 ||
@@ -109,7 +132,7 @@
 	}
 
 	/** The error at a text of a template that cannot be rendered. */
-	function errorOf(language: "en" | "de", field: "subject" | "body") {
+	function errorOf(language: string, field: "subject" | "body") {
 		const found = answer?.broken.find(
 			(entry) => entry.language === language && entry.field === field,
 		);
@@ -132,14 +155,16 @@
 			{#each form.recipients as recipient, index (index)}
 				{const number = $derived(index + 1)}
 				<div class="flex flex-wrap items-start gap-2" data-recipient>
-					<Field
+					<RecipientField
+						value={recipient.target}
+						{types}
 						label={m.type_recipient({ number })}
+						kindLabel={m.type_recipient_kind({ number })}
 						error={answer?.invalid.includes(index)
 							? m.type_recipient_invalid()
 							: undefined}
-					>
-						<Input bind:value={recipient.target} maxlength={320} />
-					</Field>
+						onchange={(target) => (recipient.target = target)}
+					/>
 					<Field label={m.type_recipient_access({ number })}>
 						<Select bind:value={recipient.access}>
 							<option value="public">{m.access_public()}</option>
@@ -182,21 +207,24 @@
 				{#if answer?.noTemplate}
 					<Alert kind="danger">{m.type_template_missing()}</Alert>
 				{/if}
-				{#each LANGUAGES as { key, label } (key)}
+				{#each languages as { tag, name } (tag)}
 					<fieldset class="space-y-2 rounded border border-border p-2">
-						<legend class="text-sm font-medium">{label()}</legend>
+						<legend class="text-sm font-medium" lang={tag}>{name}</legend>
 						<Field
 							label={m.setting_template_subject()}
-							error={errorOf(key, "subject")}
+							error={errorOf(tag, "subject")}
 						>
-							<Input bind:value={form.templates[key].subject} maxlength={300} />
+							<Input
+								bind:value={form.templates[tag]!.subject}
+								maxlength={300}
+							/>
 						</Field>
 						<Field
 							label={m.setting_template_body()}
-							error={errorOf(key, "body")}
+							error={errorOf(tag, "body")}
 						>
 							<Textarea
-								bind:value={form.templates[key].body}
+								bind:value={form.templates[tag]!.body}
 								rows={5}
 								maxlength={20_000}
 							/>

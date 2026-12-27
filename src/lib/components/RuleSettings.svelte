@@ -4,10 +4,13 @@
 	JavaScript the field carries the stored settings, so the rule saves as it was.
 -->
 <script lang="ts">
-	import { onMount, type Snippet } from "svelte";
+	import { getContext, onMount, type Snippet } from "svelte";
+	import { RUNTIME_CONTEXT, Slot } from "@tingbok/plugin-sdk/client";
 	import { P, SettingsForm } from "@tingbok/plugin-sdk/ui";
 	import type { Field as SettingField } from "@tingbok/plugin-sdk/runtime";
 	import { m } from "#lib/i18n/generated/messages.js";
+	import type { ClientRuntime } from "#lib/plugin-runtime/client/runtime.ts";
+	import type { LanguageChoice } from "#lib/components/FieldsEditor.svelte";
 
 	type Props = {
 		/** The name of the hidden field that carries the settings, as the form posts it. */
@@ -19,6 +22,8 @@
 		texts: Record<string, string>;
 		/** The settings as stored or as the editor holds them. */
 		config: Record<string, unknown>;
+		/** The languages of the instance, for settings with a value per language. */
+		languages: LanguageChoice[];
 		/** What follows the fields; it is shown with JavaScript only. */
 		children?: Snippet;
 	};
@@ -28,8 +33,12 @@
 		fields,
 		texts,
 		config = $bindable(),
+		languages,
 		children,
 	}: Props = $props();
+
+	// Custom controls of settings fields (`widget`) come from the plugins' client entries.
+	const runtime = getContext<ClientRuntime | undefined>(RUNTIME_CONTEXT);
 
 	// The fields need JavaScript: until the page has mounted, only the stored settings are posted.
 	let mounted = $state(false);
@@ -52,9 +61,15 @@
 			{fields}
 			values={$state.snapshot(config)}
 			secrets={[]}
+			{languages}
 			text={(key) => texts[key] ?? key}
 			onchange={(draft) => (config = draft)}
-		/>
+			widgets={runtime?.settingWidgets() ?? []}
+		>
+			{#snippet widget(name, props)}
+				<Slot name={`settings.widget:${name}`} props={{ ...props }} />
+			{/snippet}
+		</SettingsForm>
 		{@render children?.()}
 	</div>
 </fieldset>

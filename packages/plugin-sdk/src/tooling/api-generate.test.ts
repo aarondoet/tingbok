@@ -203,6 +203,7 @@ describe("setupRegistrations", () => {
 				expect(ctx.plugins.satisfies("builtin:other", "*")).toBe(false);
 				expect(await ctx.auth.localeOf("user")).toBe("en");
 				expect(await ctx.time.getTimezone()).toBe("UTC");
+				expect(ctx.languages()).toEqual(["en"]);
 			},
 		};
 		await expect(setupRegistrations(ID, "1.0.0", entry)).resolves.toEqual({

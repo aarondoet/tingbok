@@ -9,6 +9,7 @@ import {
 	type TestHost,
 } from "@tingbok/plugin-sdk/testing";
 import { Temporal } from "@tingbok/plugin-sdk/time";
+import { eq } from "drizzle-orm";
 import * as v from "valibot";
 import {
 	afterAll,
@@ -143,11 +144,12 @@ function depsWith(overrides: Partial<MailDeps> = {}): MailDeps {
 				{ deliveryId: id },
 				{ key: `send:${id}:${isoOf(startAfter)}`, startAfter },
 			),
-		smtp: async () =>
-			smtpSettingsOf(
+		transport: async () => {
+			const settings = smtpSettingsOf(
 				v.parse(globalSettings, await ctx.settings.global.get()).smtp,
-			),
-		transport: (settings) => smtpTransport(settings),
+			);
+			return settings && smtpTransport(settings);
+		},
 		global: async () => {
 			const settings = v.parse(globalSettings, await ctx.settings.global.get());
 			return {
@@ -168,6 +170,7 @@ function depsWith(overrides: Partial<MailDeps> = {}): MailDeps {
 		},
 		protocols: ctx.protocols,
 		people: () => undefined,
+		recipientTypes: () => undefined,
 		...mailHooks(ctx),
 		...overrides,
 	};
@@ -755,6 +758,7 @@ describe("mail over PostgreSQL and a mail catcher", () => {
 		await expect(
 			queueSend(depsWith(), {
 				kind: "send",
+				sender: MAIL,
 				idempotencyKey: "q-1",
 				to: "q@example.org",
 				subject: "Q",
@@ -990,7 +994,7 @@ describe("mail's remaining paths", () => {
 		await configure();
 		const failing = (error: unknown) =>
 			depsWith({
-				transport: () => ({ send: () => Promise.reject(error) }) as never,
+				transport: async () => ({ send: () => Promise.reject(error) }),
 			});
 		const plain = await api().sendMail({
 			to: "plain@example.org",
@@ -1236,109 +1240,94 @@ describe("rule mails: invitations and agenda-lock notices", () => {
 		expect(await runRows("run-5")).toEqual([]);
 	});
 
-	it("previews a rule mail for a protocol, and reports why it cannot", async () => {
-		const preview = (input: Record<string, unknown>) =>
-			actionOf("previewRule")(input, ADMIN());
-		expect(
-			await preview({ protocolId: "p-1", locale: "en", config: RULE_CONFIG }),
-		).toEqual({
-			outcome: "ok",
-			subject: "Invitation: Board meeting",
-			body: "Agenda:\npublic text",
+	/** A rule draft as the editor sends it, for the type `board`. */
+	const draft = (
+		config: unknown = RULE_CONFIG,
+		protocolId = "p-1",
+		typeId = "board",
+	) => ({ typeId, protocolId, locale: "en", config });
+
+	it("previews a rule mail for a protocol of the type, and says why it cannot", async () => {
+		const preview = (input: unknown) => actionOf("previewRule")(input, ADMIN());
+		expect(await preview(draft())).toEqual({
+			title: "plugin_builtin_mail_rule_preview_subject",
+			text: "Agenda:\npublic text",
 		});
+		const invalid = { notice: "plugin_builtin_mail_rule_invalid_config" };
 		expect(
-			await preview({
-				protocolId: "p-1",
-				locale: "en",
-				config: { recipients: [{ target: "x@example.org" }], templates: {} },
-			}),
-		).toEqual({ outcome: "invalid-config" });
+			await preview(
+				draft({ recipients: [{ target: "x@example.org" }], templates: {} }),
+			),
+		).toEqual(invalid);
 		expect(
-			await preview({
-				protocolId: "p-1",
-				locale: "en",
-				config: {
+			await preview(
+				draft({
 					...RULE_CONFIG,
 					templates: { en: { subject: "S", body: "{{ agenda" } },
-				},
-			}),
-		).toEqual({ outcome: "invalid-config" });
-		expect(
-			await preview({
-				protocolId: "p-missing",
-				locale: "en",
-				config: RULE_CONFIG,
-			}),
-		).toEqual({ outcome: "not-found" });
-		expect(
-			await preview({
-				protocolId: "p-1",
-				locale: "en",
-				config: { recipients: [], templates: {} },
-			}),
-		).toEqual({ outcome: "no-template" });
+				}),
+			),
+		).toEqual(invalid);
+		const notFound = { notice: "plugin_builtin_mail_rule_protocol_not_found" };
+		expect(await preview(draft(RULE_CONFIG, "p-missing"))).toEqual(notFound);
+		// Whoever manages one type reads nothing about the protocols of another.
+		expect(await preview(draft(RULE_CONFIG, "p-1", "council"))).toEqual(
+			notFound,
+		);
+		expect(await preview(draft({ recipients: [], templates: {} }))).toEqual({
+			notice: "plugin_builtin_mail_rule_no_template",
+		});
+	});
+
+	it("lets those who manage the type preview and test its rules", () => {
+		for (const name of ["previewRule", "testRule"]) {
+			expect(host.action(MAIL, name)!.def).toMatchObject({
+				permission: "core:meeting-type.manage",
+				meetingType: "typeId",
+			});
+		}
 	});
 
 	/** The mails caught for the invitees of these tests (other tests share the catcher's file). */
 	const toInvitees = async () =>
 		(await caught()).filter((mail) => mail.to[0] === "invitees@example.org");
 
-	it("sends a test of the rule mail to the signed-in administrator, and says when it cannot", async () => {
+	it("sends a test of the rule mail to whoever asks, and says when it cannot", async () => {
+		const test = (input: unknown, context: unknown = ADMIN()) =>
+			actionOf("testRule")(input, context);
+		expect(await test(draft())).toEqual({
+			notice: "plugin_builtin_mail_reason_not_configured",
+		});
 		await configure();
 		await catcher.clear();
-		const test = (input: Record<string, unknown>, context: unknown) =>
-			actionOf("testRule")(input, context);
-		expect(
-			await test(
-				{ protocolId: "p-1", locale: "en", config: RULE_CONFIG },
-				ADMIN(),
-			),
-		).toMatchObject({ outcome: "queued" });
+		expect(await test(draft())).toEqual({
+			notice: "plugin_builtin_mail_rule_test_queued",
+		});
 		await runSendJobs();
 		expect((await caught()).map((mail) => mail.to[0])).toEqual([
 			"admin@example.org",
 		]);
+		const noAddress = { notice: "plugin_builtin_mail_rule_test_no_address" };
 		expect(
-			await test(
-				{ protocolId: "p-1", locale: "en", config: RULE_CONFIG },
-				{ db: host.db(MAIL), actor: { kind: "system" } },
-			),
-		).toEqual({ outcome: "no-address" });
+			await test(draft(), { db: host.db(MAIL), actor: { kind: "system" } }),
+		).toEqual(noAddress);
 		// A user with no address, and a user the host does not know, get the same answer.
 		for (const id of ["u-no-mail", "u-unknown"]) {
 			expect(
-				await test(
-					{ protocolId: "p-1", locale: "en", config: RULE_CONFIG },
-					{ db: host.db(MAIL), actor: { kind: "user", id } },
-				),
-			).toEqual({ outcome: "no-address" });
+				await test(draft(), {
+					db: host.db(MAIL),
+					actor: { kind: "user", id },
+				}),
+			).toEqual(noAddress);
 		}
+		expect(await test(draft({ recipients: [], templates: {} }))).toEqual({
+			notice: "plugin_builtin_mail_rule_no_template",
+		});
 		expect(
-			await test(
-				{
-					protocolId: "p-1",
-					locale: "en",
-					config: { recipients: [], templates: {} },
-				},
-				ADMIN(),
-			),
-		).toEqual({ outcome: "no-template" });
-		expect(
-			await test(
-				{
-					protocolId: "p-1",
-					locale: "en",
-					config: { recipients: [{ target: "" }], templates: {} },
-				},
-				ADMIN(),
-			),
-		).toEqual({ outcome: "invalid-config" });
-		expect(
-			await test(
-				{ protocolId: "p-missing", locale: "en", config: RULE_CONFIG },
-				ADMIN(),
-			),
-		).toEqual({ outcome: "not-found" });
+			await test(draft({ recipients: [{ target: "" }], templates: {} })),
+		).toEqual({ notice: "plugin_builtin_mail_rule_invalid_config" });
+		expect(await test(draft(RULE_CONFIG, "p-missing"))).toEqual({
+			notice: "plugin_builtin_mail_rule_protocol_not_found",
+		});
 	});
 });
 
@@ -1419,6 +1408,79 @@ describe("mail hook points", () => {
 		).toEqual([{ to: "patched@example.org", subject: "[Test] Hi" }]);
 	});
 
+	it("shows a handler the sending plugin, the copies and the files, and stores what it makes of them", async () => {
+		await configure();
+		let shown: Record<string, unknown> | undefined;
+		patch = (mail) => {
+			shown = mail;
+			return {
+				cc: ["BO@example.org", "patched@example.org", "bo@example.org"],
+				to: "patched@example.org",
+				replyTo: "desk@example.org",
+				attachments: [
+					{
+						filename: "terms.txt",
+						content: new TextEncoder().encode("terms"),
+						contentType: "text/plain",
+					},
+				],
+			};
+		};
+		const queued = await api().sendMail({
+			to: "ada@example.org",
+			cc: ["Cy@example.org"],
+			replyTo: "Office@example.org",
+			subject: "Files",
+			text: "x",
+			attachments: [{ filename: "a.bin", content: new Uint8Array([1]) }],
+			idempotencyKey: "hook-files",
+		});
+		expect(shown).toMatchObject({
+			sender: "builtin:mail",
+			to: "ada@example.org",
+			cc: ["cy@example.org"],
+			replyTo: "office@example.org",
+			attachments: [
+				{ filename: "a.bin", contentType: "application/octet-stream" },
+			],
+		});
+		// An address gets a mail once: the recipient is no copy as well.
+		expect(
+			(await rows()).find((row) => row.id === queued.deliveryId),
+		).toMatchObject({
+			sender: "builtin:mail",
+			toAddress: "patched@example.org",
+			cc: ["bo@example.org"],
+			replyTo: "desk@example.org",
+		});
+		await runSendJobs();
+		const [mail] = await caught();
+		expect(mail!.attachments).toMatchObject([
+			{ filename: "terms.txt", contentType: "text/plain" },
+		]);
+		expect(
+			await listDeliveries(depsWith(), { state: "sent", limit: 100 }),
+		).toContainEqual(
+			expect.objectContaining({
+				id: queued.deliveryId,
+				sender: "builtin:mail",
+				cc: ["bo@example.org"],
+			}),
+		);
+	});
+
+	it("refuses a copy that is no address, from the caller and from a handler", async () => {
+		await configure();
+		const mail = { to: "ada@example.org", subject: "S", text: "x" };
+		await expect(
+			api().sendMail({ ...mail, cc: ["@bo"], idempotencyKey: "cc-1" }),
+		).rejects.toBeInstanceOf(MailInputError);
+		patch = () => ({ cc: ["nobody"] });
+		await expect(
+			api().sendMail({ ...mail, idempotencyKey: "cc-2" }),
+		).rejects.toThrow("A plugin set a recipient that is not an email address");
+	});
+
 	it("withholds a vetoed mail: no row, no stored file, and an audit entry with the reason", async () => {
 		await configure();
 		patch = () => {
@@ -1427,6 +1489,7 @@ describe("mail hook points", () => {
 		await expect(
 			queueSend(depsWith({ newId: () => "withheld-id" }), {
 				kind: "send",
+				sender: MAIL,
 				idempotencyKey: "veto-1",
 				to: "ada@example.org",
 				subject: "Veto",
@@ -1464,6 +1527,7 @@ describe("mail hook points", () => {
 		};
 		const mailOf = (subject: string, idempotencyKey: string) => ({
 			kind: "send" as const,
+			sender: MAIL,
 			state: "queued" as const,
 			idempotencyKey,
 			to: "ada@example.org",
@@ -1537,7 +1601,33 @@ describe("mail hook points", () => {
 		expect(sent[0]!.payload).toEqual({
 			deliveryId: queued.deliveryId,
 			kind: "send",
+			sender: "builtin:mail",
 		});
+	});
+
+	it("sends and lists a mail from before its sender was recorded", async () => {
+		await configure();
+		const { deliveryId } = await api().sendMail({
+			to: "ada@example.org",
+			subject: "Older",
+			text: "x",
+			idempotencyKey: "hook-older",
+		});
+		await host
+			.db(MAIL)
+			.update(delivery)
+			.set({ sender: null })
+			.where(eq(delivery.id, deliveryId));
+		await runSendJobs();
+		await host.deliverEvents();
+		const sent = observed.find(
+			(event) => event.payload.deliveryId === deliveryId,
+		);
+		expect(sent!.payload).toEqual({ deliveryId, kind: "send" });
+		const listed = await listDeliveries(depsWith(), { limit: 100 });
+		expect(listed.find(({ id }) => id === deliveryId)).not.toHaveProperty(
+			"sender",
+		);
 	});
 
 	it("records mail.failed with final false for a send that is retried, and no error text", async () => {
@@ -1550,10 +1640,9 @@ describe("mail hook points", () => {
 		});
 		await sendQueued(
 			depsWith({
-				transport: () =>
-					({
-						send: () => Promise.reject(new Error("relay said no")),
-					}) as never,
+				transport: async () => ({
+					send: () => Promise.reject(new Error("relay said no")),
+				}),
 			}),
 			queued.deliveryId,
 		);
@@ -1567,6 +1656,7 @@ describe("mail hook points", () => {
 		expect(failed[0]!.payload).toEqual({
 			deliveryId: queued.deliveryId,
 			kind: "send",
+			sender: "builtin:mail",
 			final: false,
 		});
 		expect(JSON.stringify(failed[0]!.payload)).not.toContain("relay said no");

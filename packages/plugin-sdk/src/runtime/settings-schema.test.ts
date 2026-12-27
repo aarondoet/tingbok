@@ -1,5 +1,6 @@
 import * as v from "valibot";
 import { describe, expect, it } from "vitest";
+import { perLanguage } from "../plugin/per-language.ts";
 import { REDACTED } from "./redaction.ts";
 import {
 	applyPatch,
@@ -157,6 +158,15 @@ describe("settingsFields", () => {
 				v.pipe(v.string(), v.metadata({ widget: 3 as unknown as string })),
 			),
 		).toEqual(["the widget must be a name"]);
+		// The control of a plugin, by its full name, is for texts only.
+		const own = { widget: "example:offices/holder" };
+		expect(issues(v.pipe(v.string(), v.metadata(own)))).toEqual([]);
+		expect(issues(v.pipe(v.number(), v.metadata(own)))).toEqual([
+			'the widget "example:offices/holder" does not fit this kind',
+		]);
+		expect(issues(v.pipe(v.string(), v.metadata({ widget: "x" })))).toEqual([
+			'the widget "x" does not fit this kind',
+		]);
 		expect(issues(v.pipe(v.number(), v.metadata({ widget: "text" })))).toEqual([
 			'the widget "text" does not fit this kind',
 		]);
@@ -242,6 +252,71 @@ describe("settingsFields", () => {
 		expect(issues(v.pipe(v.string(), v.metadata({ custom: "yes" })))).toEqual([
 			"the custom flag must be true or false",
 		]);
+	});
+
+	it("maps a value per language, a text or an object, and nothing else", () => {
+		const fields = settingsFields(
+			v.object({
+				name: v.pipe(
+					v.optional(perLanguage(v.pipe(v.string(), v.maxLength(80))), {}),
+					v.title("t.name"),
+				),
+				mail: perLanguage(v.object({ subject: v.optional(v.string(), "") })),
+			}),
+		);
+		expect(fields).toMatchObject([
+			{
+				key: "name",
+				kind: "languages",
+				optional: true,
+				title: "t.name",
+				item: { key: "", path: "name", kind: "text", maxLength: 80 },
+			},
+			{
+				key: "mail",
+				kind: "languages",
+				item: {
+					kind: "group",
+					path: "mail",
+					fields: [{ key: "subject", path: "mail.subject" }],
+				},
+			},
+		]);
+		const issuesOf = (candidate: v.GenericSchema) => {
+			try {
+				settingsFields(v.object({ field: candidate }));
+			} catch (error) {
+				return (error as SettingsSchemaError).issues;
+			}
+			return [];
+		};
+		expect(issuesOf(v.record(v.string(), v.string()))).toEqual([
+			{
+				path: "field",
+				message: "a record is supported only as perLanguage(…)",
+			},
+		]);
+		expect(issuesOf(perLanguage(v.array(v.string())))).toEqual([
+			{
+				path: "field",
+				message: 'a "list" value per language is not supported',
+			},
+		]);
+		expect(
+			issuesOf(perLanguage(v.pipe(v.string(), v.metadata({ secret: true })))),
+		).toEqual([
+			{
+				path: "field",
+				message: "secret settings inside a list of objects are not supported",
+			},
+		]);
+		expect(
+			applyPatch(
+				fields,
+				{ name: { en: "Board", de: "Vorstand" } },
+				{ name: { en: "Council" } },
+			),
+		).toEqual({ name: { en: "Council" } });
 	});
 
 	it("requires the scope to be an object", () => {

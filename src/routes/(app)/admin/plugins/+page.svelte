@@ -28,6 +28,7 @@
 	} from "@tingbok/plugin-sdk/ui";
 	import HelpLink from "#lib/docs/HelpLink.svelte";
 	import { RUNTIME_CONTEXT, Slot } from "@tingbok/plugin-sdk/client";
+	import { namedLanguages } from "#lib/i18n/language-names.ts";
 	import { getContext, onMount } from "svelte";
 	import type { ClientRuntime } from "#lib/plugin-runtime/client/runtime.ts";
 	import { failureText } from "#lib/errors.ts";
@@ -446,6 +447,11 @@
 								secrets={settings.secrets}
 								text={textOf(settings.texts)}
 								issues={issuesOf(plugin.id)}
+								languages={namedLanguages(
+									data.languages
+										.filter((option) => !option.disabled)
+										.map(({ locale }) => locale),
+								)}
 								widgets={runtime?.settingWidgets() ?? []}
 								onsave={saveFor(plugin.id)}
 							>

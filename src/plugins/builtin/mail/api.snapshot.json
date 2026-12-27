@@ -1,12 +1,15 @@
 {
 	"api": {
 		"actions": {
+			"chooseTransport": "builtin:mail.manage",
 			"deliveries": "builtin:mail.manage",
-			"previewRule": "builtin:mail.manage",
+			"previewRule": "core:meeting-type.manage",
+			"recipientTypes": "builtin:mail.recipient-types",
 			"retry": "builtin:mail.manage",
 			"saveTypeSettings": "core:meeting-type.manage",
 			"testMail": "builtin:mail.manage",
-			"testRule": "builtin:mail.manage",
+			"testRule": "core:meeting-type.manage",
+			"transports": "builtin:mail.manage",
 			"typeSettings": "core:meeting-type.manage"
 		},
 		"components": {},
@@ -15,6 +18,8 @@
 			"client": {},
 			"server": {
 				"isConfigured": "() => Promise<boolean>",
+				"registerRecipientType": "(type: RecipientType) => void",
+				"registerTransport": "(transport: MailTransport) => void",
 				"sendMail": "(input: SendMailInput) => Promise<{ deliveryId: string; state: string; duplicate: boolean; }>"
 			}
 		},
@@ -45,6 +50,12 @@
 					"admin": true
 				},
 				"scope": "global"
+			},
+			"builtin:mail.recipient-types": {
+				"rule": {
+					"authenticated": true
+				},
+				"scope": "global"
 			}
 		},
 		"ruleActions": {
@@ -68,54 +79,14 @@
 						"templates": {
 							"schema": "optional",
 							"wrapped": {
-								"entries": {
-									"de": {
-										"schema": "optional",
-										"wrapped": {
-											"entries": {
-												"body": {
-													"schema": "optional",
-													"wrapped": {
-														"schema": "string"
-													}
-												},
-												"subject": {
-													"schema": "optional",
-													"wrapped": {
-														"schema": "string"
-													}
-												}
-											},
-											"schema": "object"
-										}
-									},
-									"en": {
-										"schema": "optional",
-										"wrapped": {
-											"entries": {
-												"body": {
-													"schema": "optional",
-													"wrapped": {
-														"schema": "string"
-													}
-												},
-												"subject": {
-													"schema": "optional",
-													"wrapped": {
-														"schema": "string"
-													}
-												}
-											},
-											"schema": "object"
-										}
-									}
-								},
-								"schema": "object"
+								"schema": "record"
 							}
 						}
 					},
 					"schema": "object"
-				}
+				},
+				"preview": "previewRule",
+				"test": "testRule"
 			},
 			"builtin:mail/send-invitation": {
 				"config": {
@@ -137,54 +108,14 @@
 						"templates": {
 							"schema": "optional",
 							"wrapped": {
-								"entries": {
-									"de": {
-										"schema": "optional",
-										"wrapped": {
-											"entries": {
-												"body": {
-													"schema": "optional",
-													"wrapped": {
-														"schema": "string"
-													}
-												},
-												"subject": {
-													"schema": "optional",
-													"wrapped": {
-														"schema": "string"
-													}
-												}
-											},
-											"schema": "object"
-										}
-									},
-									"en": {
-										"schema": "optional",
-										"wrapped": {
-											"entries": {
-												"body": {
-													"schema": "optional",
-													"wrapped": {
-														"schema": "string"
-													}
-												},
-												"subject": {
-													"schema": "optional",
-													"wrapped": {
-														"schema": "string"
-													}
-												}
-											},
-											"schema": "object"
-										}
-									}
-								},
-								"schema": "object"
+								"schema": "record"
 							}
 						}
 					},
 					"schema": "object"
-				}
+				},
+				"preview": "previewRule",
+				"test": "testRule"
 			}
 		},
 		"ruleTriggers": {},
@@ -251,6 +182,12 @@
 							},
 							"schema": "object"
 						}
+					},
+					"transport": {
+						"schema": "optional",
+						"wrapped": {
+							"schema": "string"
+						}
 					}
 				},
 				"schema": "object"
@@ -290,49 +227,7 @@
 					"templates": {
 						"schema": "optional",
 						"wrapped": {
-							"entries": {
-								"de": {
-									"schema": "optional",
-									"wrapped": {
-										"entries": {
-											"body": {
-												"schema": "optional",
-												"wrapped": {
-													"schema": "string"
-												}
-											},
-											"subject": {
-												"schema": "optional",
-												"wrapped": {
-													"schema": "string"
-												}
-											}
-										},
-										"schema": "object"
-									}
-								},
-								"en": {
-									"schema": "optional",
-									"wrapped": {
-										"entries": {
-											"body": {
-												"schema": "optional",
-												"wrapped": {
-													"schema": "string"
-												}
-											},
-											"subject": {
-												"schema": "optional",
-												"wrapped": {
-													"schema": "string"
-												}
-											}
-										},
-										"schema": "object"
-									}
-								}
-							},
-							"schema": "object"
+							"schema": "record"
 						}
 					}
 				},
@@ -343,5 +238,5 @@
 		"syntax": {}
 	},
 	"id": "builtin:mail",
-	"version": "0.6.1"
+	"version": "0.7.0"
 }

@@ -91,6 +91,7 @@ import {
 import { instanceIndexerDeps } from "../server/indexer/index.ts";
 import { toPlainText } from "#lib/syntax/plain-text.ts";
 import { auth } from "../server/auth/index.ts";
+import { availableLocales } from "../server/i18n.ts";
 import { acting, userActor } from "./acting.ts";
 import { actionActorOf } from "./actions.ts";
 import { startPluginRelay } from "./events.ts";
@@ -566,6 +567,7 @@ function contextFor(
 		},
 		users: userDirectory(),
 		timeZone: zoneForPlugin,
+		languages: () => availableLocales().map(({ locale }) => locale),
 		attachments: livePluginAttachments(entry),
 		rules: pluginRules(entry.manifest, (occasion) =>
 			recordOccasion(instanceRulesDeps(), occasion),

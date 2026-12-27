@@ -1,5 +1,9 @@
 /* The settings of a meeting type: the actions behind the plugin's section of the type form. */
-import { definePlugin, type PluginId } from "@tingbok/plugin-sdk";
+import {
+	definePlugin,
+	type PluginId,
+	type ServerContext,
+} from "@tingbok/plugin-sdk";
 import {
 	createTestHost,
 	databaseFromEnv,
@@ -47,6 +51,36 @@ const fakePeople: TestPlugin = {
 	} as never,
 };
 
+/** A plugin that knows who holds an office. */
+const offices: TestPlugin = {
+	manifest: definePlugin({
+		id: "example:offices",
+		version: "1.0.0",
+		apiVersion: "^0.0.0",
+		title: texts.m.title as never,
+		description: texts.m.description as never,
+		dependencies: { required: { "builtin:mail": "*" } },
+	}),
+	server: {
+		actions: {},
+		setup: (ctx: ServerContext) => {
+			const mail = ctx.plugins.get("builtin:mail")!;
+			const resolve = async () => [];
+			mail.registerRecipientType({
+				id: "holder",
+				label: texts.m.title as never,
+				value: texts.m.description as never,
+				resolve,
+			});
+			mail.registerRecipientType({
+				id: "everyone",
+				label: texts.m.title as never,
+				resolve,
+			});
+		},
+	} as never,
+};
+
 beforeAll(async () => {
 	const plugin: TestPlugin = {
 		manifest: (await import("./manifest.ts")).default,
@@ -56,8 +90,12 @@ beforeAll(async () => {
 	const options = {
 		database: databaseFromEnv(database.env),
 		types: [{ id: "board", name: "Board" }],
+		languages: ["en", "de", "fr"],
 	};
-	host = await createTestHost({ ...options, plugins: [fakePeople, plugin] });
+	host = await createTestHost({
+		...options,
+		plugins: [fakePeople, plugin, offices],
+	});
 	withoutPeople = await createTestHost({ ...options, plugins: [plugin] });
 	expect([...host.failures, ...withoutPeople.failures]).toEqual([]);
 });
@@ -91,8 +129,13 @@ const empty = { subject: "", body: "" };
 const UNSET = {
 	recipients: [],
 	dryRun: false,
-	templates: { en: empty, de: empty },
+	templates: {},
 };
+/** What the form gets: the stored settings and the languages of the instance. */
+const withLanguages = (settings: object) => ({
+	...settings,
+	languages: ["en", "de", "fr"],
+});
 const entry = (target: string, access = "public") => ({ target, access });
 const templates = {
 	en: { subject: "Minutes", body: "See the PDF." },
@@ -101,7 +144,7 @@ const templates = {
 
 describe("the section of the meeting type form", () => {
 	it("is empty at first", async () => {
-		await expect(run("typeSettings")).resolves.toEqual(UNSET);
+		await expect(run("typeSettings")).resolves.toEqual(withLanguages(UNSET));
 	});
 
 	it("stores nothing while a recipient is neither an address nor a handle, or no template is complete", async () => {
@@ -128,7 +171,7 @@ describe("the section of the meeting type form", () => {
 			broken: [],
 			warnings: [],
 		});
-		await expect(run("typeSettings")).resolves.toEqual(UNSET);
+		await expect(run("typeSettings")).resolves.toEqual(withLanguages(UNSET));
 	});
 
 	it("stores nothing while a template cannot be rendered, also beside a complete one", async () => {
@@ -156,7 +199,7 @@ describe("the section of the meeting type form", () => {
 			],
 			warnings: [],
 		});
-		await expect(run("typeSettings")).resolves.toEqual(UNSET);
+		await expect(run("typeSettings")).resolves.toEqual(withLanguages(UNSET));
 	});
 
 	it("does not check the templates of a type without recipients, which the form does not show", async () => {
@@ -167,7 +210,7 @@ describe("the section of the meeting type form", () => {
 		await expect(run("saveTypeSettings", unused)).resolves.toMatchObject({
 			broken: [],
 		});
-		await expect(run("typeSettings")).resolves.toEqual(unused);
+		await expect(run("typeSettings")).resolves.toEqual(withLanguages(unused));
 		await run("saveTypeSettings", UNSET);
 	});
 
@@ -189,18 +232,54 @@ describe("the section of the meeting type form", () => {
 				{ target: "@nobody", reason: "unknown-handle" },
 			],
 		});
-		await expect(run("typeSettings")).resolves.toEqual({
-			recipients,
-			dryRun: true,
-			templates,
+		await expect(run("typeSettings")).resolves.toEqual(
+			withLanguages({ recipients, dryRun: true, templates }),
+		);
+	});
+
+	it("takes a template in any language of the instance", async () => {
+		const french = { fr: { subject: "Compte rendu", body: "Ci-joint." } };
+		const recipients = [entry("board@example.org")];
+		await expect(
+			run("saveTypeSettings", { recipients, dryRun: false, templates: french }),
+		).resolves.toMatchObject({ noTemplate: false, broken: [] });
+		await expect(run("typeSettings")).resolves.toMatchObject({
+			templates: french,
 		});
+		await run("saveTypeSettings", UNSET);
+	});
+
+	it("offers the recipients of other plugins by name, and warns about those nobody has", async () => {
+		await expect(run("recipientTypes")).resolves.toEqual([
+			{ key: "example:offices/everyone", label: expect.any(String) },
+			{
+				key: "example:offices/holder",
+				label: expect.any(String),
+				valueLabel: expect.any(String),
+			},
+		]);
+		await expect(run("recipientTypes", {}, withoutPeople)).resolves.toEqual([]);
+		await expect(
+			run("saveTypeSettings", {
+				recipients: [
+					entry("example:offices/holder:Chair"),
+					entry("example:gone/x"),
+				],
+				dryRun: false,
+				templates,
+			}),
+		).resolves.toMatchObject({
+			invalid: [],
+			warnings: [{ target: "example:gone/x", reason: "unknown-type" }],
+		});
+		await run("saveTypeSettings", UNSET);
 	});
 
 	it("needs no template without recipients", async () => {
 		await expect(run("saveTypeSettings", UNSET)).resolves.toMatchObject({
 			noTemplate: false,
 		});
-		await expect(run("typeSettings")).resolves.toEqual(UNSET);
+		await expect(run("typeSettings")).resolves.toEqual(withLanguages(UNSET));
 	});
 
 	it("warns about every handle while the people plugin does not run", async () => {

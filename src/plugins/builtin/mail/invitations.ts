@@ -19,13 +19,14 @@ import {
 	type ProtocolsLike,
 	queueMails,
 	queueSend,
+	reportFailures,
+	SELF,
 } from "./service.ts";
 import {
 	pickTemplate,
 	renderTemplate,
 	type TemplateVariables,
 } from "./templates.ts";
-import { DEFAULT_LOCALE } from "./types.ts";
 
 /** The two rule mails. */
 export type RuleMailKind = "invitation" | "lock-notice";
@@ -142,14 +143,18 @@ export async function queueRuleMails(
 			target: recipient.target,
 			access: "public" as const,
 		})),
-		deps.people(),
-		DEFAULT_LOCALE,
+		{
+			people: deps.people(),
+			types: deps.recipientTypes,
+			protocol: { protocolId: protocol.id, typeId: run.typeId },
+		},
 	);
 
 	const keyOf = (address: string) =>
 		`rule:${run.ruleRunId}:${run.kind}:${address}`;
 	const mails: NewMail[] = plan.omitted.map((omitted) => ({
 		kind: "send",
+		sender: SELF,
 		state: "omitted",
 		idempotencyKey: `rule:${run.ruleRunId}:${run.kind}:omitted:${omitted.target}`,
 		to: omitted.target,
@@ -159,8 +164,8 @@ export async function queueRuleMails(
 		typeId: run.typeId,
 	}));
 	for (const recipient of plan.recipients) {
-		// The config check requires a complete template in English or German when there are recipients, and the
-		// language fallback of `pickTemplate` reaches it from every language, so the template is always found.
+		// The config check requires a complete template when there are recipients, and the language fallback of
+		// `pickTemplate` reaches it from every language, so the template is always found.
 		const template = pickTemplate(config.templates, recipient.locale)!;
 		const variables = variablesOf(
 			protocol,
@@ -171,6 +176,7 @@ export async function queueRuleMails(
 		);
 		mails.push({
 			kind: "send",
+			sender: SELF,
 			state: "queued",
 			idempotencyKey: keyOf(recipient.address),
 			to: recipient.address,
@@ -184,6 +190,7 @@ export async function queueRuleMails(
 		});
 	}
 	await dispatch(deps, await queueMails(deps, mails));
+	reportFailures(plan);
 }
 
 /** A rule mail rendered for one language, for the preview. */
@@ -195,7 +202,7 @@ export type RenderedRuleMail = {
 
 /**
  * Renders a rule mail for a protocol in one language, from the config as the editor holds it (not necessarily
- * stored). `undefined` when the language has no complete template, or the protocol is not found.
+ * stored). `undefined` when there is no complete template, or the protocol is not found.
  */
 export async function previewRuleMail(
 	deps: { protocols: Pick<ProtocolsLike, "get" | "getType" | "readText"> },
@@ -239,6 +246,7 @@ export async function testRuleMail(
 	if (rendered === undefined) return undefined;
 	const queued = await queueSend(deps, {
 		kind: "test",
+		sender: SELF,
 		idempotencyKey: `test-rule:${deps.newId()}`,
 		to: input.to,
 		subject: rendered.subject,

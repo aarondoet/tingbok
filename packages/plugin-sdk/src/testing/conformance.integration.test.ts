@@ -38,6 +38,7 @@ vi.mock("../../../../tests/fixtures/plugins/example-surface/i18n.gen.js", () =>
 		"starred",
 		"docs_note",
 		"trigger_note_taken",
+		"greet",
 	]),
 );
 
@@ -78,6 +79,7 @@ const used = (name: string, version: string): TestPlugin => ({
 const plugins = [
 	...fixtures,
 	used("attendance", "0.8.0"),
+	used("mail", "0.7.0"),
 	used("motions", "0.10.0"),
 	used("people", "0.7.0"),
 	used("todos", "0.13.0"),

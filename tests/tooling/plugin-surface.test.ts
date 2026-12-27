@@ -287,7 +287,8 @@ describe("the fixture plugin", () => {
 				},
 				settingsPanel: (scope: string) => slot(`settings.${scope}`),
 				dashboardWidget: () => slot("dashboard.widget"),
-				settingWidget: (name: string) => slot(`settings.widget:${name}`),
+				// The slot is the app's, whatever the control is called.
+				settingWidget: () => used.add("settings.widget:*"),
 				navItem: () => {},
 				route: () => {},
 				editor: {

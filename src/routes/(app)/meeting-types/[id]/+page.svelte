@@ -29,6 +29,7 @@
 	import AgendaEditor from "#lib/components/AgendaEditor.svelte";
 	import FieldsEditor from "#lib/components/FieldsEditor.svelte";
 	import RecurrenceBuilder from "#lib/components/RecurrenceBuilder.svelte";
+	import { namedLanguages } from "#lib/i18n/language-names.ts";
 	import RulesEditor from "#lib/components/RulesEditor.svelte";
 	import { Slot } from "@tingbok/plugin-sdk/client";
 	import { createSectionSaves } from "#lib/meeting-types/section-saves.ts";
@@ -333,6 +334,8 @@
 				kinds={ruleOptions(data.ruleTriggers)}
 				actions={ruleOptions(data.ruleActions)}
 				protocols={data.protocols}
+				typeId={data.id}
+				languages={namedLanguages(data.languages.map(({ tag }) => tag))}
 				error={messages(rulesFields.rules.issues())}
 				rowErrors={(index, field) =>
 					messages(
