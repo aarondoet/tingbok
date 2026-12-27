@@ -144,6 +144,25 @@ describe("GroupPicker by handle", () => {
 });
 
 describe("PersonChip", () => {
+	it("shows the badges other plugins add", async () => {
+		const screen = await render(PersonChip, {
+			props: {
+				person: {
+					displayName: "Jane",
+					kind: "member",
+					archived: false,
+					forgotten: false,
+				},
+				badges: [{ label: "First aider" }, { label: "Desk", text: "12" }],
+			},
+		});
+		await expect
+			.element(screen.getByText("First aider", { exact: true }))
+			.toBeVisible();
+		await expect.element(screen.getByText("Desk: 12")).toBeVisible();
+		await expectNoAxeViolations(screen.container);
+	});
+
 	it("shows the kind, and the archived and forgotten states, in both pointer modes", async () => {
 		await forEachPointer(async () => {
 			const member = await render(PersonChip, {

@@ -5,15 +5,18 @@
 <script lang="ts">
 	import { Badge } from "@tingbok/plugin-sdk/ui";
 	import { m } from "./i18n.gen.js";
-	import type { PersonSummary } from "./types.ts";
+	import type { PersonBadgeView, PersonSummary } from "./types.ts";
 
 	const {
 		person,
+		badges = [],
 	}: {
 		person: Pick<
 			PersonSummary,
 			"displayName" | "kind" | "archived" | "forgotten"
 		>;
+		/** What other plugins say about the person. */
+		badges?: readonly PersonBadgeView[];
 	} = $props();
 	const kinds = {
 		member: m.kind_member,
@@ -30,4 +33,9 @@
 	{:else if person.archived}
 		<Badge color="warning">{m.status_archived()}</Badge>
 	{/if}
+	{#each badges as { label, text }, index (index)}
+		<Badge color="neutral">
+			{text === undefined ? label : m.badge_with_text({ label, text })}
+		</Badge>
+	{/each}
 </span>

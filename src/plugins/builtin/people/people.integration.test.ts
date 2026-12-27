@@ -332,7 +332,11 @@ describe("guests, archiving and restoring", () => {
 });
 
 /** Registers a `person.before-archive` handler that denies one person, as another plugin would. */
-function registerDenial(personId: string, reason: unknown) {
+const registerDenial = (personId: string, reason: unknown) =>
+	collectFor("person.before-archive", personId, { reason });
+
+/** Answers a collect point of people for one person until the returned function is called. */
+function collectFor(point: string, personId: string, answer: unknown) {
 	let active = true;
 	(
 		host.hooks as unknown as {
@@ -345,13 +349,35 @@ function registerDenial(personId: string, reason: unknown) {
 		}
 	)
 		.hooksFor(ID)
-		.collect("builtin:people/person.before-archive", (payload) =>
-			active && payload.personId === personId ? { reason } : undefined,
+		.collect(`builtin:people/${point}`, (payload) =>
+			active && payload.personId === personId ? answer : undefined,
 		);
 	return () => {
 		active = false;
 	};
 }
+
+describe("what other plugins say about a person", () => {
+	it("stands on the person's card, for the root of a merged person", async () => {
+		const { personId } = await ok<{ personId: string }>("createPerson", {
+			displayName: "Badge Bearer",
+			kind: "guest",
+		});
+		const card = () => plain<{ badges: unknown }>("getPerson", { personId });
+		expect((await card()).badges).toEqual([]);
+		collectFor("person.resolve-extra", personId, {
+			label: () => "Desk",
+			text: "12",
+		});
+		collectFor("person.resolve-extra", personId, {
+			label: () => "First aider",
+		});
+		expect((await card()).badges).toEqual([
+			{ label: "Desk", text: "12" },
+			{ label: "First aider" },
+		]);
+	});
+});
 
 describe("merging", () => {
 	it("aggregates under the root, flattens chains and refuses cycles", async () => {

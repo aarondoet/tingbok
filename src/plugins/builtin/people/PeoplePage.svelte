@@ -386,7 +386,7 @@
 			<Heading level={2} id="person-card">
 				{m.person_card({ id: card.personId })}
 			</Heading>
-			<PersonChip person={card} />
+			<PersonChip person={card} badges={card.badges} />
 			{#if card.mergedInto}<p>{m.card_merged({ id: card.mergedInto })}</p>{/if}
 			{#if !card.forgotten}
 				{#if editing}
