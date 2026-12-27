@@ -3,8 +3,7 @@
 	import type { Component } from "svelte";
 	import { setContext } from "svelte";
 	import type { PluginId } from "@tingbok/plugin-sdk";
-	import { RUNTIME_CONTEXT } from "@tingbok/plugin-sdk/client";
-	import PluginScope from "#lib/plugin-runtime/client/PluginScope.svelte";
+	import { RUNTIME_CONTEXT, PluginScope } from "@tingbok/plugin-sdk/client";
 	import type { ClientRuntime } from "#lib/plugin-runtime/client/runtime.ts";
 
 	const {

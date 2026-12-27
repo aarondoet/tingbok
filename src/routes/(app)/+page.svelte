@@ -5,7 +5,7 @@
 <script lang="ts">
 	import { A, Badge, Heading, P } from "@tingbok/plugin-sdk/ui";
 	import { m } from "#lib/i18n/generated/messages.js";
-	import Slot from "#lib/plugin-runtime/client/Slot.svelte";
+	import { Slot } from "@tingbok/plugin-sdk/client";
 	import { statusLabel } from "#lib/protocols/status.ts";
 	import { resolve } from "$app/paths";
 	import type { PageProps } from "./$types";

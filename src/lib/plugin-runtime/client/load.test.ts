@@ -72,6 +72,10 @@ it("warns in development when a bundled plugin reads a plugin it does not declar
 		expect(warn).toHaveBeenCalledWith(
 			"builtin:one reads builtin:bare, which it does not declare as a dependency",
 		);
+		runtimeFor(["builtin:one"]).slots("builtin:one/entry.end");
+		expect(warn).toHaveBeenCalledWith(
+			"The slot entry.end is used, but the manifest of builtin:one does not declare it",
+		);
 	} finally {
 		warn.mockRestore();
 		vi.unstubAllEnvs();

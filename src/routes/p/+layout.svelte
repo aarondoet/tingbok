@@ -8,7 +8,7 @@
 	import { resolve } from "$app/paths";
 	import { page } from "$app/state";
 	import { m } from "#lib/i18n/generated/messages.js";
-	import Slot from "#lib/plugin-runtime/client/Slot.svelte";
+	import { Slot } from "@tingbok/plugin-sdk/client";
 	import DocumentTitle from "#lib/components/DocumentTitle.svelte";
 
 	const { children }: { children: Snippet } = $props();

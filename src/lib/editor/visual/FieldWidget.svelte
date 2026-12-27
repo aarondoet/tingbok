@@ -5,7 +5,7 @@
 <script lang="ts">
 	import type { Component } from "svelte";
 	import type { FieldWidgetProps, PluginId } from "@tingbok/plugin-sdk";
-	import PluginScope from "#lib/plugin-runtime/client/PluginScope.svelte";
+	import { PluginScope } from "@tingbok/plugin-sdk/client";
 
 	const {
 		plugin,

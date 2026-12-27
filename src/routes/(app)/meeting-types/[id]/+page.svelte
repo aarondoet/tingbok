@@ -30,7 +30,7 @@
 	import FieldsEditor from "#lib/components/FieldsEditor.svelte";
 	import RecurrenceBuilder from "#lib/components/RecurrenceBuilder.svelte";
 	import RulesEditor from "#lib/components/RulesEditor.svelte";
-	import Slot from "#lib/plugin-runtime/client/Slot.svelte";
+	import { Slot } from "@tingbok/plugin-sdk/client";
 	import { createSectionSaves } from "#lib/meeting-types/section-saves.ts";
 	import {
 		remove,

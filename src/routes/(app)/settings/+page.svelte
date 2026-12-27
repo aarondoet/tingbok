@@ -2,7 +2,7 @@
 	import { Heading, P } from "@tingbok/plugin-sdk/ui";
 	import { m } from "#lib/i18n/generated/messages.js";
 	import LanguagePicker from "#lib/components/LanguagePicker.svelte";
-	import Slot from "#lib/plugin-runtime/client/Slot.svelte";
+	import { Slot } from "@tingbok/plugin-sdk/client";
 	import type { PageProps } from "./$types";
 
 	const { data }: PageProps = $props();

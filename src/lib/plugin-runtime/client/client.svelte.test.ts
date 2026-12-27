@@ -8,8 +8,7 @@ import Consumer from "../../../../tests/helpers/plugin-client/Consumer.svelte";
 import Provide from "../../../../tests/helpers/plugin-client/Provide.svelte";
 import Text from "../../../../tests/helpers/plugin-client/Text.svelte";
 import Wrap from "../../../../tests/helpers/plugin-client/Wrap.svelte";
-import Replaceable from "./Replaceable.svelte";
-import Slot from "./Slot.svelte";
+import { Replaceable, Slot } from "@tingbok/plugin-sdk/client";
 import { ClientRuntime, type LoadedClientPlugin } from "./runtime.ts";
 
 function plugin(

@@ -12,6 +12,7 @@ import {
 	type ExportsOf,
 	type FieldWidgetProps,
 	type I18nKey,
+	isPluginId,
 	type PluginAccess,
 	type PluginClientExports,
 	type PluginId,
@@ -23,7 +24,12 @@ import {
 	type UiExtensions,
 	type VersionOption,
 } from "@tingbok/plugin-sdk";
-import type { ClientAccess } from "@tingbok/plugin-sdk/client";
+import type {
+	AnyComponent,
+	ClientAccess,
+	OverrideLayer,
+	SlotEntry,
+} from "@tingbok/plugin-sdk/client";
 import type { Component } from "svelte";
 import { Availability } from "./availability.svelte.ts";
 import {
@@ -34,23 +40,12 @@ import {
 	sameShape,
 } from "./routes.ts";
 
-// Pages, components and slot content take the props their host passes, so their props are untyped here.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- any props
-export type AnyComponent = Component<any>;
-
 /** An enabled plugin as the runtime needs it: in dependency order, with its client entry if it has one. */
 export interface LoadedClientPlugin {
 	id: PluginId;
 	version: string;
 	manifest: PluginManifest;
 	entry?: ClientEntry<unknown>;
-}
-
-export interface SlotEntry {
-	plugin: PluginId;
-	order: number;
-	component: AnyComponent;
-	when?: SlotCondition;
 }
 
 export interface NavEntry {
@@ -60,12 +55,6 @@ export interface NavEntry {
 	href: string;
 	icon?: string;
 	when?: SlotCondition;
-}
-
-/** One replacement of a replaceable component; the last one of the plugin order wins. */
-export interface OverrideLayer {
-	plugin: PluginId;
-	component: AnyComponent;
 }
 
 export interface EditorExtensionEntry {
@@ -154,12 +143,32 @@ export type ActionCaller = (
 	input: unknown,
 ) => Promise<unknown>;
 
-/** Told when a component of `consumer` reads `plugin`, which it does not declare as a dependency. */
-export type UndeclaredRead = (consumer: PluginId, plugin: PluginId) => void;
+/** What the runtime tells the developer of a plugin, once for each case. */
+export interface RuntimeReports {
+	/** A component of `consumer` reads `plugin`, which it does not declare as a dependency. */
+	undeclaredRead?(consumer: PluginId, plugin: PluginId): void;
+	/** Somebody uses the slot or component `name` of `owner`, whose manifest does not declare it. */
+	undeclaredName?(
+		owner: PluginId,
+		kind: "slot" | "component",
+		name: string,
+	): void;
+}
+
+/** The plugin and the local name in `<ns>:<name>/<local>`; `undefined` for a name of the app. */
+function ownedName(
+	name: string,
+): { owner: PluginId; local: string } | undefined {
+	const slash = name.indexOf("/");
+	const owner = name.slice(0, slash);
+	return slash > 0 && isPluginId(owner)
+		? { owner, local: name.slice(slash + 1) }
+		: undefined;
+}
 
 export class ClientRuntime implements ClientAccess {
 	readonly #manifests = new Map<PluginId, PluginManifest>();
-	readonly #undeclared: UndeclaredRead | undefined;
+	readonly #reports: RuntimeReports;
 	readonly #reported = new Set<string>();
 	readonly #versions = new Map<PluginId, string>();
 	readonly #exports = new Map<PluginId, unknown>();
@@ -181,12 +190,15 @@ export class ClientRuntime implements ClientAccess {
 		plugins: readonly LoadedClientPlugin[],
 		call?: ActionCaller,
 		availability: Availability = new Availability(),
-		undeclared?: UndeclaredRead,
+		reports: RuntimeReports = {},
 	) {
 		this.#call = call;
 		this.#availability = availability;
-		this.#undeclared = undeclared;
+		this.#reports = reports;
 		for (const plugin of plugins) this.#enable(plugin);
+		// Only now is every plugin known: one may add to a plugin that starts after it.
+		for (const name of this.#slots.keys()) this.#checkName("slot", name);
+		for (const key of this.#overrides.keys()) this.#checkName("component", key);
 	}
 
 	/** Runs an action of a plugin on the server; absent where the runtime was built without a caller. */
@@ -209,12 +221,49 @@ export class ClientRuntime implements ClientAccess {
 	}
 
 	slots(name: string): readonly SlotEntry[] {
-		return this.#slots.get(name) ?? [];
+		this.#checkName("slot", name);
+		return this.#fitting(name, this.#slots.get(name));
 	}
 
 	/** The overrides of a replaceable component, in plugin order: the last one is the outermost. */
 	overrides(key: string): readonly OverrideLayer[] {
-		return this.#overrides.get(key) ?? [];
+		this.#checkName("component", key);
+		return this.#fitting(key, this.#overrides.get(key));
+	}
+
+	/**
+	 * What plugins added to a name. For a name of a plugin, only those whose declared range fits the version of
+	 * that plugin, as for its exports: the others were written for other props.
+	 */
+	#fitting<Entry extends { plugin: PluginId }>(
+		name: string,
+		entries: readonly Entry[] = [],
+	): readonly Entry[] {
+		const owned = ownedName(name);
+		return owned === undefined
+			? entries
+			: entries.filter(({ plugin }) =>
+					this.#accepts(plugin, owned.owner, undefined),
+				);
+	}
+
+	/** Reports a name of an enabled plugin that its manifest does not declare. */
+	#checkName(kind: "slot" | "component", name: string): void {
+		const owned = ownedName(name);
+		const manifest = owned && this.#manifests.get(owned.owner);
+		if (!manifest) return;
+		const declared = kind === "slot" ? manifest.slots : manifest.components;
+		if (declared?.some((entry) => entry.name === owned.local)) return;
+		this.#once(`${kind}\n${name}`, () =>
+			this.#reports.undeclaredName?.(owned.owner, kind, owned.local),
+		);
+	}
+
+	/** Runs a report once: a component renders again and asks the same each time. */
+	#once(key: string, report: () => void): void {
+		if (this.#reported.has(key)) return;
+		this.#reported.add(key);
+		report();
 	}
 
 	/** The navigation entries in order (`when` is evaluated by the caller). */
@@ -273,7 +322,9 @@ export class ClientRuntime implements ClientAccess {
 					id !== consumer &&
 					this.#declared(consumer, id) === undefined
 				) {
-					this.#reportUndeclared(consumer, id);
+					this.#once(`read\n${consumer}\n${id}`, () =>
+						this.#reports.undeclaredRead?.(consumer, id),
+					);
 				}
 				return this.#accepts(consumer, id, options?.version)
 					? (this.#exports.get(id) as
@@ -305,17 +356,6 @@ export class ClientRuntime implements ClientAccess {
 			range === "*" ||
 			satisfiesRange(version, range)
 		);
-	}
-
-	/**
-	 * Reports a read of a plugin the consumer does not declare, once per pair: a component renders again
-	 * and reads the same plugin each time.
-	 */
-	#reportUndeclared(consumer: PluginId, plugin: PluginId): void {
-		const key = `${consumer}\n${plugin}`;
-		if (this.#reported.has(key)) return;
-		this.#reported.add(key);
-		this.#undeclared?.(consumer, plugin);
 	}
 
 	#declared(consumer: PluginId | undefined, id: PluginId): string | undefined {
