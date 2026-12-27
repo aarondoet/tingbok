@@ -1,0 +1,113 @@
+{
+	"type": "diff",
+	"version": "10",
+	"dialect": "postgres",
+	"id": "a1255e76-70a7-41d1-80ba-45bcd6908946",
+	"prevIds": ["eb4b1d04-c9a8-4742-aa5e-3b5a0b85a33b"],
+	"footprints": [
+		{
+			"statementType": "add_column",
+			"statementTarget": [
+				"column",
+				"plugin_builtin_mail",
+				"mail_delivery",
+				"sender"
+			],
+			"writes": [
+				"s|col|plugin_builtin_mail.mail_delivery.sender",
+				"n|col|plugin_builtin_mail.mail_delivery.sender",
+				"e|col|plugin_builtin_mail.mail_delivery.sender"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_mail.mail_delivery",
+				"n|sch|plugin_builtin_mail"
+			]
+		},
+		{
+			"statementType": "add_column",
+			"statementTarget": [
+				"column",
+				"plugin_builtin_mail",
+				"mail_delivery",
+				"cc"
+			],
+			"writes": [
+				"s|col|plugin_builtin_mail.mail_delivery.cc",
+				"n|col|plugin_builtin_mail.mail_delivery.cc",
+				"e|col|plugin_builtin_mail.mail_delivery.cc"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_mail.mail_delivery",
+				"n|sch|plugin_builtin_mail"
+			]
+		},
+		{
+			"statementType": "add_column",
+			"statementTarget": [
+				"column",
+				"plugin_builtin_mail",
+				"mail_delivery",
+				"reply_to"
+			],
+			"writes": [
+				"s|col|plugin_builtin_mail.mail_delivery.reply_to",
+				"n|col|plugin_builtin_mail.mail_delivery.reply_to",
+				"e|col|plugin_builtin_mail.mail_delivery.reply_to"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_mail.mail_delivery",
+				"n|sch|plugin_builtin_mail"
+			]
+		}
+	],
+	"deltas": [
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_mail",
+				"table": "mail_delivery",
+				"name": "sender",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_mail",
+				"table": "mail_delivery",
+				"name": "cc",
+				"type": "jsonb",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_mail",
+				"table": "mail_delivery",
+				"name": "reply_to",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		}
+	]
+}

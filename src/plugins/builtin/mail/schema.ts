@@ -54,7 +54,12 @@ export const delivery = mailSchema.table(
 		idempotencyKey: text("idempotency_key").notNull().unique(),
 		kind: text("kind").notNull(),
 		state: text("state").notNull().default("queued"),
+		/** The plugin that sent it; absent for a mail from before this was recorded. */
+		sender: text("sender"),
 		toAddress: text("to_address").notNull(),
+		/** The other addresses that get the mail, and the one answers go to. */
+		cc: jsonb("cc").$type<string[]>(),
+		replyTo: text("reply_to"),
 		subject: text("subject").notNull(),
 		/** Kept only while the mail is pending or failed. */
 		bodyText: text("body_text"),

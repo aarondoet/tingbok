@@ -162,7 +162,7 @@ export default definePlugin({
 		optional: {
 			"builtin:people": "^0.7.0",
 			"builtin:calendar": "^0.7.0",
-			"builtin:mail": ">=0.5.0 <0.7.0",
+			"builtin:mail": ">=0.5.0 <0.8.0",
 			"builtin:search": ">=0.1.0 <0.3.0",
 		},
 	},

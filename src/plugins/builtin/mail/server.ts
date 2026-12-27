@@ -1,4 +1,13 @@
-import { defineServer, requireSystem } from "@tingbok/plugin-sdk";
+import {
+	createProviders,
+	defineServer,
+	exportsFor,
+	type I18nKey,
+	perLanguage,
+	requireSystem,
+	rulePreview,
+	type RulePreviewInput,
+} from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import * as v from "valibot";
 import { registerDatasets } from "./datasets.ts";
@@ -26,12 +35,12 @@ import {
 	purgeSlot,
 	queueSend,
 	retryFailed,
+	SELF,
 	sendQueued,
 } from "./service.ts";
 import { smtpSettingsOf, smtpTransport } from "./transport.ts";
 import { SAMPLES, templateProblems } from "./templates.ts";
-import type { MailExports, SendMailInput } from "./types.ts";
-import { TEMPLATE_LOCALES } from "./types.ts";
+import type { MailExports, MailTransport, RecipientType } from "./types.ts";
 import {
 	previewRuleMail,
 	queueRuleMails,
@@ -48,11 +57,18 @@ const PERMISSION = "builtin:mail.manage";
 /** The section of the meeting type form is for those who manage the type. */
 const PERMISSION_TYPE = "core:meeting-type.manage";
 
+const PERMISSION_RECIPIENT_TYPES = "builtin:mail.recipient-types";
+
+/** The text of a message without inputs, in the language of the request. */
+const textOf = (label: I18nKey) => (label as unknown as () => string)();
+
 const deliveryView = v.object({
 	id: v.string(),
 	kind: v.picklist(["publish", "send", "test"]),
 	state: v.picklist(DELIVERY_STATES),
+	sender: v.optional(v.string()),
 	to: v.string(),
+	cc: v.array(v.string()),
 	subject: v.string(),
 	attempts: v.number(),
 	lastError: v.optional(v.string()),
@@ -61,24 +77,46 @@ const deliveryView = v.object({
 	retryable: v.boolean(),
 });
 
-/** A rule's config as the editor holds it: checked against the rule's schema by the handler. */
-const ruleDraft = v.object({
-	protocolId: v.pipe(v.string(), v.minLength(1), v.maxLength(64)),
-	locale: v.picklist(TEMPLATE_LOCALES),
-	config: v.record(v.string(), v.unknown()),
-});
-
-/** The type's settings as its section of the meeting type form holds them: both languages, empty where unset. */
+/** The type's settings as its section of the meeting type form holds them. */
 const typeForm = v.object({
 	recipients: v.array(recipientRow),
 	dryRun: v.boolean(),
-	templates: v.object({ en: template, de: template }),
+	templates: perLanguage(template),
 });
 
 const declared = {
 	typeSettings: {
 		input: v.object({ typeId: v.string() }),
-		output: typeForm,
+		output: v.object({
+			...typeForm.entries,
+			/** The languages of the instance, which the form offers a template in. */
+			languages: v.array(v.string()),
+		}),
+	},
+	/** The kinds of recipients other plugins add, for the forms. */
+	recipientTypes: {
+		input: v.object({}),
+		output: v.array(
+			v.object({
+				key: v.string(),
+				label: v.string(),
+				valueLabel: v.optional(v.string()),
+			}),
+		),
+	},
+	/** What the mails can be sent through besides SMTP, and what is chosen (empty for SMTP). */
+	transports: {
+		input: v.object({}),
+		output: v.object({
+			chosen: v.string(),
+			/** Whether mails can be sent now. */
+			ready: v.boolean(),
+			transports: v.array(v.object({ key: v.string(), label: v.string() })),
+		}),
+	},
+	chooseTransport: {
+		input: v.object({ key: v.pipe(v.string(), v.maxLength(200)) }),
+		output: v.object({ outcome: v.picklist(["saved", "unknown"]) }),
 	},
 	saveTypeSettings: {
 		input: v.object({ typeId: v.string(), ...typeForm.entries }),
@@ -90,7 +128,7 @@ const declared = {
 			/** Nothing was saved: the texts of the templates that cannot be rendered, and why. */
 			broken: v.array(
 				v.object({
-					language: v.picklist(TEMPLATE_LOCALES),
+					language: v.string(),
 					field: v.picklist(["subject", "body"]),
 					message: v.string(),
 				}),
@@ -126,27 +164,8 @@ const declared = {
 		input: v.object({ to: v.pipe(v.string(), v.trim(), v.maxLength(320)) }),
 		output: v.object({ deliveryId: v.string(), state: v.string() }),
 	},
-	previewRule: {
-		input: ruleDraft,
-		output: v.object({
-			outcome: v.picklist(["ok", "invalid-config", "not-found", "no-template"]),
-			subject: v.optional(v.string()),
-			body: v.optional(v.string()),
-		}),
-	},
-	testRule: {
-		input: ruleDraft,
-		output: v.object({
-			outcome: v.picklist([
-				"queued",
-				"invalid-config",
-				"not-found",
-				"no-template",
-				"no-address",
-			]),
-			deliveryId: v.optional(v.string()),
-		}),
-	},
+	previewRule: rulePreview,
+	testRule: rulePreview,
 };
 
 export default defineServer({
@@ -156,6 +175,23 @@ export default defineServer({
 		registerDatasets(ctx.datasets, { access: ctx.access });
 		// Defines the mail's hook points now, so they exist before the first mail is written.
 		const hooks = mailHooks(ctx);
+		const transports = createProviders<MailTransport>(ctx.plugins);
+		const recipientTypes = createProviders<RecipientType>(ctx.plugins);
+		const settingsNow = async () =>
+			v.parse(globalSettings, await ctx.settings.global.get());
+
+		/** What sends the mails now. Without the chosen plugin nothing does: SMTP never takes its place by itself. */
+		const transportNow = async () => {
+			const { transport: chosen, smtp } = await settingsNow();
+			if (chosen === "") {
+				const settings = smtpSettingsOf(smtp);
+				return settings && smtpTransport(settings);
+			}
+			const found = transports.get(chosen)?.provider;
+			return found === undefined || (await found.isConfigured?.()) === false
+				? undefined
+				: found;
+		};
 		// An action passes its transaction's `db`: its connection is held by the transaction, so a query on the
 		// plugin's pool would wait for a second connection (the pool has two) and could wait forever.
 		const deps = (db: MailDeps["db"] = ctx.db): MailDeps => ({
@@ -197,16 +233,9 @@ export default defineServer({
 					{ deliveryId: id },
 					{ key: `send:${id}:${isoOf(startAfter)}`, startAfter },
 				),
-			smtp: async () =>
-				smtpSettingsOf(
-					v.parse(globalSettings, await ctx.settings.global.get()).smtp,
-				),
-			transport: (settings) => smtpTransport(settings),
+			transport: transportNow,
 			global: async () => {
-				const settings = v.parse(
-					globalSettings,
-					await ctx.settings.global.get(),
-				);
+				const settings = await settingsNow();
 				return {
 					sendsPerMinute: settings.sendsPerMinute,
 					deliveryLogRetentionDays: settings.deliveryLogRetentionDays,
@@ -225,6 +254,7 @@ export default defineServer({
 			},
 			protocols: ctx.protocols,
 			people: () => ctx.plugins.get("builtin:people"),
+			recipientTypes: (key) => recipientTypes.get(key)?.provider,
 			...hooks,
 		});
 
@@ -275,12 +305,52 @@ export default defineServer({
 			handler: async ({ typeId }) => {
 				const { recipients, dryRun, templates } =
 					await deps().typeConfig(typeId);
-				const empty = { subject: "", body: "" };
 				return {
 					recipients,
 					dryRun,
-					templates: { en: empty, de: empty, ...templates },
+					templates: { ...templates },
+					languages: [...ctx.languages()],
 				};
+			},
+		});
+
+		ctx.actions.define("recipientTypes", {
+			...declared.recipientTypes,
+			permission: PERMISSION_RECIPIENT_TYPES,
+			handler: async () =>
+				recipientTypes.list().map(({ key, provider: { label, value } }) => ({
+					key,
+					label: textOf(label),
+					...(value === undefined ? {} : { valueLabel: textOf(value) }),
+				})),
+		});
+
+		ctx.actions.define("transports", {
+			...declared.transports,
+			permission: PERMISSION,
+			handler: async () => ({
+				chosen: (await settingsNow()).transport,
+				ready: (await transportNow()) !== undefined,
+				transports: transports.list().map(({ key, provider }) => ({
+					key,
+					label: textOf(provider.label),
+				})),
+			}),
+		});
+
+		ctx.actions.define("chooseTransport", {
+			...declared.chooseTransport,
+			permission: PERMISSION,
+			handler: async ({ key }, { db }) => {
+				if (key !== "" && transports.get(key) === undefined) {
+					return { outcome: "unknown" };
+				}
+				await ctx.settings.global.set({ transport: key });
+				await ctx.audit.write(db, {
+					action: "transport.chosen",
+					subject: key === "" ? "smtp" : key,
+				});
+				return { outcome: "saved" };
 			},
 		});
 
@@ -313,6 +383,7 @@ export default defineServer({
 					warnings: await handleWarnings(
 						form.recipients,
 						ctx.plugins.get("builtin:people"),
+						(key) => recipientTypes.get(key)?.provider,
 					),
 				};
 			},
@@ -345,6 +416,7 @@ export default defineServer({
 				await ensurePurge();
 				const queued = await queueSend(deps(db), {
 					kind: "test",
+					sender: SELF,
 					idempotencyKey: `test:${crypto.randomUUID()}`,
 					to: input.to,
 					subject: m.test_subject(),
@@ -356,50 +428,51 @@ export default defineServer({
 		});
 
 		/**
-		 * The editor's preview and test of a rule mail, for the config on the screen (saved or not). A test goes
-		 * to the signed-in administrator's own address.
+		 * The editor's preview and test of a rule mail, for the config on the screen (saved or not), by those who may
+		 * change the rules of the type. Answers why there is nothing to show, or `undefined`.
 		 */
-		const draftOutcome = async (input: {
-			protocolId: string;
-			locale: string;
-			config: Record<string, unknown>;
-		}) => {
+		const refusalOf = async (input: RulePreviewInput) => {
 			if (!v.safeParse(ruleMailConfigSchema, input.config).success) {
-				return "invalid-config" as const;
+				return m.rule_invalid_config();
 			}
-			if ((await ctx.protocols.get(input.protocolId)) === undefined) {
-				return "not-found" as const;
-			}
-			return undefined;
+			const protocol = await ctx.protocols.get(input.protocolId);
+			return protocol?.typeId === input.typeId
+				? undefined
+				: m.rule_protocol_not_found();
 		};
 
 		ctx.actions.define("previewRule", {
 			...declared.previewRule,
-			permission: PERMISSION,
+			permission: PERMISSION_TYPE,
+			meetingType: "typeId",
 			handler: async (input, { db }) => {
-				const refused = await draftOutcome(input);
-				if (refused !== undefined) return { outcome: refused };
+				const refusal = await refusalOf(input);
+				if (refusal !== undefined) return { notice: refusal };
 				const rendered = await previewRuleMail(deps(db), input);
-				if (rendered === undefined) return { outcome: "no-template" };
-				return {
-					outcome: "ok",
-					subject: rendered.subject,
-					body: rendered.body,
-				};
+				return rendered === undefined
+					? { notice: m.rule_no_template() }
+					: {
+							title: m.rule_preview_subject({ subject: rendered.subject }),
+							text: rendered.body,
+						};
 			},
 		});
 
 		ctx.actions.define("testRule", {
 			...declared.testRule,
-			permission: PERMISSION,
+			permission: PERMISSION_TYPE,
+			meetingType: "typeId",
 			handler: async (input, { actor, db }) => {
-				const refused = await draftOutcome(input);
-				if (refused !== undefined) return { outcome: refused };
-				// A test goes to the signed-in administrator's own address; a call without a user has none.
+				const refusal = await refusalOf(input);
+				if (refusal !== undefined) return { notice: refusal };
+				// A test goes to the own address of whoever asks; a call without a user has none.
 				const user =
 					actor.id === undefined ? undefined : await ctx.users.get(actor.id);
 				if (actor.id === undefined || user === undefined || user.email === "") {
-					return { outcome: "no-address" };
+					return { notice: m.rule_test_no_address() };
+				}
+				if ((await transportNow()) === undefined) {
+					return { notice: m.reason_not_configured() };
 				}
 				await ensurePurge();
 				const sent = await testRuleMail(deps(db), {
@@ -407,15 +480,19 @@ export default defineServer({
 					to: user.email,
 					requestedBy: actor.id,
 				});
-				if (sent === undefined) return { outcome: "no-template" };
-				return { outcome: "queued", deliveryId: sent.deliveryId };
+				return {
+					notice:
+						sent === undefined ? m.rule_no_template() : m.rule_test_queued(),
+				};
 			},
 		});
 
 		// The library API: another plugin sends through it, with a key it names.
-		const api: MailExports = {
-			isConfigured: async () => (await deps().smtp()) !== undefined,
-			sendMail: async (input: SendMailInput) => {
+		return exportsFor((caller): MailExports => ({
+			isConfigured: async () => (await transportNow()) !== undefined,
+			registerTransport: (transport) => transports.register(caller, transport),
+			registerRecipientType: (type) => recipientTypes.register(caller, type),
+			sendMail: async (input) => {
 				requireSystem(ctx, "sendMail");
 				await ensurePurge();
 				if (
@@ -433,8 +510,11 @@ export default defineServer({
 				}));
 				const queued = await queueSend(deps(), {
 					kind: "send",
+					sender: caller,
 					idempotencyKey: `send:${input.idempotencyKey}`,
 					to: input.to,
+					...(input.cc !== undefined ? { cc: input.cc } : {}),
+					...(input.replyTo !== undefined ? { replyTo: input.replyTo } : {}),
 					subject: input.subject,
 					...(input.text !== undefined ? { text: input.text } : {}),
 					...(input.html !== undefined ? { html: input.html } : {}),
@@ -447,7 +527,6 @@ export default defineServer({
 					duplicate: queued.duplicate,
 				};
 			},
-		};
-		return api;
+		}));
 	},
 });

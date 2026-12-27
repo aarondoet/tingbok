@@ -55,14 +55,6 @@
 		"message": "Vorlagen",
 		"description": "Bezeichnung der Einstellung der Besprechungsart mit Betreff und Text je Sprache."
 	},
-	"setting_template_en": {
-		"message": "Englisch",
-		"description": "Überschrift der englischen Vorlagen."
-	},
-	"setting_template_de": {
-		"message": "Deutsch",
-		"description": "Überschrift der deutschen Vorlagen."
-	},
 	"setting_template_subject": {
 		"message": "Betreff",
 		"description": "Bezeichnung der Betreffzeile der Vorlage; Liquid-Variablen sind erlaubt."

@@ -10,6 +10,7 @@ import * as v from "valibot";
 import {
 	HookAbort,
 	type PluginDb,
+	type PluginId,
 	type ServerContext,
 } from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
@@ -18,7 +19,9 @@ import {
 	planRecipients,
 	type OmittedRecipient,
 	type PeopleDirectory,
+	type Plan,
 	type RecipientEntry,
+	type RecipientTypes,
 } from "./recipients.ts";
 import {
 	type AttachmentRef,
@@ -33,16 +36,12 @@ import {
 } from "./templates.ts";
 import {
 	type AccessLevel,
-	DEFAULT_LOCALE,
+	type MailAttachment,
 	type MailBeforeQueue,
 	type MailDelivery,
 	type MailFailed,
 } from "./types.ts";
-import type {
-	MailTransport,
-	OutgoingAttachment,
-	SmtpSettings,
-} from "./transport.ts";
+import type { Sender } from "./transport.ts";
 
 /** A send is tried this many times before it is marked failed; a failed mail can be sent again by hand. */
 export const MAX_ATTEMPTS = 5;
@@ -51,17 +50,19 @@ export const MAX_ATTEMPTS = 5;
 const MAX_ERROR_LENGTH = 500;
 
 /** A file of a new mail, before it is stored. */
-export type NewFile = {
-	filename: string;
-	content: Uint8Array;
-	contentType: string;
-};
+export type NewFile = MailAttachment;
+
+/** The sender of the plugin's own mails: published protocols, rules and test mails. */
+export const SELF: PluginId = "builtin:mail";
 
 /** A mail to queue. A state other than `queued` makes the row final when it is written. */
 export type NewMail = {
 	kind: DeliveryKind;
+	sender: PluginId;
 	idempotencyKey: string;
 	to: string;
+	cc?: string[];
+	replyTo?: string;
 	subject: string;
 	text?: string;
 	html?: string;
@@ -134,9 +135,8 @@ export type MailDeps = {
 	) => Promise<void>;
 	/** Enqueues the send job of a mail, to start at the instant. */
 	enqueue: (deliveryId: string, startAfter: Temporal.Instant) => Promise<void>;
-	/** The configured SMTP server; `undefined` when mail is not configured. */
-	smtp: () => Promise<SmtpSettings | undefined>;
-	transport: (settings: SmtpSettings) => MailTransport;
+	/** What sends the mails: the SMTP server or the chosen plugin's transport; `undefined` when mail is not set up. */
+	transport: () => Promise<Sender | undefined>;
 	/** The global settings the queue reads. */
 	global: () => Promise<{
 		sendsPerMinute: number;
@@ -146,6 +146,8 @@ export type MailDeps = {
 	protocols: ProtocolsLike;
 	/** The people registry, when `builtin:people` is enabled. */
 	people: () => PeopleDirectory | undefined;
+	/** The recipients other plugins registered. */
+	recipientTypes: RecipientTypes;
 	/**
 	 * Runs `mail.before-queue` for a new mail and returns it after the handlers' patches, or the reason of a
 	 * veto. It runs before anything is stored, outside any transaction (its handlers are time-limited).
@@ -166,10 +168,22 @@ export function definePoints(ctx: Pick<ServerContext, "hooks">) {
 			"mail.before-queue",
 			v.object({
 				kind: v.string(),
+				sender: v.string(),
 				to: v.string(),
+				cc: v.optional(v.array(v.string())),
+				replyTo: v.optional(v.string()),
 				subject: v.string(),
 				text: v.optional(v.string()),
 				html: v.optional(v.string()),
+				attachments: v.optional(
+					v.array(
+						v.object({
+							filename: v.string(),
+							content: v.instance(Uint8Array),
+							contentType: v.string(),
+						}),
+					),
+				),
 				locale: v.optional(v.string()),
 				protocolId: v.optional(v.string()),
 				typeId: v.optional(v.string()),
@@ -181,6 +195,7 @@ export function definePoints(ctx: Pick<ServerContext, "hooks">) {
 			v.object({
 				deliveryId: v.string(),
 				kind: v.string(),
+				sender: v.optional(v.string()),
 				protocolId: v.optional(v.string()),
 				typeId: v.optional(v.string()),
 				personId: v.optional(v.string()),
@@ -191,6 +206,7 @@ export function definePoints(ctx: Pick<ServerContext, "hooks">) {
 			v.object({
 				deliveryId: v.string(),
 				kind: v.string(),
+				sender: v.optional(v.string()),
 				protocolId: v.optional(v.string()),
 				typeId: v.optional(v.string()),
 				personId: v.optional(v.string()),
@@ -257,10 +273,14 @@ export function mailHooks(
 function beforeQueuePayload(mail: NewMail): MailBeforeQueue {
 	return {
 		kind: mail.kind,
+		sender: mail.sender,
 		to: mail.to,
+		cc: mail.cc,
+		replyTo: mail.replyTo,
 		subject: mail.subject,
 		text: mail.text,
 		html: mail.html,
+		attachments: mail.files,
 		locale: mail.locale,
 		protocolId: mail.protocolId,
 		typeId: mail.typeId,
@@ -273,18 +293,19 @@ function deliveryEvent(row: Row): MailDelivery {
 	return {
 		deliveryId: row.id,
 		kind: row.kind,
+		sender: (row.sender as PluginId | null) ?? undefined,
 		protocolId: row.protocolId ?? undefined,
 		typeId: row.typeId ?? undefined,
 		personId: row.personId ?? undefined,
 	};
 }
 
-/** Thrown when a mail is queued or sent while no SMTP server is configured. */
+/** Thrown when a mail is queued or sent while mail is not set up. */
 export class MailNotConfiguredError extends Error {
 	override name = "MailNotConfiguredError";
 	constructor() {
 		super(
-			"Mail is not configured: the SMTP server or the sender address is missing",
+			"Mail is not configured: the SMTP server or the sender address is missing, or the plugin that sends the mails does not run or lacks its settings",
 		);
 	}
 }
@@ -316,6 +337,30 @@ function errorText(error: unknown): string {
 		.filter((part) => part !== "" && part !== "Error")
 		.join(": ")
 		.slice(0, MAX_ERROR_LENGTH);
+}
+
+/** An address as it is stored and sent to. Throws for text that is none. */
+function addressOf(typed: string, refusal: string): string {
+	const parsed = parseTarget(typed);
+	if (parsed?.kind !== "address") throw new MailInputError(refusal);
+	return parsed.address;
+}
+
+/** The checked addresses of a mail: each address gets it once. */
+function addressesOf(
+	mail: { to: string; cc?: string[]; replyTo?: string },
+	refusal: string,
+) {
+	const to = addressOf(mail.to, refusal);
+	const cc = new Set(mail.cc?.map((address) => addressOf(address, refusal)));
+	cc.delete(to);
+	return {
+		to,
+		...(cc.size > 0 ? { cc: [...cc] } : {}),
+		...(mail.replyTo !== undefined
+			? { replyTo: addressOf(mail.replyTo, refusal) }
+			: {}),
+	};
 }
 
 /** The state a row is written in, and whether it still needs a send. */
@@ -352,15 +397,18 @@ export async function queueMails(
 			continue;
 		}
 		// Only a mail that will be sent needs an address; an omitted or failed row keeps the recipient as written.
-		if (
-			mail.state === "queued" &&
-			parseTarget(decided.to)?.kind !== "address"
-		) {
-			throw new MailInputError(
-				"A plugin set a recipient that is not an email address",
-			);
-		}
-		accepted.push({ mail, content: decided });
+		const content =
+			mail.state === "queued"
+				? {
+						...decided,
+						cc: undefined,
+						...addressesOf(
+							decided,
+							"A plugin set a recipient that is not an email address",
+						),
+					}
+				: decided;
+		accepted.push({ mail, content });
 	}
 
 	const rows: (typeof delivery.$inferInsert)[] = [];
@@ -368,7 +416,7 @@ export async function queueMails(
 		const id = deps.newId();
 		const state = mail.state;
 		const attachments: AttachmentRef[] = [];
-		for (const [index, file] of (mail.files ?? []).entries()) {
+		for (const [index, file] of (content.attachments ?? []).entries()) {
 			const key = `mail/${id}/${index}`;
 			await deps.storage.put(key, file.content, {
 				contentType: file.contentType,
@@ -386,7 +434,10 @@ export async function queueMails(
 			idempotencyKey: mail.idempotencyKey,
 			kind: mail.kind,
 			state,
+			sender: mail.sender,
 			toAddress: content.to,
+			cc: content.cc ?? null,
+			replyTo: content.replyTo ?? null,
 			subject: content.subject,
 			bodyText: keepsBody ? (content.text ?? null) : null,
 			bodyHtml: keepsBody ? (content.html ?? null) : null,
@@ -420,7 +471,9 @@ export async function queueMails(
 					subject: inserted.id,
 					data: {
 						kind: row.kind,
+						sender: row.sender,
 						to: row.toAddress,
+						...(row.cc ? { cc: row.cc } : {}),
 						protocolId: row.protocolId,
 						access: row.access,
 					},
@@ -433,6 +486,7 @@ export async function queueMails(
 					subject: mail.kind,
 					data: {
 						kind: mail.kind,
+						sender: mail.sender,
 						to: mail.to,
 						protocolId: mail.protocolId,
 						typeId: mail.typeId,
@@ -517,8 +571,8 @@ export async function purgeExpired(deps: MailDeps): Promise<number> {
 async function readFiles(
 	deps: MailDeps,
 	refs: readonly AttachmentRef[],
-): Promise<OutgoingAttachment[]> {
-	const files: OutgoingAttachment[] = [];
+): Promise<MailAttachment[]> {
+	const files: MailAttachment[] = [];
 	for (const ref of refs) {
 		const content = await deps.storage.get(ref.key);
 		if (content === undefined) {
@@ -653,11 +707,14 @@ export async function sendQueued(
 	if (claimed === undefined) return;
 
 	try {
-		const settings = await deps.smtp();
-		if (settings === undefined) throw new MailNotConfiguredError();
+		const transport = await deps.transport();
+		if (transport === undefined) throw new MailNotConfiguredError();
 		const attachments = await readFiles(deps, claimed.attachments ?? []);
-		await deps.transport(settings).send({
+		await transport.send({
+			deliveryId: claimed.id,
 			to: claimed.toAddress,
+			cc: claimed.cc ?? [],
+			...(claimed.replyTo !== null ? { replyTo: claimed.replyTo } : {}),
 			subject: claimed.subject,
 			...(claimed.bodyText !== null ? { text: claimed.bodyText } : {}),
 			...(claimed.bodyHtml !== null ? { html: claimed.bodyHtml } : {}),
@@ -678,8 +735,11 @@ export async function queueSend(
 	deps: MailDeps,
 	input: {
 		kind: "send" | "test";
+		sender: PluginId;
 		idempotencyKey: string;
 		to: string;
+		cc?: string[];
+		replyTo?: string;
 		subject: string;
 		text?: string;
 		html?: string;
@@ -688,22 +748,22 @@ export async function queueSend(
 		requestedBy?: string;
 	},
 ): Promise<{ deliveryId: string; state: DeliveryState; duplicate: boolean }> {
-	if (parseTarget(input.to)?.kind !== "address") {
-		throw new MailInputError("The recipient is not an email address");
-	}
+	const addresses = addressesOf(input, "The recipient is not an email address");
 	if (input.subject.trim() === "") {
 		throw new MailInputError("A mail needs a subject");
 	}
 	if (input.text === undefined && input.html === undefined) {
 		throw new MailInputError("A mail needs a text or an HTML body");
 	}
-	if ((await deps.smtp()) === undefined) throw new MailNotConfiguredError();
+	if ((await deps.transport()) === undefined)
+		throw new MailNotConfiguredError();
 	const [row] = await queueMails(deps, [
 		{
 			kind: input.kind,
+			sender: input.sender,
 			state: "queued",
 			idempotencyKey: input.idempotencyKey,
-			to: input.to.trim().toLowerCase(),
+			...addresses,
 			subject: input.subject.trim(),
 			...(input.text !== undefined ? { text: input.text } : {}),
 			...(input.html !== undefined ? { html: input.html } : {}),
@@ -766,15 +826,16 @@ export async function fanOutPublication(
 	const config = await deps.typeConfig(input.typeId);
 	if (config.recipients.length === 0) return;
 
-	const plan = await planRecipients(
-		config.recipients,
-		deps.people(),
-		DEFAULT_LOCALE,
-	);
+	const plan = await planRecipients(config.recipients, {
+		people: deps.people(),
+		types: deps.recipientTypes,
+		protocol: { protocolId: protocol.id, typeId: input.typeId },
+	});
 	const publishedAt = isoOf(protocol.publishedAt);
 	const typeName = (await deps.protocols.getType(input.typeId))?.name ?? "";
 	const base = {
 		kind: "publish" as const,
+		sender: SELF,
 		protocolId: protocol.id,
 		typeId: input.typeId,
 		publishedAt,
@@ -880,6 +941,17 @@ export async function fanOutPublication(
 
 	const rows = await queueMails(deps, mails);
 	await dispatch(deps, rows);
+	reportFailures(plan);
+}
+
+/**
+ * Throws when a plugin failed to name its recipients. The event that led here is then delivered again; the mails that
+ * are queued already keep their keys and are not sent twice.
+ */
+export function reportFailures({ failures }: Pick<Plan, "failures">): void {
+	if (failures.length > 0) {
+		throw new AggregateError(failures, "A plugin could not name recipients");
+	}
 }
 
 /**
@@ -931,7 +1003,10 @@ export type DeliveryView = {
 	id: string;
 	kind: DeliveryKind;
 	state: DeliveryState;
+	/** The plugin that sent it. */
+	sender?: string;
 	to: string;
+	cc: string[];
 	subject: string;
 	attempts: number;
 	lastError?: string;
@@ -959,7 +1034,9 @@ export async function listDeliveries(
 		id: row.id,
 		kind: row.kind as DeliveryKind,
 		state: row.state as DeliveryState,
+		...(row.sender !== null ? { sender: row.sender } : {}),
 		to: row.toAddress,
+		cc: row.cc ?? [],
 		subject: row.subject,
 		attempts: row.attempts,
 		...(row.lastError !== null ? { lastError: row.lastError } : {}),

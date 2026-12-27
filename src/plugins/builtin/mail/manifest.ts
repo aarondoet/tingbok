@@ -1,4 +1,4 @@
-import { definePlugin } from "@tingbok/plugin-sdk";
+import { definePlugin, perLanguage } from "@tingbok/plugin-sdk";
 import * as v from "valibot";
 import { m } from "./i18n.gen.js";
 import { canRender } from "./template-check.ts";
@@ -6,6 +6,7 @@ import {
 	ACCESS_LEVELS,
 	MAX_RETENTION_DAYS,
 	MAX_SENDS_PER_MINUTE,
+	MAX_TARGET,
 	SECURITY_MODES,
 } from "./types.ts";
 
@@ -45,8 +46,13 @@ export const smtpSettings = v.object({
 	),
 });
 
-/** The global settings: the SMTP server, the send limit and the delivery log's retention. */
+/** The global settings: what sends the mails, the SMTP server, the send limit and the delivery log's retention. */
 export const globalSettings = v.object({
+	/** The key of the plugin transport that sends the mails, chosen in the panel; empty for the SMTP server. */
+	transport: v.optional(
+		v.pipe(v.string(), v.maxLength(200), v.metadata({ custom: true })),
+		"",
+	),
 	smtp: v.optional(smtpSettings, {}),
 	sendsPerMinute: v.pipe(
 		v.optional(
@@ -75,12 +81,17 @@ export const globalSettings = v.object({
 });
 
 /**
- * One recipient entry: an email address or a `@handle` of a person or people group, and the version it
- * receives. Read when the protocol is published; a target that cannot be read is logged, not sent.
+ * One recipient entry: an email address, a `@handle` of a person or people group or the recipients another plugin
+ * finds (`recipients.ts`), and the version they receive. Read when the protocol is published; a target that cannot be read is logged, not sent.
  */
 export const recipientRow = v.object({
 	target: v.pipe(
-		v.pipe(v.string(), v.trim(), v.maxLength(320)),
+		v.pipe(
+			v.string(),
+			v.trim(),
+			v.maxLength(MAX_TARGET),
+			v.metadata({ widget: "builtin:mail/recipient" }),
+		),
 		v.title("plugin_builtin_mail_setting_recipient_target"),
 	),
 	access: v.pipe(
@@ -102,52 +113,37 @@ export const template = v.object({
 	),
 });
 
-/** Whether a template is complete: its subject and its body are both filled. */
-function isComplete(
-	candidate: { subject: string; body: string } | undefined,
-): boolean {
-	return (
-		candidate !== undefined && candidate.subject !== "" && candidate.body !== ""
-	);
-}
-
-/** The templates of a type or a rule: each language optional, one complete language required where mails go. */
+/** The templates of a type or a rule: every language is optional, one complete one is required where mails go. */
 const templatesSetting = v.pipe(
-	v.optional(
-		v.object({
-			en: v.pipe(
-				v.optional(template),
-				v.title("plugin_builtin_mail_setting_template_en"),
-			),
-			de: v.pipe(
-				v.optional(template),
-				v.title("plugin_builtin_mail_setting_template_de"),
-			),
-		}),
-		{},
-	),
+	v.optional(perLanguage(template), {}),
 	v.title("plugin_builtin_mail_setting_templates"),
 );
 
 /** Whether some language has a complete template (the requirement of a type or rule with recipients). */
-export function hasCompleteTemplate(templates: {
-	en?: { subject: string; body: string };
-	de?: { subject: string; body: string };
-}): boolean {
-	return [templates.en, templates.de].some(isComplete);
+export function hasCompleteTemplate(
+	templates: Readonly<Record<string, { subject: string; body: string }>>,
+): boolean {
+	return Object.values(templates).some(
+		({ subject, body }) => subject !== "" && body !== "",
+	);
 }
 
-/** One target of an invitation or lock notice: an address or a `@handle`. Invitations go out to the public version only. */
+/** One target of an invitation or lock notice, like that of a recipient entry. Invitations go out to the public version only. */
 export const ruleRecipient = v.object({
 	target: v.pipe(
-		v.pipe(v.string(), v.trim(), v.maxLength(320)),
+		v.pipe(
+			v.string(),
+			v.trim(),
+			v.maxLength(MAX_TARGET),
+			v.metadata({ widget: "builtin:mail/recipient" }),
+		),
 		v.title("plugin_builtin_mail_setting_recipient_target"),
 	),
 });
 
 /**
  * The config an invitation or a lock notice stores with its rule: the recipients and the templates. A rule with
- * recipients needs one complete template, in English or German, like a meeting type's publish mailing. A template that
+ * recipients needs one complete template, in any language, like a meeting type's publish mailing. A template that
  * cannot be rendered is refused on the server, because it would stop the mails to every recipient.
  */
 export const ruleMailConfig = v.pipe(
@@ -162,7 +158,7 @@ export const ruleMailConfig = v.pipe(
 		v.check(
 			(value) =>
 				value.recipients.length === 0 || hasCompleteTemplate(value.templates),
-			"A rule with recipients needs one complete template: a subject and a body in English or German.",
+			"A rule with recipients needs one complete template: a subject and a body in one language.",
 		),
 		["templates"],
 	),
@@ -197,7 +193,7 @@ export const typeSettings = v.pipe(
 		v.check(
 			(value) =>
 				value.recipients.length === 0 || hasCompleteTemplate(value.templates),
-			"A type with recipients needs one complete template: a subject and a body in English or German.",
+			"A type with recipients needs one complete template: a subject and a body in one language.",
 		),
 		["templates"],
 	),
@@ -205,7 +201,7 @@ export const typeSettings = v.pipe(
 
 export default definePlugin({
 	id: "builtin:mail",
-	version: "0.6.1",
+	version: "0.7.0",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,
@@ -227,6 +223,13 @@ export default definePlugin({
 			rule: { admin: true },
 			label: m.permission_manage,
 		},
+		{
+			// What the forms of a meeting type offer: names only, never an address.
+			id: "builtin:mail.recipient-types",
+			scope: "global",
+			rule: { authenticated: true },
+			label: m.permission_recipient_types,
+		},
 	],
 	settings: {
 		global: globalSettings,
@@ -237,11 +240,15 @@ export default definePlugin({
 			id: INVITATION_ACTION,
 			label: m.rule_action_invitation,
 			config: ruleMailConfig,
+			preview: "previewRule",
+			test: "testRule",
 		},
 		{
 			id: LOCK_NOTICE_ACTION,
 			label: m.rule_action_lock_notice,
 			config: ruleMailConfig,
+			preview: "previewRule",
+			test: "testRule",
 		},
 	],
 	docs: { dir: "docs" },

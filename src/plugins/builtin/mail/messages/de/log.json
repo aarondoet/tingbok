@@ -52,8 +52,8 @@
 		"description": "Erläuterung im Versandprotokoll, wenn das gespeicherte PDF fehlt."
 	},
 	"reason_not_configured": {
-		"message": "E-Mail ist nicht eingerichtet: der SMTP-Server oder die Absenderadresse fehlt.",
-		"description": "Fehler im Versandprotokoll, wenn eine E-Mail ansteht, aber kein SMTP-Server gesetzt ist."
+		"message": "Der Mailversand ist nicht eingerichtet, oder das versendende Plugin ist ausgeschaltet.",
+		"description": "Shown when a mail is due or a test is asked for but nothing can send it."
 	},
 	"log_title": {
 		"message": "Versandprotokoll",
@@ -106,5 +106,34 @@
 	"export_requested": {
 		"message": "Mail an eine andere Person, veranlasst am {$at :datetime}",
 		"description": "A heading in the summary of a person export."
-	}
+	},
+	"reason_unknown_type": {
+		"message": "Kein aktives Plugin kennt diese Empfänger.",
+		"description": "Explanation in the delivery log for recipients that another plugin would find."
+	},
+	"log_column_sender": {
+		"message": "Gesendet von",
+		"description": "Column heading: the ID of the plugin that sent the mail."
+	},
+	"log_cc": {
+		"message": "Kopie an {$addresses}",
+		"description": "Under the recipient in the delivery log. {$addresses} is a list of email addresses."
+	},
+	"transport_title": {
+		"message": "Mailversand",
+		"description": "Heading of the choice of what sends the mails."
+	},
+	"transport_choice": {
+		"message": "Senden über",
+		"description": "Label of the choice of what sends the mails: the SMTP server or a plugin's service."
+	},
+	"transport_hint": "Gilt für alle Mails dieser Instanz. Die Einstellungen des Dienstes stehen bei seinem Plugin.",
+	"transport_smtp": "SMTP-Server",
+	"transport_missing": {
+		"message": "{$transport} (nicht verfügbar)",
+		"description": "The chosen service while its plugin is off. {$transport} is its technical name."
+	},
+	"transport_not_ready": "Im Moment können keine Mails gesendet werden: Die Einstellungen des gewählten Wegs sind unvollständig, oder sein Plugin ist ausgeschaltet. Wartende Mails werden erneut versucht und dann als fehlgeschlagen markiert.",
+	"transport_saved": "Die Auswahl wurde gespeichert.",
+	"transport_failed": "Die Auswahl konnte nicht gespeichert werden."
 }

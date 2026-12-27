@@ -52,8 +52,8 @@
 		"description": "Explanation in the delivery log when the stored PDF is missing."
 	},
 	"reason_not_configured": {
-		"message": "Mail is not configured: the SMTP server or the sender address is missing.",
-		"description": "Error in the delivery log when a mail is due but no SMTP server is set."
+		"message": "Mail is not set up, or the plugin that sends it is off.",
+		"description": "Shown when a mail is due or a test is asked for but nothing can send it."
 	},
 	"log_title": {
 		"message": "Mail delivery log",
@@ -106,5 +106,34 @@
 	"export_requested": {
 		"message": "Mail to someone else, asked for on {$at :datetime}",
 		"description": "A heading in the summary of a person export."
-	}
+	},
+	"reason_unknown_type": {
+		"message": "No enabled plugin has these recipients.",
+		"description": "Explanation in the delivery log for recipients that another plugin would find."
+	},
+	"log_column_sender": {
+		"message": "Sent by",
+		"description": "Column heading: the ID of the plugin that sent the mail."
+	},
+	"log_cc": {
+		"message": "Copy to {$addresses}",
+		"description": "Under the recipient in the delivery log. {$addresses} is a list of email addresses."
+	},
+	"transport_title": {
+		"message": "Sending mail",
+		"description": "Heading of the choice of what sends the mails."
+	},
+	"transport_choice": {
+		"message": "Send through",
+		"description": "Label of the choice of what sends the mails: the SMTP server or a plugin's service."
+	},
+	"transport_hint": "Applies to every mail of this instance. The service has its own settings with its plugin.",
+	"transport_smtp": "SMTP server",
+	"transport_missing": {
+		"message": "{$transport} (not available)",
+		"description": "The chosen service while its plugin is off. {$transport} is its technical name."
+	},
+	"transport_not_ready": "No mail can be sent now: the settings of the chosen way are incomplete, or its plugin is off. Waiting mails are tried again and then marked as failed.",
+	"transport_saved": "The choice was saved.",
+	"transport_failed": "The choice could not be saved."
 }

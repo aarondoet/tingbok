@@ -55,14 +55,6 @@
 		"message": "Templates",
 		"description": "Title of the meeting type setting that holds the subject and body templates per language."
 	},
-	"setting_template_en": {
-		"message": "English",
-		"description": "Title of the group of templates in English."
-	},
-	"setting_template_de": {
-		"message": "German",
-		"description": "Title of the group of templates in German."
-	},
 	"setting_template_subject": {
 		"message": "Subject",
 		"description": "Title of the template's subject line; Liquid variables are allowed."

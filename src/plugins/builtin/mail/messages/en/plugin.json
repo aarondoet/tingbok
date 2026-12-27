@@ -12,5 +12,21 @@
 	"rule_action_lock_notice": {
 		"message": "Agenda lock notice",
 		"description": "Title of the rule action that tells the recipients that a meeting's agenda is locked."
-	}
+	},
+	"permission_recipient_types": {
+		"message": "See which kinds of mail recipients there are",
+		"description": "Label of the permission to list the kinds of recipients that plugins add, without any address."
+	},
+	"rule_invalid_config": {
+		"message": "The settings do not fit the action. Save the rules to see the problem.",
+		"description": "Shown when a rule mail cannot be previewed or tested."
+	},
+	"rule_protocol_not_found": "The protocol was not found.",
+	"rule_no_template": "No language has a complete template yet.",
+	"rule_preview_subject": {
+		"message": "Subject: {$subject}",
+		"description": "The first line of the preview of a rule mail."
+	},
+	"rule_test_queued": "The test mail is queued and will arrive shortly.",
+	"rule_test_no_address": "Your account has no email address for a test."
 }

@@ -5,7 +5,7 @@
  */
 import nodemailer from "nodemailer";
 import type SMTPTransport from "nodemailer/lib/smtp-transport/index.js";
-import type { SECURITY_MODES } from "./types.ts";
+import type { MailTransport, SECURITY_MODES } from "./types.ts";
 
 export type SmtpSettings = {
 	host: string;
@@ -32,25 +32,8 @@ export function smtpSettingsOf(smtp: SmtpSettings): SmtpSettings | undefined {
 	};
 }
 
-/** A file of a mail, already read from storage. */
-export type OutgoingAttachment = {
-	filename: string;
-	content: Uint8Array;
-	contentType: string;
-};
-
-export type OutgoingMail = {
-	to: string;
-	subject: string;
-	text?: string;
-	html?: string;
-	attachments: OutgoingAttachment[];
-};
-
-/** Sends one mail; resolves once the mail server accepted it, and rejects with the reason otherwise. */
-export interface MailTransport {
-	send(mail: OutgoingMail): Promise<void>;
-}
+/** What sends the mails of the instance: SMTP, or the transport of a plugin. */
+export type Sender = Pick<MailTransport, "send">;
 
 /** Creates a nodemailer transporter for the options (a seam for tests). */
 export type TransporterFactory = (options: SMTPTransport.Options) => {
@@ -62,7 +45,7 @@ export type TransporterFactory = (options: SMTPTransport.Options) => {
 export function smtpTransport(
 	settings: SmtpSettings,
 	create: TransporterFactory = nodemailer.createTransport,
-): MailTransport {
+): Sender {
 	return {
 		send: async (mail) => {
 			const transporter = create({
@@ -83,6 +66,8 @@ export function smtpTransport(
 				await transporter.sendMail({
 					from: settings.from,
 					to: mail.to,
+					...(mail.cc.length > 0 ? { cc: mail.cc } : {}),
+					...(mail.replyTo !== undefined ? { replyTo: mail.replyTo } : {}),
 					subject: mail.subject,
 					...(mail.text !== undefined ? { text: mail.text } : {}),
 					...(mail.html !== undefined ? { html: mail.html } : {}),

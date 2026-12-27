@@ -41,5 +41,21 @@
 	"type_warning_people_off": {
 		"message": "{$target} gets no mail while the People plugin is disabled.",
 		"description": "Warning after saving. {$target} is the handle as entered."
+	},
+	"type_recipient_kind": {
+		"message": "Kind of recipient {$number}",
+		"description": "Label of the choice between a typed address or handle and the recipients of a plugin. {$number} is the place of the line."
+	},
+	"recipient_kind": {
+		"message": "Kind of recipient",
+		"description": "Label of the choice between a typed address or handle and the recipients of a plugin."
+	},
+	"recipient_kind_typed": {
+		"message": "Address or @handle",
+		"description": "The choice that lets the recipient be typed."
+	},
+	"type_warning_unknown_type": {
+		"message": "{$target}: nobody gets mail for this entry while no enabled plugin has these recipients.",
+		"description": "Warning after saving. {$target} is the technical name of the recipients."
 	}
 }
