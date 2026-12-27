@@ -34,6 +34,9 @@
 		</strong>
 		<Badge color={statusColour(data.status)}>{statusLabel(data.status)}</Badge>
 	</p>
+	{#if data.rationale}
+		<p>{m.rationale({ text: data.rationale })}</p>
+	{/if}
 	{#if body.trim()}
 		<p class="whitespace-pre-wrap">{body.trim()}</p>
 	{/if}

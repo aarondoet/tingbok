@@ -4,6 +4,7 @@
 -->
 <script lang="ts">
 	import {
+		Slot,
 		usePluginAccess,
 		usePluginActions,
 	} from "@tingbok/plugin-sdk/client";
@@ -26,12 +27,14 @@
 		type Casting,
 		MOTION_ID,
 		PLACEHOLDER,
+		RATIONALE_MAX,
 		STATUSES,
 	} from "./block.ts";
 	import CategoryLine from "./CategoryLine.svelte";
 	import { m } from "./i18n.gen.js";
 	import {
 		reasonText,
+		refusalText,
 		statusColour,
 		statusLabel,
 		votesText,
@@ -64,7 +67,8 @@
 
 	let card = $state.raw<CardDto | undefined>();
 	let failed = $state(false);
-	let refused = $state(false);
+	/** Why the last write was refused. */
+	let refused = $state("");
 	let busy = $state(false);
 
 	const blank = () => ({
@@ -72,6 +76,7 @@
 		against: "",
 		abstain: "",
 		status: "",
+		rationale: "",
 		time: "",
 		weightedVotes: "",
 		casting: "",
@@ -96,6 +101,7 @@
 			next.abstain = String(found.tally.abstain);
 		}
 		next.status = found.status ?? "open";
+		next.rationale = found.rationale ?? "";
 		next.time = found.time ?? "";
 		next.weightedVotes = found.weightedVotes ?? "";
 		next.casting = found.casting ?? "";
@@ -134,12 +140,12 @@
 
 	async function write(run: () => Promise<unknown>) {
 		busy = true;
-		refused = false;
+		refused = "";
 		try {
 			await run();
 			await load(JSON.parse(asked));
-		} catch {
-			refused = true;
+		} catch (thrown) {
+			refused = refusalText(thrown, m.write_refused());
 		} finally {
 			busy = false;
 		}
@@ -155,8 +161,16 @@
 		const values = (list: ComboboxOption[]) => list.map((entry) => entry.value);
 		const proposers = values($state.snapshot(form.proposers));
 		// An emptied field removes its value from the block.
-		const optional = (key: "time" | "weightedVotes") =>
+		const optional = (key: "time" | "weightedVotes" | "rationale") =>
 			form[key] === filled[key] ? {} : { [key]: form[key].trim() || null };
+		// A rationale goes with its status, so another status needs it again, and an open motion has none.
+		const rationaleChange = () => {
+			if (form.status === "open") return {};
+			const rationale = form.rationale.trim();
+			return form.status !== filled.status && rationale !== ""
+				? { rationale }
+				: optional("rationale");
+		};
 		void write(() =>
 			actions.record({
 				protocolId,
@@ -164,6 +178,7 @@
 				...(changedVotes ? { votes } : {}),
 				...optional("time"),
 				...optional("weightedVotes"),
+				...rationaleChange(),
 				...(form.casting === filled.casting
 					? {}
 					: { casting: (form.casting || null) as Casting | null }),
@@ -197,6 +212,9 @@
 			</Badge>
 		{/if}
 	</p>
+	{#if card?.rationale}
+		<p>{m.rationale({ text: card.rationale })}</p>
+	{/if}
 	{#if body.trim()}
 		<p class="whitespace-pre-wrap">{body}</p>
 	{/if}
@@ -242,15 +260,20 @@
 						</Button>
 					{/if}
 				</p>
-				{#if card.outcome.belowQuorum}
+				{#if "belowQuorum" in card.outcome}
 					<Alert kind="warning">{m.below_quorum()}</Alert>
 				{/if}
+				{#if "note" in card.outcome}
+					<p>{m.rationale({ text: card.outcome.note! })}</p>
+				{/if}
+			{:else if "custom" in card.outcome}
+				<p>{card.outcome.note ?? m.outcome_open()}</p>
 			{:else}
 				<p>{reasonText(card.outcome.reason)}</p>
 			{/if}
 		{/if}
 		{#if refused}
-			<Alert kind="danger">{m.write_refused()}</Alert>
+			<Alert kind="danger">{refused}</Alert>
 		{/if}
 		{#if !id}
 			<p>{m.number_at_save()}</p>
@@ -321,6 +344,11 @@
 							</Field>
 						{/if}
 					</div>
+					{#if form.status !== "open"}
+						<Field label={m.rationale_label()} hint={m.rationale_hint()}>
+							<Input bind:value={form.rationale} maxlength={RATIONALE_MAX} />
+						</Field>
+					{/if}
 					{#if PersonPicker && card.people}
 						<Field label={m.proposers_label()}>
 							<PersonPicker
@@ -334,5 +362,9 @@
 				</form>
 			</Details>
 		{/if}
+		<Slot
+			name="builtin:motions/motion.card"
+			props={{ protocolId, ...(id === undefined ? {} : { motionId: id }) }}
+		/>
 	{/if}
 </section>
