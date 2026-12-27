@@ -1,13 +1,11 @@
 import { defineServer } from "@tingbok/plugin-sdk";
 import type { Temporal } from "@tingbok/plugin-sdk/time";
 import * as v from "valibot";
+import { declared } from "./actions.js";
 import { NOTE_LANG, NOTE_TAKEN, type NoteViewData } from "./block.js";
 import { m } from "./i18n.gen.js";
 import type { SurfaceLintData } from "./lint.js";
 import manifest from "./manifest.js";
-
-const saveInput = v.object({ note: v.pipe(v.string(), v.minLength(1)) });
-const saveOutput = v.object({ note: v.string() });
 
 /** Minutes from another system; `key` is its name for the meeting. */
 type Minutes = {
@@ -25,20 +23,22 @@ async function digestOf(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
 
 export default defineServer({
 	manifest,
-	actions: { save: { input: saveInput, output: saveOutput } },
+	actions: declared,
 	setup: ({
 		actions,
 		asSystem,
 		attachments,
 		db,
 		hooks,
+		live,
+		permissions,
 		protocols,
 		routes,
 		rules,
 		storage,
 		views,
 	}) => {
-		const saved = hooks.defineHook("saved", saveInput);
+		const saved = hooks.defineHook("saved", declared.save.input);
 		hooks.before("auth.login", () => {});
 		hooks.before("plugin.disable", () => {});
 		hooks.collect("export.pdf.section", ({ locale }) => [
@@ -52,13 +52,23 @@ export default defineServer({
 			data: { renamed: { kim: "lee" } } satisfies SurfaceLintData,
 		}));
 		actions.define("save", {
-			input: saveInput,
-			output: saveOutput,
+			...declared.save,
 			permission: "example:surface.use",
 			handler: async ({ note }) => {
 				await db.transaction((tx) => hooks.run(saved, { note }, { tx }));
 				return { note };
 			},
+		});
+		actions.define("waiting", {
+			...declared.waiting,
+			permission: "example:surface.use",
+			handler: async () => ({
+				messages: (await storage.list({ prefix: "inbox/" })).length,
+			}),
+		});
+		live.define("inbox", {
+			params: v.object({}),
+			allow: () => permissions.allows({ permission: "example:surface.use" }),
 		});
 		routes.add({
 			method: "POST",
@@ -104,6 +114,7 @@ export default defineServer({
 					return new Response(null, { status: 401 });
 				}
 				await storage.put(`inbox/${query.get("id")}`, bytes);
+				await db.transaction((tx) => live.notify(tx, "inbox", {}));
 				return undefined;
 			},
 		});

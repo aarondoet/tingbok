@@ -10,5 +10,6 @@
 	"trigger_note_taken": "A note is taken",
 	"trigger_word": "Only for notes with this word",
 	"renamed_author": "{$name} signs with this name now",
-	"use_new_name": "Use the new name"
+	"use_new_name": "Use the new name",
+	"waiting": ".input {$count :integer}\n.match $count\n0 {{No messages}}\none {{One message}}\n* {{{$count} messages}}"
 }
