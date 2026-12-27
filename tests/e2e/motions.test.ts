@@ -102,6 +102,13 @@ test("a motion gets its outcome, is listed, has a page of its own and a stored s
 	await expect(
 		card.locator("span").filter({ hasText: /^Accepted$/ }),
 	).toBeVisible();
+	await card.getByText("Record vote").click();
+	await card
+		.getByRole("textbox", { name: "Reason" })
+		.fill("More than half were needed.");
+	await card.getByRole("button", { name: "Save vote" }).click();
+	const reason = "Reason: More than half were needed.";
+	await expect(card.getByText(reason)).toBeVisible();
 	const number = (await card.getByRole("link").first().innerText()).replace(
 		"Motion ",
 		"",
@@ -135,6 +142,7 @@ test("a motion gets its outcome, is listed, has a page of its own and a stored s
 		await gotoHydrated(`/x/builtin/motions/${number}`);
 		await expect(sheet).toBeVisible({ timeout: 2_000 });
 	}).toPass({ timeout: 60_000 });
+	await expect(main.getByText(reason)).toBeVisible();
 	await expect(
 		page.getByRole("heading", { level: 2, name: "Appearances" }),
 	).toBeVisible();
