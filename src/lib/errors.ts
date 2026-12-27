@@ -63,7 +63,7 @@ export const ERROR_STATUS = {
 export type ErrorCode = keyof typeof ERROR_STATUS;
 
 /** The message for each typed error. */
-export const errorMessages: Record<ErrorCode, () => string> = {
+export const errorMessages: Record<ErrorCode, typeof m.error_code_forbidden> = {
 	"invalid-input": m.error_code_invalid_input,
 	unauthenticated: m.error_code_unauthenticated,
 	forbidden: m.error_code_forbidden,

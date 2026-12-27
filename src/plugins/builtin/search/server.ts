@@ -287,7 +287,7 @@ export default defineServer({
 		// -- Protocols, attachments and their indexing ----------------------------------------
 
 		const protocolJob = async (protocolId: string) => {
-			const loaded = await loadProtocol(ctx.protocols, protocolId);
+			const loaded = await loadProtocol(ctx, protocolId);
 			const language =
 				loaded === undefined
 					? undefined

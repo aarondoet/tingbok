@@ -10,6 +10,8 @@ import { handleRequests } from "#lib/server/requests.ts";
 import { handleSeo } from "#lib/server/seo/handle.ts";
 import { handleSecurityHeaders } from "#lib/server/http/security-headers.ts";
 import { handleConditional } from "#lib/server/seo/etag.ts";
+import { originCheck } from "#lib/server/http/origin.ts";
+import { takesWithoutOrigin } from "#lib/plugin-runtime/routes.ts";
 import { startBus } from "#lib/server/bus/index.ts";
 import { startDatabase } from "#lib/server/db/index.ts";
 import { startStorage } from "#lib/server/storage/index.ts";
@@ -71,6 +73,14 @@ export const init: ServerInit = async () => {
 	logger.info({ workers: config.workers.mode }, "Instance started");
 };
 
+/** Posts of forms come from the app's own pages; a plugin's route without a sign-in also takes those of servers. */
+const handleOrigin = originCheck({
+	enabled: !import.meta.env.DEV,
+	takesWithoutOrigin: ({ route, params, request }) =>
+		route.id === "/api/v1/plugins/[...path]" &&
+		takesWithoutOrigin(registrations, params.path!, request.method),
+});
+
 /**
  * Request handling. The request context comes first, so every line of the request names it; the
  * locale strategy runs after the session is loaded (authentication).
@@ -81,6 +91,7 @@ export const handle: Handle = sequence(
 	handleRequests,
 	handleSeo,
 	handleActivation,
+	handleOrigin,
 	handleAuth,
 	handleLocale,
 );

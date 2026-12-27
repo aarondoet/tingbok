@@ -108,7 +108,7 @@ const writer = (
 	server,
 	manifest: {
 		...plugin.manifest,
-		protocolAccess: ["edit", "create", "lifecycle"],
+		protocolAccess: ["edit", "create", "lifecycle", "attachments"],
 	},
 });
 
@@ -432,7 +432,7 @@ describe("the testkit's protocol reader", () => {
 			expect((await ctx.protocols.get("a"))?.id).toBe("a");
 			expect(await ctx.protocols.get("zz")).toBeUndefined();
 			expect(await ctx.protocols.getType("t")).toBeUndefined();
-			expect(await ctx.protocols.listAttachments("a")).toEqual([]);
+			expect(await ctx.attachments.list("a")).toEqual([]);
 			expect(
 				await ctx.protocols.readTree("a", { version: "public" }),
 			).toBeUndefined();
@@ -1241,7 +1241,21 @@ describe("changing the protocols of the testkit", () => {
 			database: databaseFromEnv((await database).env),
 			clock,
 			protocols: [
-				{ id: "p", publicText: "## Opening\n\nHello.\n", internalText: TEXT },
+				{
+					id: "p",
+					publicText: "## Opening\n\nHello.\n",
+					internalText: TEXT,
+					attachments: [
+						{ id: "f1", name: "plan.txt", access: "public" },
+						{
+							id: "f2",
+							name: "Cost.pdf",
+							access: "internal",
+							mime: "application/pdf",
+							content: new Uint8Array([1, 2]),
+						},
+					],
+				},
 				{ id: "w", publicText: "x", internalText: "x", status: "in-progress" },
 			],
 			protocolAccess: { internal: ["reader"], edit: ["editor"] },
@@ -1293,6 +1307,114 @@ describe("changing the protocols of the testkit", () => {
 			await expect(ctx.protocols.unpublish("p")).rejects.toThrow(
 				'protocolAccess: ["lifecycle"]',
 			);
+			await expect(ctx.attachments.remove("p", "f1")).rejects.toThrow(
+				'protocolAccess: ["attachments"]',
+			);
+		} finally {
+			await host.close();
+		}
+	});
+
+	it("serves the attachments a reader may see, and changes them for an editor", async () => {
+		const { host, ctx } = await start();
+		const plan = {
+			id: "f1",
+			name: "plan.txt",
+			access: "public",
+			mime: "text/plain",
+			size: 0,
+		};
+		const cost = {
+			id: "f2",
+			name: "Cost.pdf",
+			access: "internal",
+			mime: "application/pdf",
+			size: 2,
+		};
+		const as = <T>(id: string, fn: () => T): T =>
+			host.as({ kind: "user", id }, fn);
+		const notes = (name: string, renameIfTaken?: boolean) => ({
+			protocolId: "p",
+			name,
+			access: "public" as const,
+			mime: "text/markdown",
+			body: new Blob(["# No", "tes"]).stream(),
+			...(renameIfTaken === undefined ? {} : { renameIfTaken }),
+		});
+		try {
+			expect(await ctx.attachments.list("p")).toEqual([cost, plan]);
+			expect(await as("other", () => ctx.attachments.list("p"))).toEqual([
+				plan,
+			]);
+			expect(
+				await host.as({ kind: "anonymous" }, () => ctx.attachments.list("p")),
+			).toEqual([]);
+			expect(
+				await as("other", () => ctx.attachments.read("p", "f2")),
+			).toBeUndefined();
+			const { body, ...info } = (await as("reader", () =>
+				ctx.attachments.read("p", "f2"),
+			))!;
+			expect(info).toEqual(cost);
+			expect(await new Response(body).bytes()).toEqual(new Uint8Array([1, 2]));
+
+			await expect(
+				as("reader", () => ctx.attachments.add(notes("notes.md"))),
+			).rejects.toThrow("a write needs edit");
+			const added = await as("editor", () =>
+				ctx.attachments.add(notes("notes.md")),
+			);
+			expect(added).toMatchObject({ name: "notes.md", size: 7 });
+			await expect(ctx.attachments.add(notes("Notes.md"))).rejects.toThrow(
+				"has a file Notes.md",
+			);
+			const names = [];
+			for (const name of ["notes.md", "notes.md", "plain", "plain"]) {
+				names.push((await ctx.attachments.add(notes(name, true))).name);
+			}
+			expect(names).toEqual(["notes-2.md", "notes-3.md", "plain", "plain-2"]);
+			const read = await ctx.attachments.read("p", added.id);
+			expect(await new Response(read!.body).text()).toBe("# Notes");
+
+			expect(await ctx.attachments.remove("p", added.id)).toBe(true);
+			expect(await ctx.attachments.remove("p", added.id)).toBe(false);
+			expect(await ctx.attachments.read("p", added.id)).toBeUndefined();
+
+			await ctx.attachments.add({
+				...notes("raw.bin"),
+				protocolId: "w",
+				body: new Uint8Array([7]),
+			});
+			expect(await ctx.attachments.list("w")).toMatchObject([
+				{ name: "raw.bin", size: 1 },
+			]);
+			await expect(
+				ctx.attachments.add({ ...notes("x.md"), protocolId: "missing" }),
+			).rejects.toThrow("There is no protocol missing");
+		} finally {
+			await host.close();
+		}
+	});
+
+	it("keeps a plugin's files for the test, as a whole, as a stream and as a list", async () => {
+		const { host, ctx } = await start();
+		const encode = (text: string) => new TextEncoder().encode(text);
+		try {
+			await ctx.storage.put("b/2", encode("two"), { contentType: "text/csv" });
+			await ctx.storage.put("b/1", encode("one"));
+			await ctx.storage.put("a", encode("a"));
+			expect(await ctx.storage.get("a")).toEqual(encode("a"));
+			const { body, ...info } = (await ctx.storage.read("b/2"))!;
+			expect(info).toEqual({ key: "b/2", size: 3, contentType: "text/csv" });
+			expect(await new Response(body).text()).toBe("two");
+			expect(await ctx.storage.read("none")).toBeUndefined();
+			const keys = async (options?: Parameters<typeof ctx.storage.list>[0]) =>
+				(await ctx.storage.list(options)).map(({ key }) => key);
+			expect(await keys()).toEqual(["a", "b/1", "b/2"]);
+			expect(await keys({ prefix: "b/", limit: 1 })).toEqual(["b/1"]);
+			expect(await keys({ prefix: "b/", after: "b/1" })).toEqual(["b/2"]);
+			await ctx.storage.delete("a");
+			expect(await keys({ limit: 1 })).toEqual(["b/1"]);
 		} finally {
 			await host.close();
 		}

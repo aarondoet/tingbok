@@ -33,6 +33,7 @@ import type {
 } from "./exports.ts";
 import type { PermissionId } from "./permissions.ts";
 import type { Datasets } from "./datasets.ts";
+import type { Attachments } from "./attachments.ts";
 import type { ProtocolDraft } from "./protocol-writes.ts";
 import type { BlockViewProps, Views } from "./views.ts";
 
@@ -153,41 +154,97 @@ export interface Actions<A extends ActionDeclarations = ActionDeclarations> {
 export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 /**
- * What a route's handler gets: the action context, the path's parameters and the request's headers (for
- * conditional requests such as `If-None-Match`).
+ * What a route's handler gets: the action context, the path's parameters, the URL's query and the request's
+ * headers (for conditional requests such as `If-None-Match`, or the signature of a webhook).
  */
 export interface RouteContext extends ActionContext {
 	/** The values of the path's `:parameters`, as the request's URL names them. */
 	params: Readonly<Record<string, string>>;
+	/** The parameters of the URL's query, unchecked. A GET route also gets them as its input. */
+	query: URLSearchParams;
 	/** The request's headers. */
 	headers: Headers;
 }
 
-export type RouteDef<I extends GenericSchema, O extends GenericSchema> = {
-	input?: I;
+/** The protocol or the meeting type a route is about. */
+export type RouteResource = { protocolId: string } | { typeId: string };
+
+type RouteAccess =
+	| {
+			permission: PermissionId;
+			auth?: never;
+			/**
+			 * The protocol or the meeting type that `permission` is checked against, from the path's parameters. One
+			 * that does not exist is refused like one the caller may not use.
+			 */
+			resource?: (params: Readonly<Record<string, string>>) => RouteResource;
+	  }
+	| { auth: "public" | "token"; permission?: never; resource?: never };
+
+type RouteAnswer<O extends GenericSchema> = {
+	/** The schema of the JSON answer. */
 	output?: O;
-	/**
-	 * Returns the route's answer: a value (validated against `output` and sent as JSON), `undefined` (204), or a
-	 * `Response` the handler built itself (a text file, a `304`). A `Response` is sent as it is.
-	 */
-	handler(
-		input: InferOutput<I>,
-		ctx: RouteContext,
-	):
-		| Promise<InferInput<O> | Response | undefined>
-		| InferInput<O>
-		| Response
-		| undefined;
-} & (
-	| { permission: PermissionId; auth?: never }
-	| { auth: "public" | "token"; permission?: never }
-);
+};
+
+/**
+ * Returns the route's answer: a value (validated against `output` and sent as JSON), `undefined` (204), or a
+ * `Response` the handler built itself (a text file, a `304`). A `Response` is sent as it is.
+ */
+type RouteHandler<Input, O extends GenericSchema> = (
+	input: Input,
+	ctx: RouteContext,
+) =>
+	| Promise<InferInput<O> | Response | undefined>
+	| InferInput<O>
+	| Response
+	| undefined;
+
+/** A route that takes JSON: the body of the request, or the query of a GET, checked with `input`. */
+export type JsonRouteDef<
+	I extends GenericSchema,
+	O extends GenericSchema,
+> = RouteAnswer<O> &
+	RouteAccess & {
+		body?: "json";
+		maxBytes?: never;
+		input?: I;
+		handler: RouteHandler<InferOutput<I>, O>;
+	};
+
+/**
+ * A route that takes its body as it was sent, for a webhook whose signature covers the exact bytes, or for a file.
+ * Nothing about the body is checked but its size.
+ */
+export type RawRouteDef<O extends GenericSchema> = RouteAnswer<O> &
+	RouteAccess & {
+		body: "raw";
+		/** The largest body in bytes; a larger one is refused (413) while it is read. */
+		maxBytes: number;
+		input?: never;
+		handler: RouteHandler<Uint8Array<ArrayBuffer>, O>;
+	};
+
+/** A route that takes a form with its files, `multipart/form-data` or `application/x-www-form-urlencoded`. */
+export type FormRouteDef<O extends GenericSchema> = RouteAnswer<O> &
+	RouteAccess & {
+		body: "form";
+		/** The largest body in bytes, files included; a larger one is refused (413) while it is read. */
+		maxBytes: number;
+		input?: never;
+		handler: RouteHandler<FormData, O>;
+	};
+
+export type RouteDef<I extends GenericSchema, O extends GenericSchema> =
+	JsonRouteDef<I, O> | RawRouteDef<O> | FormRouteDef<O>;
+
+/** Where a route answers. */
+export type RouteTarget = { method: HttpMethod; path: string };
 
 /** A route as `ctx.routes.add` takes it: its method and path, with the fields of its definition. */
 export type RouteDeclaration<
 	I extends GenericSchema = GenericSchema<undefined>,
 	O extends GenericSchema = GenericSchema<unknown>,
-> = RouteDef<I, O> & { method: HttpMethod; path: string };
+> = RouteDef<I, O> & RouteTarget;
 
 /** `ctx.routes`: HTTP routes under `/api/v1/plugins/<ns>/<name>/…`. */
 export interface Routes {
@@ -195,7 +252,13 @@ export interface Routes {
 		I extends GenericSchema = GenericSchema<undefined>,
 		O extends GenericSchema = GenericSchema<unknown>,
 	>(
-		route: RouteDeclaration<I, O>,
+		route: JsonRouteDef<I, O> & RouteTarget,
+	): void;
+	add<O extends GenericSchema = GenericSchema<unknown>>(
+		route: RawRouteDef<O> & RouteTarget,
+	): void;
+	add<O extends GenericSchema = GenericSchema<unknown>>(
+		route: FormRouteDef<O> & RouteTarget,
 	): void;
 }
 
@@ -250,6 +313,15 @@ export interface Audit {
 	): Promise<void>;
 }
 
+/** One of the plugin's own files, as `ctx.storage.list` lists it. */
+export interface StoredFileInfo {
+	key: string;
+	/** The size in bytes. */
+	size: number;
+	/** The type given to `put`, or `application/octet-stream`. */
+	contentType: string;
+}
+
 /** `ctx.storage`: files, key-prefixed to the plugin. File data never goes into the database. */
 export interface Storage {
 	put(
@@ -257,7 +329,26 @@ export interface Storage {
 		data: Uint8Array,
 		options?: { contentType?: string },
 	): Promise<void>;
+	/** The whole file; `undefined` when there is none. */
 	get(key: string): Promise<Uint8Array | undefined>;
+	/**
+	 * The file as a stream, for one that is passed on without holding it in memory, such as the body of a
+	 * `Response`. Read it to its end or cancel it. `undefined` when there is none.
+	 */
+	read(
+		key: string,
+	): Promise<
+		(StoredFileInfo & { body: ReadableStream<Uint8Array> }) | undefined
+	>;
+	/**
+	 * The plugin's files in the order of their keys, those that start with `prefix` when it is given: at most
+	 * `limit` (1 to 1000, 100 by default). For the next page pass the last key as `after`.
+	 */
+	list(options?: {
+		prefix?: string;
+		after?: string;
+		limit?: number;
+	}): Promise<StoredFileInfo[]>;
 	delete(key: string): Promise<void>;
 }
 
@@ -534,9 +625,6 @@ export interface ProtocolReader {
 		protocolId: string,
 		options: { version: "public" | "internal" },
 	): Promise<SyntaxRoot | undefined>;
-	listAttachments(
-		protocolId: string,
-	): Promise<{ id: string; name: string; access: "public" | "internal" }[]>;
 	getType(
 		typeId: string,
 	): Promise<(TypeSummary & { anonymousRead: boolean }) | undefined>;
@@ -829,6 +917,8 @@ export interface ServerContext<
 	/** The meeting types a plugin may list (`ctx.types.readable`). */
 	types: TypeReader;
 	protocols: ProtocolReader;
+	/** The files of protocols. */
+	attachments: Attachments;
 	/** The zone of a protocol, a meeting type or a user, else the instance's (`ctx.time.getTimezone`). */
 	time: { getTimezone(context?: TimezoneContext): Promise<string> };
 	seo: Seo;

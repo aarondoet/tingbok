@@ -49,6 +49,7 @@ import {
 	stopStorage,
 	storage,
 } from "../../src/lib/server/storage/index.ts";
+import { startJobs, stopJobs } from "../../src/lib/server/jobs/index.ts";
 import { startDatabase, stopDatabase } from "../../src/lib/server/db/index.ts";
 import { CORE_OPERATIONS } from "../../src/lib/server/api/operations.ts";
 import {
@@ -57,6 +58,7 @@ import {
 } from "../../src/lib/server/pdf/plugin-export.ts";
 import { DEFAULT_TEMPLATE } from "../../src/lib/server/pdf/default-template.ts";
 import { noHooks } from "../helpers/hooks.ts";
+import { pluginAttachments } from "../../src/lib/server/attachments/plugin-attachments.ts";
 import { Temporal } from "#lib/time/temporal.ts";
 import {
 	ALL_INTERNAL_MARKERS,
@@ -108,9 +110,11 @@ beforeAll(async () => {
 	await startDatabase(config, { log: silent as never });
 	await startBus(config, { log: silent as never });
 	await startStorage(config, { log: silent as never });
+	await startJobs(config, { log: silent as never });
 });
 afterAll(async () => {
 	stopStorage();
+	await stopJobs();
 	await stopBus();
 	await stopDatabase();
 });
@@ -276,10 +280,45 @@ describe("confidentiality of internal parts", () => {
 		);
 		expectNoMarkers(await reader.readText(id, { version: "public" }));
 		expectNoMarkers(await reader.get(id));
-		expectNoMarkers(await reader.listAttachments(id));
 		expectNoMarkers(await reader.find({ limit: 200 }));
 		const check = accessChecker({ ...access, actor: () => member });
 		expect(await check.canReadInternal(id)).toBe(false);
+	});
+
+	it("the attachments of a plugin give a public reader no internal file, neither its name nor its content", async () => {
+		const id = await fixtureProtocol(true);
+		const filesFor = (actor: Actor) =>
+			pluginAttachments(() => ({
+				hooks: noHooks,
+				clock: () => Temporal.Now.instant(),
+				files: {
+					database: db,
+					storage: storage(),
+					pendingGraceSeconds: 3600,
+					clock: () => Temporal.Now.instant(),
+				},
+				pluginId: "example:files",
+				loadPolicy: async () => policy,
+				actor: () => actor,
+				demand: () => {},
+			}));
+		// Written before the protocol was published, as a published one takes no attachments.
+		// raw-sql: puts the status back for the upload.
+		await database.sql`UPDATE protocol SET status = 'draft' WHERE id = ${id}`;
+		const secret = await filesFor({ kind: "system" }).add({
+			protocolId: id,
+			name: `${INTERNAL_MARKERS.heading}.txt`,
+			access: "internal",
+			mime: "text/plain",
+			body: new TextEncoder().encode(INTERNAL_MARKERS.heading),
+		});
+		// raw-sql: and publishes it again.
+		await database.sql`UPDATE protocol SET status = 'published' WHERE id = ${id}`;
+		expect(await filesFor(board).list(id)).toEqual([secret]);
+		for (const actor of [member, anonymous]) {
+			expect(await filesFor(actor).list(id)).toEqual([]);
+			expect(await filesFor(actor).read(id, secret.id)).toBeUndefined();
+		}
 	});
 
 	it("the plugin PDF gives a public reader no marker in the rendered page, and refuses the internal version", async () => {

@@ -60,7 +60,7 @@ import {
 	requireProtocolAccess,
 	unownedSourcesOf,
 } from "@tingbok/plugin-sdk/runtime";
-import type { ProtocolAccessRight } from "@tingbok/plugin-sdk";
+import type { Attachments, ProtocolAccessRight } from "@tingbok/plugin-sdk";
 import {
 	type BundledManifest,
 	bundled,
@@ -80,6 +80,8 @@ import { pluginOutboundHttp } from "./outbound-http.ts";
 import { pluginSecrets } from "./secrets.ts";
 import { liveSyntaxRegistry, parsedTreeOf } from "./syntax.ts";
 import { appendUpdateIn, notifyOpenRooms } from "../server/collab/index.ts";
+import { attachmentDeps } from "../server/attachments/index.ts";
+import { pluginAttachments } from "../server/attachments/plugin-attachments.ts";
 import { pluginWrites } from "../server/protocol-access/plugin-writes.ts";
 import { typeReaderOf } from "../server/meeting-types/readable.ts";
 import {
@@ -470,6 +472,19 @@ export function livePluginLifecycle(
 	}));
 }
 
+/** The attachments of protocols for one plugin (`ctx.attachments`). */
+export function livePluginAttachments(
+	entry: Pick<SetupEntry, "id" | "manifest">,
+): Attachments {
+	return pluginAttachments(() => ({
+		...attachmentDeps(),
+		pluginId: entry.id,
+		loadPolicy,
+		actor: acting.current,
+		demand: protocolAccessOf(entry),
+	}));
+}
+
 /** The host's answer to a plugin's `permissions.allows`: the policy decides for whoever the plugin acts for. */
 export function livePermissionsAllows(
 	deps: PluginPermissionDeps,
@@ -546,6 +561,7 @@ function contextFor(
 		},
 		users: userDirectory(),
 		timeZone: zoneForPlugin,
+		attachments: livePluginAttachments(entry),
 		storage: pluginFileStorage(id, livePluginFileDeps),
 		rateLimit: pluginRateLimit(id),
 		cache: pluginCache(id),

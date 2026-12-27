@@ -9,6 +9,7 @@
 import { sql } from "drizzle-orm";
 import { AUDIT_TABLE, pluginSchemaName } from "./database.ts";
 import type { PluginAccess, PluginExports } from "../plugin/exports.ts";
+import type { Attachments } from "../plugin/attachments.ts";
 import type { PluginId } from "../plugin/id.ts";
 import type {
 	ProtocolReader,
@@ -101,12 +102,19 @@ const PROTOCOL_METHODS: Record<keyof ProtocolReader, true> = {
 	changeStatus: true,
 	publish: true,
 	unpublish: true,
-	listAttachments: true,
 	getType: true,
 	listIds: true,
 	find: true,
 	exportPdf: true,
 	readStoredExport: true,
+};
+
+/** Every method of `ctx.attachments`, as above. */
+const ATTACHMENT_METHODS: Record<keyof Attachments, true> = {
+	list: true,
+	read: true,
+	add: true,
+	remove: true,
 };
 
 /** Throws `PluginServiceUnavailable` for each named method, so using the service says what is missing. */
@@ -146,6 +154,8 @@ export type ContextServices = {
 	users?: ServerContext["users"];
 	/** The protocol reader (`ctx.protocols`); unavailable when the host does not provide one. */
 	protocols?: ProtocolReader;
+	/** The files of protocols (`ctx.attachments`); unavailable when the host does not provide them. */
+	attachments?: Attachments;
 	/** The plugin's own files (`ctx.storage`); unavailable when the host does not provide them. */
 	storage?: ServerContext["storage"];
 	/** The database-backed rate limit (`ctx.rateLimit`); unavailable when the host does not provide one. */
@@ -229,7 +239,8 @@ export function buildServerContext(services: ContextServices): ServerContext {
 			},
 		},
 		storage:
-			services.storage ?? unavailable("storage", ["put", "get", "delete"]),
+			services.storage ??
+			unavailable("storage", ["put", "get", "read", "list", "delete"]),
 		rateLimit: services.rateLimit ?? unavailable("rateLimit", ["consume"]),
 		cache: services.cache ?? unavailable("cache", ["cached", "invalidate"]),
 		secrets: services.secrets ?? unavailable("secrets", ["seal", "open"]),
@@ -241,6 +252,9 @@ export function buildServerContext(services: ContextServices): ServerContext {
 		protocols:
 			services.protocols ??
 			unavailable("protocols", Object.keys(PROTOCOL_METHODS)),
+		attachments:
+			services.attachments ??
+			unavailable("attachments", Object.keys(ATTACHMENT_METHODS)),
 		text: services.text ?? unavailable("text", ["toPlainText"]),
 		identity: {
 			assign: (handler: IdentityAssign) =>

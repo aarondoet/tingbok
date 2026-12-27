@@ -324,7 +324,10 @@ describe("the writes of a plugin", () => {
 				markdown: "Added.",
 			}),
 		];
-		for (const refused of all()) expect(await ends(refused, 403)).toBe(true);
+		// Waited for together: a refusal nobody waits for yet would count as unhandled.
+		expect(
+			await Promise.all(all().map((refused) => ends(refused, 403))),
+		).toEqual([true, true, true]);
 		expect(afterCommit).not.toHaveBeenCalled();
 		actor = AS_RECORDER;
 		expect(await Promise.all(all())).toEqual([

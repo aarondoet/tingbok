@@ -22,10 +22,12 @@ import type { Storage } from "../storage/types.ts";
 import {
 	deletePluginFile,
 	getPluginFile,
+	listPluginFiles,
 	PLUGIN_FILE_MAX_BYTES,
 	pluginFileKind,
 	pluginFileStorage,
 	putPluginFile,
+	readPluginFile,
 	type PluginFileDeps,
 } from "./files.ts";
 
@@ -163,6 +165,61 @@ describe("the plugin's files", () => {
 		);
 	});
 
+	it("reads a file as a stream with its size and type", async () => {
+		await putPluginFile(deps, PLUGIN, "a/report.txt", encode("content"), {
+			contentType: "text/plain; charset=utf-8",
+		});
+		const { body, ...info } = (await readPluginFile(
+			deps,
+			PLUGIN,
+			"a/report.txt",
+		))!;
+		expect(info).toEqual({
+			key: "a/report.txt",
+			size: 7,
+			contentType: "text/plain",
+		});
+		expect(await new Response(body).text()).toBe("content");
+		expect(await readPluginFile(deps, PLUGIN, "a/none")).toBeUndefined();
+		expect(await readPluginFile(deps, OTHER, "a/report.txt")).toBeUndefined();
+		await expect(readPluginFile(deps, PLUGIN, "")).rejects.toBeInstanceOf(
+			InvalidKeyError,
+		);
+	});
+
+	it("lists the plugin's own files page by page, by what their keys start with", async () => {
+		for (const key of ["b/2", "a/1", "b/1", "b_/3", "b%/4", "b\\5"]) {
+			await putPluginFile(deps, PLUGIN, key, encode(key));
+		}
+		await putPluginFile(deps, OTHER, "b/9", encode("theirs"));
+		const keys = async (options?: Parameters<typeof listPluginFiles>[2]) =>
+			(await listPluginFiles(deps, PLUGIN, options)).map(({ key }) => key);
+		const all = await keys();
+		expect([...all].sort()).toEqual(
+			["a/1", "b%/4", "b/1", "b/2", "b\\5", "b_/3"].sort(),
+		);
+		expect(await keys({ prefix: "b/" })).toEqual(["b/1", "b/2"]);
+		// What a pattern would read as a wildcard or an escape is only itself.
+		expect(await keys({ prefix: "b_" })).toEqual(["b_/3"]);
+		expect(await keys({ prefix: "b%" })).toEqual(["b%/4"]);
+		expect(await keys({ prefix: "b\\" })).toEqual(["b\\5"]);
+		const first = await keys({ limit: 4 });
+		expect(first).toEqual(all.slice(0, 4));
+		expect(await keys({ limit: 4, after: first.at(-1) })).toEqual(all.slice(4));
+	});
+
+	it("leaves a file that is no longer committed out of the list", async () => {
+		await putPluginFile(deps, PLUGIN, "gone", encode("x"));
+		await db.update(storedFile).set({ state: "deleting" });
+		expect(await listPluginFiles(deps, PLUGIN)).toEqual([]);
+	});
+
+	it.each([0, 1001, 1.5])("refuses to list %s files", async (limit) => {
+		await expect(listPluginFiles(deps, PLUGIN, { limit })).rejects.toThrow(
+			"1 to 1000",
+		);
+	});
+
 	it("rejects keys that are empty, too long, or contain control characters", async () => {
 		for (const key of ["", "x".repeat(513), "a\nb", "a\u007fb"]) {
 			await expect(
@@ -207,6 +264,11 @@ describe("the plugin's files", () => {
 			contentType: "text/plain",
 		});
 		expect(text(await handle.get("wrapped"))).toBe("through the wrapper");
+		const file = (await handle.read("wrapped"))!;
+		expect(await new Response(file.body).text()).toBe("through the wrapper");
+		expect(await handle.list()).toEqual([
+			{ key: "wrapped", size: 19, contentType: "text/plain" },
+		]);
 		await handle.delete("wrapped");
 		expect(await handle.get("wrapped")).toBeUndefined();
 	});

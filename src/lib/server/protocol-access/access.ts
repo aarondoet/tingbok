@@ -473,15 +473,6 @@ export function protocolReader(
 				}),
 			);
 		},
-		async listAttachments(protocolId) {
-			const found = await readable(protocolId);
-			if (!found) return [];
-			return database.query.protocolAttachment.findMany({
-				columns: { id: true, name: true, access: true },
-				where: { protocolId, ...(found.internal ? {} : { access: "public" }) },
-				orderBy: { name: "asc" },
-			});
-		},
 		async getType(typeId) {
 			const row = await database.query.meetingType.findFirst({
 				columns: {

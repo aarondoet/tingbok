@@ -219,7 +219,27 @@ function pluginOperation(route: RegisteredRoute): OperationObject {
 		operation.security = [];
 		operation.description = "Open to anyone.";
 	}
-	if (def.input) {
+	if (def.body === "raw" || def.body === "form") {
+		operation.requestBody = {
+			required: true,
+			description: `At most ${def.maxBytes} bytes.`,
+			content:
+				def.body === "raw"
+					? { "*/*": { schema: { type: "string", format: "binary" } } }
+					: {
+							"multipart/form-data": { schema: { type: "object" } },
+							"application/x-www-form-urlencoded": {
+								schema: { type: "object" },
+							},
+						},
+		};
+		(operation.responses as Record<number, unknown>)[413] = {
+			description: "The body is too large.",
+			content: {
+				"application/json": { schema: { $ref: "#/components/schemas/Error" } },
+			},
+		};
+	} else if (def.input) {
 		if (route.method === "GET") {
 			(operation.parameters as unknown[]).push(
 				...parametersOf(def.input, "query"),

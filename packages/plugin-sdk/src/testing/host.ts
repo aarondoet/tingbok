@@ -30,6 +30,7 @@ import type {
 import { AccessDenied } from "../plugin/errors.ts";
 import type { PluginId } from "../plugin/id.ts";
 import type { PluginManifest } from "../plugin/manifest.ts";
+import type { AttachmentInfo, Attachments } from "../plugin/attachments.ts";
 import type { ProtocolAccessRight } from "../plugin/protocol-writes.ts";
 import type { ViewRequest } from "../plugin/views.ts";
 import type { Logger, LogFields } from "../log/index.ts";
@@ -221,8 +222,17 @@ export interface TestProtocol {
 	agenda?: AgendaEntry[];
 	/** The files `readStoredExport` serves, by kind: the text of each. */
 	storedExports?: Record<string, string>;
-	/** The attachments `listAttachments` serves. */
-	attachments?: { id: string; name: string; access: "public" | "internal" }[];
+	/** The attachments `ctx.attachments` serves. */
+	attachments?: TestAttachment[];
+}
+
+/** An attachment of a testkit protocol: a text file without content unless the test says more. */
+export interface TestAttachment {
+	id: string;
+	name: string;
+	access: "public" | "internal";
+	mime?: string;
+	content?: string | Uint8Array;
 }
 
 /** A block of a testkit protocol: its owner and name, its front matter and its Markdown body. */
@@ -458,6 +468,8 @@ interface FakeProtocolState {
 	/** The protocols plugins created, by their id, and the origin keys that name them. */
 	readonly created: Map<string, { typeId: string; slug: string }>;
 	readonly byOrigin: Map<string, string>;
+	/** The attachments by protocol, once a plugin changed them. */
+	readonly attachments: Map<string, TestAttachment[]>;
 	/** How many were created, for their ids. */
 	count: number;
 }
@@ -483,6 +495,7 @@ function fakeProtocolReader(
 	now: () => Temporal.Instant,
 ): {
 	reader: ProtocolReader;
+	attachments: Attachments;
 	summary(id: string): ProtocolSummary | undefined;
 } {
 	/** A protocol as it is now: as the test gave it or a plugin created it, with what plugins changed. */
@@ -646,10 +659,6 @@ function fakeProtocolReader(
 			}
 			return { changed };
 		},
-		listAttachments: async (id) =>
-			((readable(id) && find(id)?.attachments) ?? []).filter(
-				({ access }) => access === "public" || rights.internal(),
-			),
 		readAgenda: async (id) =>
 			readable(id) === undefined
 				? undefined
@@ -832,7 +841,81 @@ function fakeProtocolReader(
 			step(protocolId, ["published"], "draft");
 		},
 	};
-	return { reader, summary };
+	const filesOf = (id: string): TestAttachment[] =>
+		state.attachments.get(id) ?? find(id)?.attachments ?? [];
+	const visible = (id: string): TestAttachment[] =>
+		readable(id) === undefined
+			? []
+			: filesOf(id).filter(
+					({ access }) => access === "public" || rights.internal(),
+				);
+	// The host's limits for types and sizes are an admin's setting, which the testkit does not have.
+	const attachments: Attachments = {
+		list: async (id) =>
+			visible(id)
+				.map(attachmentInfo)
+				.sort((a, b) => (a.name < b.name ? -1 : 1)),
+		read: async (id, attachmentId) => {
+			const found = visible(id).find((file) => file.id === attachmentId);
+			return (
+				found && { ...attachmentInfo(found), body: streamOf(bytesOf(found)) }
+			);
+		},
+		add: async ({ protocolId, name, access, mime, body, renameIfTaken }) => {
+			writable("attachments");
+			open(protocolId);
+			const content = await wholeOf(body);
+			const present = filesOf(protocolId);
+			const taken = (candidate: string) =>
+				present.some(
+					(file) => file.name.toLowerCase() === candidate.toLowerCase(),
+				);
+			let free = name;
+			for (let n = 2; taken(free); n += 1) {
+				if (!renameIfTaken) {
+					throw new Error(`The protocol ${protocolId} has a file ${name}`);
+				}
+				free = name.replace(/(\.[^.]*)?$/, (extension) => `-${n}${extension}`);
+			}
+			state.count += 1;
+			const id = `attachment-${state.count}`;
+			const file = { id, name: free, access, mime, content };
+			state.attachments.set(protocolId, [...present, file]);
+			return attachmentInfo(file);
+		},
+		remove: async (protocolId, attachmentId) => {
+			writable("attachments");
+			open(protocolId);
+			const present = filesOf(protocolId);
+			const left = present.filter((file) => file.id !== attachmentId);
+			state.attachments.set(protocolId, left);
+			return left.length < present.length;
+		},
+	};
+	return { reader, attachments, summary };
+}
+
+/** The content of a testkit attachment. */
+function bytesOf({ content = "" }: TestAttachment): Uint8Array {
+	return typeof content === "string"
+		? new TextEncoder().encode(content)
+		: content;
+}
+
+/** What a plugin sees of a testkit attachment. */
+function attachmentInfo(file: TestAttachment): AttachmentInfo {
+	const { id, name, access, mime = "text/plain" } = file;
+	return { id, name, access, mime, size: bytesOf(file).byteLength };
+}
+
+/** The bytes a plugin hands over, whole or as a stream. */
+async function wholeOf(
+	body: Uint8Array | AsyncIterable<Uint8Array>,
+): Promise<Uint8Array> {
+	if (body instanceof Uint8Array) return new Uint8Array(body);
+	const chunks: Uint8Array[] = [];
+	for await (const chunk of body) chunks.push(chunk);
+	return new Uint8Array(Buffer.concat(chunks));
 }
 
 /** `ctx.protocols` over fixed protocols, and the access checks that go with them (`ctx.access`). */
@@ -850,7 +933,7 @@ function fakeProtocolServices(
 	actor: () => ActorRef,
 	manifest: Pick<PluginManifest, "id" | "protocolAccess">,
 	now: () => Temporal.Instant,
-): { protocols: ProtocolReader; access: ServerContext["access"] } {
+): Pick<ServerContext, "protocols" | "attachments" | "access"> {
 	const may = (accounts: readonly string[]) => {
 		const { kind, id } = actor();
 		return (
@@ -871,7 +954,7 @@ function fakeProtocolServices(
 				actor(),
 			),
 	};
-	const { reader, summary } = fakeProtocolReader(
+	const { reader, attachments, summary } = fakeProtocolReader(
 		rights,
 		protocols,
 		recorded.state,
@@ -883,6 +966,7 @@ function fakeProtocolServices(
 		summary(protocolId) !== undefined && allowed();
 	return {
 		protocols: reader,
+		attachments,
 		access: {
 			canRead: async (protocolId) =>
 				(await reader.get(protocolId)) !== undefined,
@@ -892,17 +976,45 @@ function fakeProtocolServices(
 	};
 }
 
+/** The bytes as a stream, as the host hands out a file. */
+function streamOf(data: Uint8Array): ReadableStream<Uint8Array> {
+	return new ReadableStream({
+		start(controller) {
+			controller.enqueue(new Uint8Array(data));
+			controller.close();
+		},
+	});
+}
+
 /**
  * `ctx.storage` of one plugin, in memory: the bytes of each key. A test restarts with an empty store, as
  * a process restart would not keep one either.
  */
 function fakeStorage(): ServerContext["storage"] {
-	const files = new Map<string, Uint8Array>();
+	const files = new Map<string, { data: Uint8Array; contentType: string }>();
+	const info = (key: string) => {
+		const { data, contentType } = files.get(key)!;
+		return { key, size: data.byteLength, contentType };
+	};
 	return {
-		put: async (key, data) => {
-			files.set(key, new Uint8Array(data));
+		put: async (
+			key,
+			data,
+			{ contentType = "application/octet-stream" } = {},
+		) => {
+			files.set(key, { data: new Uint8Array(data), contentType });
 		},
-		get: async (key) => files.get(key),
+		get: async (key) => files.get(key)?.data,
+		read: async (key) =>
+			files.has(key)
+				? { ...info(key), body: streamOf(files.get(key)!.data) }
+				: undefined,
+		list: async ({ prefix = "", after = "", limit = 100 } = {}) =>
+			[...files.keys()]
+				.filter((key) => key.startsWith(prefix) && key > after)
+				.sort()
+				.slice(0, limit)
+				.map(info),
 		delete: async (key) => {
 			files.delete(key);
 		},
@@ -1388,6 +1500,7 @@ export async function createTestHost(
 		changed: new Map(),
 		created: new Map(),
 		byOrigin: new Map(),
+		attachments: new Map(),
 		count: 0,
 	};
 	const entries = order.flatMap((id) => {

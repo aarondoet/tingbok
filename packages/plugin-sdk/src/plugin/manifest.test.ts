@@ -97,7 +97,7 @@ describe("manifest validation", () => {
 		expect(
 			manifestIssues({
 				...base(),
-				protocolAccess: ["edit", "create", "lifecycle"],
+				protocolAccess: ["edit", "create", "lifecycle", "attachments"],
 			}),
 		).toEqual([]);
 		for (const protocolAccess of ["edit", ["edit", "delete"]]) {

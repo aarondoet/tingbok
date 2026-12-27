@@ -5,22 +5,14 @@ import {
 	attachmentDeps,
 	attachmentPolicy,
 	AttachmentRefusedError,
+	REFUSAL_CODES,
 	uploadAttachment,
 } from "#lib/server/attachments/index.ts";
 import { loginPath } from "#lib/server/auth/redirect.ts";
 import { db } from "#lib/server/db/index.ts";
 import { raise } from "#lib/server/errors.ts";
 import { requirePermission } from "#lib/server/permissions/request.ts";
-import type { ErrorCode } from "#lib/errors.ts";
 import type { RequestHandler } from "./$types";
-
-const REFUSALS: Record<AttachmentRefusedError["reason"], ErrorCode> = {
-	"invalid-name": "attachment-invalid-name",
-	"name-taken": "attachment-name-taken",
-	"too-large": "attachment-too-large",
-	"type-not-allowed": "attachment-type-not-allowed",
-	"content-mismatch": "attachment-type-not-allowed",
-};
 
 /**
  * Uploads an attachment (`core:attachment.upload`): a multipart form with `file`, `access`
@@ -76,7 +68,7 @@ export const POST: RequestHandler = async (event) => {
 		redirect(303, `/protocols/${encodeURIComponent(params.slug)}`);
 	} catch (caught) {
 		if (caught instanceof AttachmentRefusedError) {
-			raise(REFUSALS[caught.reason]);
+			raise(REFUSAL_CODES[caught.reason]);
 		}
 		throw caught;
 	}

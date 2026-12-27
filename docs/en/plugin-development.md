@@ -302,6 +302,7 @@ Every write runs for whoever your code acts for (see [Whose rights your code has
 | `deletePlanned(protocolId)` | deletes a protocol that is still planned | `core:protocol.delete` | `"create"` |
 | `changeStatus({ protocolId, to })` | starts, reopens (`"in-progress"`) or compiles (`"draft"`) | `core:protocol.edit` | `"lifecycle"` |
 | `publish({ protocolId })`, `unpublish(protocolId)` | publish a draft, or take it back to a draft | `core:protocol.publish`, `core:protocol.unpublish` | `"lifecycle"` |
+| `ctx.attachments.add(…)`, `remove(…)` | add and remove [attachments](#files) | `core:attachment.upload` | `"attachments"` |
 
 **Declare what your plugin does by itself.** A hook, a job, an event handler or a step in `asSystem` needs the entry of the last column in the manifest, for example `protocolAccess: ["edit", "lifecycle"]`. Admins see it on the plugin page before they enable the plugin, and without it the call throws a `ProtocolAccessError`. What you do for a user needs no declaration.
 
@@ -360,7 +361,75 @@ An `after` handler runs a moment after the change, so a cached value can be that
 
 ## HTTP routes
 
-`ctx.routes.add({ method, path, … })` answers under `/api/v1/plugins/<namespace>/<name>/<path>`. A `:name` segment is a path parameter. The handler gets the validated input, the transaction and the actor, and also `params` (the path's parameters) and `headers` (the request's headers). Its answer is a value, validated against `output` and sent as JSON; `undefined` gives 204; or a `Response` it built itself, which is sent as it is. Use that last form for a file or a conditional answer, such as the calendar feed's `text/calendar` with an `ETag` and `304 Not Modified`. Such a handler answers an unknown secret in its path (a feed token) as `404`, so the answer does not reveal whether the secret exists.
+`ctx.routes.add({ method, path, … })` answers under `/api/v1/plugins/<namespace>/<name>/<path>`. A `:name` segment is a path parameter. The handler gets the validated input, the transaction and the actor, and also `params` (the path's parameters), `query` (the URL's query, unchecked) and `headers` (the request's headers). Its answer is a value, validated against `output` and sent as JSON; `undefined` gives 204; or a `Response` it built itself, which is sent as it is. Use that last form for a file or a conditional answer, such as the calendar feed's `text/calendar` with an `ETag` and `304 Not Modified`. Such a handler answers an unknown secret in its path (a feed token) as `404`, so the answer does not reveal whether the secret exists.
+
+**Who may call it.** `permission` asks for a signed-in user who holds it, `auth: "token"` for an API key, and `auth: "public"` lets anyone in. For a permission that belongs to one protocol or meeting type, name it with `resource`, from the path's parameters. One that does not exist is refused like one the caller may not use.
+
+**What it takes.** `body` says how the body reaches the handler:
+
+| `body` | The handler's input |
+| --- | --- |
+| `"json"`, or left out | the JSON body, checked with `input`; the query of a GET |
+| `"raw"` | the bytes as they were sent (`Uint8Array`) |
+| `"form"` | a `FormData` with the fields and files of `multipart/form-data` or `application/x-www-form-urlencoded` |
+
+`"raw"` and `"form"` need `maxBytes`. A larger body gets `413` and is not read to its end. The server's own limit, `BODY_SIZE_LIMIT` (512 KiB unless the operator raises it), holds as well.
+
+**A webhook** checks its signature against the raw bytes, before it parses them:
+
+```ts
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+ctx.routes.add({
+	method: "POST",
+	path: "/hook",
+	auth: "public",
+	body: "raw",
+	maxBytes: 100_000,
+	handler: async (bytes, { headers }) => {
+		const expected = createHmac("sha256", secret).update(bytes).digest();
+		const given = Buffer.from(headers.get("x-signature") ?? "", "hex");
+		if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
+			return new Response(null, { status: 401 });
+		}
+		await ctx.jobs.enqueue("message", JSON.parse(new TextDecoder().decode(bytes)));
+	},
+});
+```
+
+The handler acts for a visitor. Do the work in a job, or in `asSystem` or `asUser` once the signature is right.
+
+**Posts of forms.** The app refuses a form, a plain text or a body without a type from another website, so that no page can post in a visitor's name. The servers of other services send no `Origin` header. Such a request reaches a route with `auth: "public"` or `"token"`, and it never counts as a signed-in user, even with a session cookie. A route with a `permission` refuses it.
+
+## Files
+
+**Files of protocols.** `ctx.attachments` works with the attachments of a protocol, for whoever your code acts for:
+
+| Call | Does | A user needs |
+| --- | --- | --- |
+| `list(protocolId)` | lists the attachments by name; internal ones only for who may read them | `core:protocol.read` |
+| `read(protocolId, attachmentId)` | an attachment with its content as a stream | `core:protocol.read`, for an internal one `core:protocol.read-internal` |
+| `add({ protocolId, name, access, mime, body })` | adds one, from bytes or a stream; with `renameIfTaken` under another name when this one is taken | `core:attachment.upload` |
+| `remove(protocolId, attachmentId)` | removes one | `core:attachment.upload` |
+
+At system level `add` and `remove` need `protocolAccess: ["attachments"]` in the manifest. For everybody, the admin's limits for size and types hold, the hooks run, and a published protocol keeps its attachments as they are. A refusal is an error whose `body.code` says why, such as `attachment-name-taken` or `attachment-too-large`.
+
+**Your plugin's own files** are in `ctx.storage`, under keys you choose: `put`, `get` for the whole file, `read` for a stream, `list({ prefix, after, limit })` page by page, and `delete`. No other plugin sees them, and nothing checks who asks: that is up to you.
+
+Both streams go into a `Response` as they are, so a large file never has to fit in memory. Read a stream to its end, or cancel it.
+
+```ts
+handler: async (_input, { params }) => {
+	const file = await ctx.attachments.read(params.protocol, params.file);
+	if (!file) return new Response(null, { status: 404 });
+	return new Response(file.body, {
+		headers: {
+			"content-type": file.mime,
+			"content-disposition": "attachment",
+		},
+	});
+},
+```
 
 ## Environment variables
 

@@ -8,12 +8,15 @@ import type { ProtocolRef, TypeRef } from "./types.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** Whether a text a caller named is an id at all: the database refuses to compare anything else. */
+export const isUuid = (id: string): boolean => UUID.test(id);
+
 /** A meeting type's reference for the policy, or `undefined` when there is no such type. */
 export async function typeRefById(
 	database: Database,
 	typeId: string,
 ): Promise<TypeRef | undefined> {
-	if (!UUID.test(typeId)) return undefined;
+	if (!isUuid(typeId)) return undefined;
 	const row = await database.query.meetingType.findFirst({
 		columns: { id: true },
 		where: { id: typeId },
@@ -26,7 +29,7 @@ export async function protocolRefById(
 	database: Database,
 	protocolId: string,
 ): Promise<ProtocolRef | undefined> {
-	if (!UUID.test(protocolId)) return undefined;
+	if (!isUuid(protocolId)) return undefined;
 	return protocolRefOf(database, protocolId);
 }
 

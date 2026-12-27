@@ -8,6 +8,7 @@
  */
 import { and, eq, sql } from "drizzle-orm";
 import { isAttachmentName } from "#lib/attachments.ts";
+import type { ErrorCode } from "#lib/errors.ts";
 import {
 	appendAudit,
 	type AuditActor,
@@ -53,6 +54,18 @@ export class AttachmentRefusedError extends Error {
 		super(`Attachment refused: ${reason}`);
 	}
 }
+
+/** The typed error of each refusal. */
+export const REFUSAL_CODES: Record<
+	AttachmentRefusedError["reason"],
+	ErrorCode
+> = {
+	"invalid-name": "attachment-invalid-name",
+	"name-taken": "attachment-name-taken",
+	"too-large": "attachment-too-large",
+	"type-not-allowed": "attachment-type-not-allowed",
+	"content-mismatch": "attachment-type-not-allowed",
+};
 
 /** The first bytes of each embeddable image type. */
 const SIGNATURES: Readonly<Record<string, (bytes: Uint8Array) => boolean>> = {

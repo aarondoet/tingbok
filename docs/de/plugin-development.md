@@ -302,6 +302,7 @@ Jede Änderung läuft für den, für den dein Code handelt (siehe [Mit wessen Re
 | `deletePlanned(protocolId)` | löscht ein Protokoll, das noch geplant ist | `core:protocol.delete` | `"create"` |
 | `changeStatus({ protocolId, to })` | startet, öffnet wieder (`"in-progress"`) oder kompiliert (`"draft"`) | `core:protocol.edit` | `"lifecycle"` |
 | `publish({ protocolId })`, `unpublish(protocolId)` | veröffentlichen einen Entwurf oder machen ihn wieder zum Entwurf | `core:protocol.publish`, `core:protocol.unpublish` | `"lifecycle"` |
+| `ctx.attachments.add(…)`, `remove(…)` | fügen [Anhänge](#dateien) hinzu und entfernen sie | `core:attachment.upload` | `"attachments"` |
 
 **Gib an, was dein Plugin von sich aus tut.** Ein Hook, ein Job, ein Ereignis oder ein Schritt in `asSystem` braucht den Eintrag der letzten Spalte im Manifest, zum Beispiel `protocolAccess: ["edit", "lifecycle"]`. Admins sehen ihn auf der Plugin-Seite, bevor sie das Plugin aktivieren, und ohne ihn wirft der Aufruf einen `ProtocolAccessError`. Was du für einen Benutzer tust, braucht keine Angabe.
 
@@ -360,7 +361,75 @@ Ein `after`-Handler läuft einen Moment nach der Änderung; so lange kann ein ge
 
 ## HTTP-Routen
 
-`ctx.routes.add({ method, path, … })` antwortet unter `/api/v1/plugins/<namespace>/<name>/<path>`. Ein Abschnitt `:name` ist ein Pfadparameter. Der Handler bekommt die geprüfte Eingabe, die Transaktion und den Aufrufer, dazu `params` (die Parameter des Pfads) und `headers` (die Header der Anfrage). Seine Antwort ist ein Wert, der gegen `output` geprüft und als JSON gesendet wird; `undefined` ergibt 204; oder eine selbst gebaute `Response`, die unverändert gesendet wird. Nimm diese letzte Form für eine Datei oder eine bedingte Antwort, etwa `text/calendar` mit `ETag` und `304 Not Modified` beim Kalender-Feed. Ein solcher Handler beantwortet ein unbekanntes Geheimnis im Pfad (das Token eines Feeds) mit `404`, damit die Antwort nicht verrät, ob es das Geheimnis gibt.
+`ctx.routes.add({ method, path, … })` antwortet unter `/api/v1/plugins/<namespace>/<name>/<path>`. Ein Abschnitt `:name` ist ein Pfadparameter. Der Handler bekommt die geprüfte Eingabe, die Transaktion und den Aufrufer, dazu `params` (die Parameter des Pfads), `query` (die Query der URL, ungeprüft) und `headers` (die Header der Anfrage). Seine Antwort ist ein Wert, der gegen `output` geprüft und als JSON gesendet wird; `undefined` ergibt 204; oder eine selbst gebaute `Response`, die unverändert gesendet wird. Nimm diese letzte Form für eine Datei oder eine bedingte Antwort, etwa `text/calendar` mit `ETag` und `304 Not Modified` beim Kalender-Feed. Ein solcher Handler beantwortet ein unbekanntes Geheimnis im Pfad (das Token eines Feeds) mit `404`, damit die Antwort nicht verrät, ob es das Geheimnis gibt.
+
+**Wer sie aufrufen darf.** `permission` verlangt einen angemeldeten Benutzer mit dieser Berechtigung, `auth: "token"` einen API-Schlüssel, und `auth: "public"` lässt alle zu. Gehört die Berechtigung zu einem einzelnen Protokoll oder einer Sitzungsart, nenne sie mit `resource` aus den Parametern des Pfads. Gibt es sie nicht, wird der Aufruf genauso abgelehnt, als fehle die Berechtigung.
+
+**Was sie annimmt.** `body` legt fest, wie der Inhalt der Anfrage beim Handler ankommt:
+
+| `body` | Eingabe des Handlers |
+| --- | --- |
+| `"json"` oder nichts | der JSON-Inhalt, mit `input` geprüft; bei GET die Query |
+| `"raw"` | die Bytes, wie sie gesendet wurden (`Uint8Array`) |
+| `"form"` | ein `FormData` mit den Feldern und Dateien aus `multipart/form-data` oder `application/x-www-form-urlencoded` |
+
+`"raw"` und `"form"` brauchen `maxBytes`. Ist der Inhalt größer, lautet die Antwort `413`, und er wird nicht zu Ende gelesen. Zusätzlich gilt die Grenze des Servers, `BODY_SIZE_LIMIT` (512 KiB, wenn der Betreiber sie nicht anhebt).
+
+**Ein Webhook** prüft seine Signatur an den unveränderten Bytes, bevor er sie auswertet:
+
+```ts
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+ctx.routes.add({
+	method: "POST",
+	path: "/hook",
+	auth: "public",
+	body: "raw",
+	maxBytes: 100_000,
+	handler: async (bytes, { headers }) => {
+		const expected = createHmac("sha256", secret).update(bytes).digest();
+		const given = Buffer.from(headers.get("x-signature") ?? "", "hex");
+		if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
+			return new Response(null, { status: 401 });
+		}
+		await ctx.jobs.enqueue("message", JSON.parse(new TextDecoder().decode(bytes)));
+	},
+});
+```
+
+Der Handler handelt für einen Besucher. Erledige die Arbeit in einem Job, oder in `asSystem` oder `asUser`, sobald die Signatur stimmt.
+
+**Gesendete Formulare.** Die App lehnt Formulare, reinen Text und Inhalte ohne Typ von anderen Websites ab, damit keine Seite im Namen eines Besuchers etwas senden kann. Die Server anderer Dienste senden keinen Header `Origin`. Eine solche Anfrage erreicht eine Route mit `auth: "public"` oder `"token"`, und sie gilt nie als angemeldeter Benutzer, auch nicht mit einem Sitzungs-Cookie. Eine Route mit `permission` lehnt sie ab.
+
+## Dateien
+
+**Dateien von Protokollen.** `ctx.attachments` arbeitet mit den Anhängen eines Protokolls, für den, für den dein Code handelt:
+
+| Aufruf | Wirkung | Ein Benutzer braucht |
+| --- | --- | --- |
+| `list(protocolId)` | listet die Anhänge nach Namen; interne nur für den, der sie lesen darf | `core:protocol.read` |
+| `read(protocolId, attachmentId)` | ein Anhang mit seinem Inhalt als Stream | `core:protocol.read`, für einen internen `core:protocol.read-internal` |
+| `add({ protocolId, name, access, mime, body })` | fügt einen hinzu, aus Bytes oder einem Stream; mit `renameIfTaken` unter einem anderen Namen, wenn dieser vergeben ist | `core:attachment.upload` |
+| `remove(protocolId, attachmentId)` | entfernt einen | `core:attachment.upload` |
+
+Auf Systemebene brauchen `add` und `remove` den Eintrag `protocolAccess: ["attachments"]` im Manifest. Für alle gilt: Die Grenzen der Admins für Größe und Typen greifen, die Hooks laufen, und ein veröffentlichtes Protokoll behält seine Anhänge, wie sie sind. Eine Ablehnung ist ein Fehler, dessen `body.code` den Grund nennt, etwa `attachment-name-taken` oder `attachment-too-large`.
+
+**Die eigenen Dateien deines Plugins** liegen in `ctx.storage` unter Schlüsseln, die du wählst: `put`, `get` für die ganze Datei, `read` für einen Stream, `list({ prefix, after, limit })` seitenweise und `delete`. Kein anderes Plugin sieht sie, und niemand prüft, wer fragt: Das ist deine Aufgabe.
+
+Beide Streams kannst du unverändert in eine `Response` geben, sodass eine große Datei nie in den Speicher passen muss. Lies einen Stream zu Ende oder brich ihn ab.
+
+```ts
+handler: async (_input, { params }) => {
+	const file = await ctx.attachments.read(params.protocol, params.file);
+	if (!file) return new Response(null, { status: 404 });
+	return new Response(file.body, {
+		headers: {
+			"content-type": file.mime,
+			"content-disposition": "attachment",
+		},
+	});
+},
+```
 
 ## Umgebungsvariablen
 

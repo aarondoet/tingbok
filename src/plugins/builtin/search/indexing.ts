@@ -1,6 +1,7 @@
 /*
  * The protocols and their attachments, projected into the index. The search plugin reads them through
- * `ctx.protocols` (the public text for the public entry, the full text for the internal one), so a protocol
+ * `ctx.protocols` (the public text for the public entry, the full text for the internal one) and
+ * `ctx.attachments`, so a protocol
  * is indexed from exactly what its readers may see. Protocols are indexed in every status, from their
  * current text; the anonymous flag is set only on the public entry of a published protocol whose type allows
  * anonymous reading.
@@ -9,6 +10,7 @@
  * `applyProtocol` writes the rows in the plugin's transaction.
  */
 import type {
+	Attachments,
 	PluginDb,
 	ProtocolReader,
 	ProtocolSummary,
@@ -53,7 +55,10 @@ export interface LoadedProtocol {
 
 /** Reads a protocol for the index; `undefined` when it does not exist. */
 export async function loadProtocol(
-	protocols: ProtocolReader,
+	{
+		protocols,
+		attachments,
+	}: { protocols: ProtocolReader; attachments: Pick<Attachments, "list"> },
 	protocolId: string,
 ): Promise<LoadedProtocol | undefined> {
 	const summary = await protocols.get(protocolId);
@@ -70,7 +75,7 @@ export async function loadProtocol(
 		anonymousRead: type?.anonymousRead ?? false,
 		publicText,
 		...(internalText === undefined ? {} : { internalText }),
-		attachments: await protocols.listAttachments(protocolId),
+		attachments: await attachments.list(protocolId),
 	};
 }
 

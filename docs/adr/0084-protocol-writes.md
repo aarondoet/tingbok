@@ -33,3 +33,4 @@ Alternatives that were rejected:
 - The declaration is enforced on the API. Plugins run in the server's process, so it informs and prevents mistakes; it is not a sandbox.
 - `builtin:meetings`, `builtin:motions` and `builtin:calendar` write at system level and declare it.
 - The test kit's draft knows only headings and fenced blocks, so a plugin that depends on finer syntax tests against the app.
+- `attachments` joined the list in B18, for `ctx.attachments.add` and `remove`.

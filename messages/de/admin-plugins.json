@@ -121,6 +121,10 @@
 		"message": "Es kann Protokolle selbst starten, kompilieren, wieder öffnen, veröffentlichen und die Veröffentlichung zurücknehmen.",
 		"description": "What a plugin changes about protocols by itself, not for a user"
 	},
+	"admin_plugins_protocols_attachments": {
+		"message": "Es kann selbst Anhänge zu Protokollen hinzufügen und entfernen.",
+		"description": "What a plugin changes about protocols by itself, not for a user"
+	},
 	"admin_plugins_dependency_required": {
 		"message": "Benötigt {$dependency} {$range}",
 		"description": "A required dependency with its range"

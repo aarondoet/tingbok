@@ -5,7 +5,9 @@
  * transaction that marks the file it replaces, or the file it deletes, as `deleting`. The cleanup job
  * removes those objects. A plugin never names a storage path.
  */
-import { and, eq, sql } from "drizzle-orm";
+import { Readable } from "node:stream";
+import { and, asc, eq, gt, like, sql } from "drizzle-orm";
+import type { ServerContext, StoredFileInfo } from "@tingbok/plugin-sdk";
 import type { Database, Transaction } from "../db/client.ts";
 import { pluginFile } from "../db/schema/plugin-file.ts";
 import { storedFile } from "../db/schema/stored-file.ts";
@@ -113,25 +115,99 @@ export async function putPluginFile(
 	});
 }
 
-/** The bytes the plugin's `key` names, or `undefined` when there is no such file. */
-export async function getPluginFile(
+/** The committed file the plugin's `key` names, opened with `open`; `undefined` when there is none. */
+async function openPluginFile<T>(
 	deps: PluginFileDeps,
 	pluginId: string,
 	key: string,
-): Promise<Uint8Array | undefined> {
+	open: (storageKey: string, mime: string) => Promise<T>,
+): Promise<T | undefined> {
 	assertPluginKey(key);
 	const [row] = await deps.database
-		.select({ state: storedFile.state, storageKey: storedFile.storageKey })
+		.select({ storageKey: storedFile.storageKey, mime: storedFile.mime })
 		.from(pluginFile)
 		.innerJoin(storedFile, eq(storedFile.id, pluginFile.fileId))
-		.where(and(eq(pluginFile.pluginId, pluginId), eq(pluginFile.key, key)));
-	if (row === undefined || row.state !== "committed") return undefined;
+		.where(
+			and(
+				eq(pluginFile.pluginId, pluginId),
+				eq(pluginFile.key, key),
+				eq(storedFile.state, "committed"),
+			),
+		);
+	if (row === undefined) return undefined;
 	try {
-		return await readBytes(deps.storage, row.storageKey);
+		return await open(row.storageKey, row.mime);
 	} catch (error) {
 		if (error instanceof StorageNotFoundError) return undefined;
 		throw error;
 	}
+}
+
+/** The bytes the plugin's `key` names, or `undefined` when there is no such file. */
+export function getPluginFile(
+	deps: PluginFileDeps,
+	pluginId: string,
+	key: string,
+): Promise<Uint8Array | undefined> {
+	return openPluginFile(deps, pluginId, key, (storageKey) =>
+		readBytes(deps.storage, storageKey),
+	);
+}
+
+/** The file the plugin's `key` names as a stream, or `undefined` when there is no such file. */
+export function readPluginFile(
+	deps: PluginFileDeps,
+	pluginId: string,
+	key: string,
+): ReturnType<ServerContext["storage"]["read"]> {
+	return openPluginFile(deps, pluginId, key, async (storageKey, mime) => {
+		const { body, size } = await deps.storage.get(storageKey);
+		return { key, size, contentType: mime, body: webStream(body) };
+	});
+}
+
+/** A stream of the storage as the web's streams, which a `Response` takes. */
+export function webStream(body: Readable): ReadableStream<Uint8Array> {
+	return Readable.toWeb(body) as ReadableStream<Uint8Array>;
+}
+
+/** The most files one call lists, and how many it lists when it is not told. */
+const LIST_MAX = 1000;
+const LIST_DEFAULT = 100;
+
+/** The plugin's committed files in the order of their keys. */
+export async function listPluginFiles(
+	deps: PluginFileDeps,
+	pluginId: string,
+	{
+		prefix = "",
+		after,
+		limit = LIST_DEFAULT,
+	}: { prefix?: string; after?: string; limit?: number } = {},
+): Promise<StoredFileInfo[]> {
+	if (!Number.isInteger(limit) || limit < 1 || limit > LIST_MAX) {
+		throw new RangeError(`The limit must be 1 to ${LIST_MAX}`);
+	}
+	const rows = await deps.database
+		.select({
+			key: pluginFile.key,
+			size: storedFile.size,
+			contentType: storedFile.mime,
+		})
+		.from(pluginFile)
+		.innerJoin(storedFile, eq(storedFile.id, pluginFile.fileId))
+		.where(
+			and(
+				eq(pluginFile.pluginId, pluginId),
+				eq(storedFile.state, "committed"),
+				like(pluginFile.key, `${prefix.replace(/[\\%_]/g, "\\$&")}%`),
+				after === undefined ? undefined : gt(pluginFile.key, after),
+			),
+		)
+		.orderBy(asc(pluginFile.key))
+		.limit(limit);
+	// A committed file has a size.
+	return rows.map((row) => ({ ...row, size: row.size! }));
 }
 
 /** Removes the plugin's `key`; a key without a file is not an error. */
@@ -162,19 +238,13 @@ export async function deletePluginFile(
 export function pluginFileStorage(
 	pluginId: string,
 	deps: () => PluginFileDeps,
-): {
-	put(
-		key: string,
-		data: Uint8Array,
-		options?: { contentType?: string },
-	): Promise<void>;
-	get(key: string): Promise<Uint8Array | undefined>;
-	delete(key: string): Promise<void>;
-} {
+): ServerContext["storage"] {
 	return {
 		put: (key, data, options) =>
 			putPluginFile(deps(), pluginId, key, data, options),
 		get: (key) => getPluginFile(deps(), pluginId, key),
+		read: (key) => readPluginFile(deps(), pluginId, key),
+		list: (options) => listPluginFiles(deps(), pluginId, options),
 		delete: (key) => deletePluginFile(deps(), pluginId, key),
 	};
 }
