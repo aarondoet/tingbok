@@ -2,6 +2,7 @@ import { definePlugin, referenceLink } from "@tingbok/plugin-sdk";
 import * as v from "valibot";
 import { NOTE_LANG, NOTE_TAKEN } from "./block.ts";
 import { m } from "./i18n.gen.js";
+import { renamedAuthor } from "./lint.ts";
 
 /** Uses each extension point of the SDK once, in the smallest way that shows it works. */
 export default definePlugin({
@@ -29,6 +30,7 @@ export default definePlugin({
 			assign: async () => undefined,
 			resolve: (id) => referenceLink(id, `/x/example/surface#${id}`),
 		},
+		lintRules: [renamedAuthor],
 		transforms: [
 			(tree) => {
 				// Counts the parts of the text for whoever reads the tree after it.

@@ -8,5 +8,7 @@
 	"docs_note": "A note of the surface sample.",
 	"note_of": "Note of {$title}",
 	"trigger_note_taken": "A note is taken",
-	"trigger_word": "Only for notes with this word"
+	"trigger_word": "Only for notes with this word",
+	"renamed_author": "{$name} signs with this name now",
+	"use_new_name": "Use the new name"
 }

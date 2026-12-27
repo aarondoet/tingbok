@@ -14,6 +14,7 @@ import { lintRoot } from "./lint.ts";
 import { parse } from "./parse.ts";
 import {
 	applyQuickFix,
+	providerFor,
 	quickFixesOf,
 	type QuickFixProvider,
 } from "./quickfix.ts";
@@ -398,5 +399,51 @@ describe("applying a fix, over generated documents", () => {
 			),
 			{ numRuns: 100, seed: 20261215 },
 		);
+	});
+});
+
+describe("the quick fixes of a plugin's rule", () => {
+	it("read the settings of their own plugin and what every plugin gave, also when they are applied", () => {
+		const seen: unknown[] = [];
+		const rule = {
+			id: "acme:style/phrase",
+			level: "warn" as const,
+			check: () => [],
+			quickFixes: (
+				_diagnostic: unknown,
+				_tree: unknown,
+				ctx: { settings: unknown; data: unknown },
+			) => {
+				seen.push([ctx.settings, ctx.data]);
+				return [
+					{
+						id: "fix",
+						label: { key: "test", inputs: {} },
+						apply: (_current: unknown, own: { settings: unknown }) => {
+							seen.push(own.settings);
+						},
+					},
+				];
+			},
+		};
+		const provider = providerFor(
+			createSyntaxRegistry([
+				{
+					pluginId: "acme:style",
+					contribution: { lintRules: [rule] } as never,
+				},
+			]),
+		)("acme:style/phrase")!;
+		const ctx = {
+			...fixContext,
+			settings: { "acme:style": { words: ["asap"] }, "acme:other": {} },
+			data: { "acme:other": 1 },
+		};
+		const [fix] = provider({} as never, {} as never, ctx);
+		fix!.apply({ type: "root", children: [] } as never, ctx);
+		expect(seen).toEqual([
+			[{ words: ["asap"] }, { "acme:other": 1 }],
+			{ words: ["asap"] },
+		]);
 	});
 });
