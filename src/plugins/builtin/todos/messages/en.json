@@ -174,7 +174,7 @@
 	"change_failed": "The todo could not be changed.",
 	"edit": "Change",
 	"edit_title": "Change {$id}",
-	"edit_hint": "The protocols keep their text. What a later protocol says about this todo counts again.",
+	"edit_hint": "The protocols keep their text. What somebody writes about this todo in a protocol afterwards counts again.",
 	"edit_save": "Save",
 	"field_assignees": "Assigned to",
 	"field_start": "Start date",

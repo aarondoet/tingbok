@@ -56,6 +56,17 @@ Wird eine Aufgabe aus dem Protokoll entfernt, in dem sie begonnen hat, und neu k
 
 Eine Aufgabe gehört zur Sitzungsart des Protokolls, in dem sie begonnen hat.
 
+## Eine Aufgabe außerhalb eines Protokolls ändern
+
+Du musst nicht auf die nächste Sitzung warten, um etwas abzuhaken. In den Aufgabenlisten und auf der Seite einer Aufgabe:
+
+- Die Zuständigen, direkt oder über eine Personengruppe, können den **Status** ändern.
+- Wer die Protokolle der Sitzungsart der Aufgabe bearbeiten darf, kann auch Zuständige, Daten, Tags und das, worauf sie wartet, ändern: mit **Ändern** auf der Seite der Aufgabe.
+
+Der Text einer Aufgabe bleibt, wie er im Protokoll steht. Die Protokolle selbst ändern sich nicht: Ein veröffentlichtes sagt weiterhin, was in der Sitzung vereinbart wurde. Die Seite der Aufgabe listet unter **Außerhalb von Protokollen geändert**, wer wann was geändert hat.
+
+**Der neueste Eintrag zählt.** Was danach jemand in ein Protokoll schreibt, gilt wieder. Eine Zeile, die schon vorher in einem Protokoll stand und seither nicht geändert wurde, zählt nicht: Eine Aufgabe, die du heute abhakst, bleibt erledigt, auch wenn die Tagesordnung der nächsten Sitzung sie schon als offen führt.
+
 ## Wo du Aufgaben findest
 
 - **Meine Aufgaben** und **Alle Aufgaben** (im Menü), filterbar nach Status, Zuständigen, Tag, Fälligkeit und Sitzungsart. „Alle Aufgaben“ zeigt die Zahl der offenen Aufgaben je Sitzungsart.
@@ -76,7 +87,7 @@ tag: garten
 
 ## Interne Aufgaben
 
-Eine Aufgabe, deren letztes Vorkommen in einem internen Teil steht, sehen nur Leserinnen und Leser der internen Teile dieses Protokolls. Eine öffentliche Aufgabe zeigt nie Text aus einem internen Teil.
+Eine Aufgabe, deren letztes Vorkommen in einem internen Teil steht, sehen nur Leserinnen und Leser der internen Teile dieses Protokolls. Eine öffentliche Aufgabe zeigt nie Text aus einem internen Teil. Eine Änderung, die außerhalb eines Protokolls gemacht wurde, solange die Aufgabe intern war, sehen ebenfalls nur diese Leserinnen und Leser.
 
 **Erinnerungsmails und Kalendertermine werden nicht so gefiltert.** Alle Zuständigen erhalten den Text der Aufgabe, auch aus einem internen Teil und auch ohne Zugriff auf das Protokoll. Bedenke das, bevor du eine interne Aufgabe zuweist.
 
