@@ -1,0 +1,68 @@
+/*
+ * Who a plugin's code acts for (ADR 0081). The host sets the actor where it calls the plugin: an action, a
+ * route or a page load runs as its caller, and everything else (setup, hooks, events, jobs) at system level.
+ * The services of the context read the actor here, so a plugin does not pass it on, and a call into another
+ * plugin's exports keeps it. Node's AsyncLocalStorage carries it through asynchronous calls: calls that run
+ * at the same time each have their own.
+ */
+import { AsyncLocalStorage } from "node:async_hooks";
+
+/** An actor as the runtime needs it; the host's own carries the groups or the scopes as well. */
+export type ActorRef = {
+	kind: "user" | "token" | "system" | "anonymous";
+	id?: string;
+};
+
+export interface Acting<A extends ActorRef> {
+	/** The actor of the running call; the system outside of any call. */
+	current(): A;
+	/** Runs `fn`, and all it starts, for `actor`. */
+	run<T>(actor: A, fn: () => T): T;
+}
+
+/** The record of who acts. An instance of the app has one, and so has each test host. */
+export function createActing<A extends ActorRef>(system: A): Acting<A> {
+	const store = new AsyncLocalStorage<A>();
+	return {
+		current: () => store.getStore() ?? system,
+		run: (actor, fn) => store.run(actor, fn),
+	};
+}
+
+/** The actors a plugin can change to, and how the host finds a user. */
+export type ActingActors<A extends ActorRef> = {
+	system: A;
+	anonymous: A;
+	/** The user with their current groups; `undefined` when the account is gone or its access has ended. */
+	user(userId: string): Promise<A | undefined>;
+};
+
+/** The part of a plugin's context that changes who its code acts for. */
+export interface ActingContext {
+	asSystem<T>(fn: () => Promise<T>): Promise<T>;
+	asAnonymous<T>(fn: () => Promise<T>): Promise<T>;
+	asUser<T>(userId: string, fn: () => Promise<T>): Promise<T>;
+}
+
+export function actingContext<A extends ActorRef>(
+	acting: Acting<A>,
+	actors: ActingActors<A>,
+): ActingContext {
+	return {
+		asSystem: async (fn) => acting.run(actors.system, fn),
+		asAnonymous: async (fn) => acting.run(actors.anonymous, fn),
+		async asUser(userId, fn) {
+			const { kind, id } = acting.current();
+			if (kind === "user" && id === userId) return fn();
+			// Somebody's click must not borrow the rights of somebody else.
+			if (kind !== "system") {
+				throw new Error(
+					"asUser needs the system level: call it in a job, an event or inside asSystem",
+				);
+			}
+			// An account without access can do what every visitor can.
+			const user = (await actors.user(userId)) ?? actors.anonymous;
+			return acting.run(user, fn);
+		},
+	};
+}
