@@ -10,6 +10,7 @@
 			"testConnection": "builtin:printer.manage",
 			"testPage": "builtin:printer.manage"
 		},
+		"components": {},
 		"events": {
 			"job.completed": "event",
 			"job.failed": "event"
@@ -192,6 +193,7 @@
 				"schema": "object"
 			}
 		},
+		"slots": {},
 		"syntax": {}
 	},
 	"id": "builtin:printer",

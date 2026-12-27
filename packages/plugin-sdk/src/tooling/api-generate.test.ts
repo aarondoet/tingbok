@@ -449,6 +449,8 @@ describe("generateApiSnapshot", () => {
 			permissions: {},
 			frontmatter: {},
 			hookPoints: {},
+			slots: {},
+			components: {},
 			ruleActions: {},
 			syntax: {},
 			settings: {},
@@ -507,6 +509,8 @@ describe("deprecated manifest parts", () => {
 			{ name: "sent", modes: ["after"], deprecated: true },
 			{ name: "kept", modes: ["before"] },
 		],
+		slots: [{ name: "entry.actions", deprecated: true }, { name: "entry.end" }],
+		components: [{ name: "EntryRow" }],
 		permissions: [
 			{ id: `${ID}.save`, scope: "global", label: message, deprecated: true },
 			{ id: `${ID}.open`, scope: "global", label: message },
@@ -533,7 +537,13 @@ describe("deprecated manifest parts", () => {
 			"hookPoints.sent",
 			`permissions.${ID}.save`,
 			"settings.global.entries.old",
+			"slots.entry.actions",
 		]);
+		expect(snapshot.api.slots).toEqual({
+			"entry.actions": { name: "entry.actions" },
+			"entry.end": { name: "entry.end" },
+		});
+		expect(snapshot.api.components).toEqual({ EntryRow: { name: "EntryRow" } });
 		expect(JSON.stringify(snapshot.api)).not.toContain('"deprecated"');
 		expect(snapshot.api.hookPoints).toHaveProperty("sent");
 		expect(snapshot.api.settings).toHaveProperty("global");

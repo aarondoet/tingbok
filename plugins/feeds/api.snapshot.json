@@ -1,6 +1,7 @@
 {
 	"api": {
 		"actions": {},
+		"components": {},
 		"events": {},
 		"exports": {
 			"client": {},
@@ -33,6 +34,7 @@
 				"schema": "object"
 			}
 		},
+		"slots": {},
 		"syntax": {}
 	},
 	"id": "tingbok:feeds",

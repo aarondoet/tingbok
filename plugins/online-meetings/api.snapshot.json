@@ -5,6 +5,7 @@
 			"status": "core:protocol.read",
 			"typeSettings": "core:meeting-type.manage"
 		},
+		"components": {},
 		"events": {},
 		"exports": {
 			"client": {},
@@ -68,6 +69,7 @@
 				"schema": "object"
 			}
 		},
+		"slots": {},
 		"syntax": {}
 	},
 	"id": "tingbok:online-meetings",

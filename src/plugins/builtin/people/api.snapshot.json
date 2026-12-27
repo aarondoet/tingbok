@@ -25,6 +25,7 @@
 			"updateGroup": "builtin:people.manage",
 			"updatePerson": "builtin:people.manage"
 		},
+		"components": {},
 		"events": {},
 		"exports": {
 			"client": {
@@ -160,6 +161,7 @@
 				"schema": "object"
 			}
 		},
+		"slots": {},
 		"syntax": {
 			"identity": {
 				"assign": "function",

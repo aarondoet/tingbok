@@ -11,6 +11,7 @@
 			"status": "builtin:todos.read",
 			"typeSettings": "core:meeting-type.manage"
 		},
+		"components": {},
 		"events": {
 			"todo.assigned": "event",
 			"todo.changed": "event",
@@ -170,6 +171,7 @@
 				"schema": "object"
 			}
 		},
+		"slots": {},
 		"syntax": [
 			{
 				"abbreviation": {

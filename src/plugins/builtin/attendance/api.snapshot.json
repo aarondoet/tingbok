@@ -11,6 +11,7 @@
 			"typeSettings": "core:meeting-type.manage",
 			"types": "builtin:attendance.statistics"
 		},
+		"components": {},
 		"events": {},
 		"exports": {
 			"client": {},
@@ -192,6 +193,7 @@
 				"schema": "object"
 			}
 		},
+		"slots": {},
 		"syntax": {
 			"identity": {
 				"assign": "function",

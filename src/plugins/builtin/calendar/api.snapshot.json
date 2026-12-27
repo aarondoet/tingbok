@@ -27,6 +27,7 @@
 			"turnOffFeed": "builtin:calendar.read",
 			"typeSettings": "core:meeting-type.manage"
 		},
+		"components": {},
 		"events": {},
 		"exports": {
 			"client": {
@@ -105,6 +106,7 @@
 				"schema": "object"
 			}
 		},
+		"slots": {},
 		"syntax": {
 			"aliases": [
 				"upcoming"

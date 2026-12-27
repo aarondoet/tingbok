@@ -13,6 +13,7 @@
 			"saveTypeSettings": "core:meeting-type.manage",
 			"typeSettings": "core:meeting-type.manage"
 		},
+		"components": {},
 		"events": {
 			"motion.changed": "event",
 			"motion.decided": "event",
@@ -374,6 +375,7 @@
 				"schema": "object"
 			}
 		},
+		"slots": {},
 		"syntax": [
 			{
 				"abbreviation": {

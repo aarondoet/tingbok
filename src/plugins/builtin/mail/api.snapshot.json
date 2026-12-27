@@ -9,6 +9,7 @@
 			"testRule": "builtin:mail.manage",
 			"typeSettings": "core:meeting-type.manage"
 		},
+		"components": {},
 		"events": {},
 		"exports": {
 			"client": {},
@@ -337,6 +338,7 @@
 				"schema": "object"
 			}
 		},
+		"slots": {},
 		"syntax": {}
 	},
 	"id": "builtin:mail",
