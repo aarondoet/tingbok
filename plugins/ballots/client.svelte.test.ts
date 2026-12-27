@@ -1,5 +1,6 @@
 import { RSABSSA } from "@cloudflare/blindrsa-ts";
 import type { PluginId } from "@tingbok/plugin-sdk";
+import type { LiveListener } from "@tingbok/plugin-sdk/client";
 import { setContextProvider } from "@tingbok/plugin-sdk/i18n";
 import type { Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -47,8 +48,18 @@ async function show(
 	answers: Answers = {},
 ) {
 	const calls: { action: string; input: unknown }[] = [];
+	/** The topics the page listens to now. */
+	const topics: { topic: string; params: unknown; listener: LiveListener }[] =
+		[];
 	const runtime = {
 		slots: () => [],
+		live: {
+			follow: (topic: string, params: unknown, listener: LiveListener) => {
+				const entry = { topic, params, listener };
+				topics.push(entry);
+				return () => void topics.splice(topics.indexOf(entry), 1);
+			},
+		},
 		callAction: async (_plugin: string, action: string, input: unknown) => {
 			calls.push({ action, input });
 			const answer = answers[action];
@@ -66,6 +77,7 @@ async function show(
 	});
 	return {
 		screen,
+		topics,
 		inputs: (action: string) =>
 			calls.filter((call) => call.action === action).map(({ input }) => input),
 	};
@@ -145,6 +157,7 @@ const overview = (
 	slug: "board-1",
 	live: true,
 	canEdit: false,
+	readsAll: true,
 	ballots,
 	...over,
 });
@@ -310,7 +323,47 @@ describe("the page of the votes", () => {
 		await expectNoAxeViolations(screen.container);
 	});
 
-	it("asks again every few seconds while a vote is open, rarely before one, and never after the end", async () => {
+	it("asks again when the server says that something changed, and seldom by itself then", async () => {
+		vi.useFakeTimers();
+		const wait = (seconds: number) =>
+			vi.advanceTimersByTimeAsync(seconds * 1000);
+		const { inputs, topics, now } = await page(overview([BALLOT]));
+		const asked = () => inputs("overview").length;
+		expect(topics).toMatchObject([
+			{ topic: "tingbok:ballots/protocol", params: { protocolId: "p1" } },
+		]);
+		topics[0]!.listener.connected(true);
+		await wait(14);
+		expect(asked()).toBe(0);
+		topics[0]!.listener.changed();
+		await wait(1);
+		expect(asked()).toBeGreaterThan(0);
+
+		now.answer = overview([]);
+		await wait(15);
+		const before = asked();
+		await wait(59);
+		expect(asked()).toBe(before);
+		await wait(1);
+		expect(asked()).toBe(before + 1);
+		// Without the connection it asks by itself again.
+		topics[0]!.listener.connected(false);
+		await wait(10);
+		expect(asked()).toBe(before + 2);
+	});
+
+	it("listens only to their own votes for a reader of the public version, and to nothing without a person", async () => {
+		const { topics } = await page(
+			overview([], { readsAll: false, personId: "P-1" }),
+		);
+		expect(topics).toMatchObject([
+			{ topic: "tingbok:ballots/voter", params: { personId: "P-1" } },
+		]);
+		const stranger = await page(overview([], { readsAll: false }));
+		expect(stranger.topics).toEqual([]);
+	});
+
+	it("asks again every few seconds while a vote is open and the server cannot tell, rarely before one, and never after the end", async () => {
 		vi.useFakeTimers();
 		const wait = (seconds: number) =>
 			vi.advanceTimersByTimeAsync(seconds * 1000);

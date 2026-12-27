@@ -37,7 +37,7 @@ import {
 	namesOf,
 	voteTimeOf,
 } from "./model.ts";
-import { ballot, type Written } from "./schema.ts";
+import { ballot, voter, type Written } from "./schema.ts";
 import type {
 	BallotEvent,
 	BallotsExports,
@@ -113,6 +113,44 @@ export default defineServer({
 			actor.kind === "user"
 				? (await people().personOfUser(actor.id!))?.personId
 				: undefined;
+
+		// -- Telling open pages ---------------------------------------------------------------------------
+
+		const readsAllOf = async (protocolId: string) =>
+			(await ctx.access.canEdit(protocolId)) ||
+			(await ctx.access.canReadInternal(protocolId));
+		ctx.live.define("protocol", {
+			params: v.object({ protocolId: v.string() }),
+			allow: ({ protocolId }) => readsAllOf(protocolId),
+		});
+		// Who reads only the public version must not learn of votes that are not theirs, so they have a topic apart.
+		ctx.live.define("voter", {
+			params: v.object({ personId: v.string() }),
+			allow: async ({ personId }) => (await personOf(ctx.actor())) === personId,
+		});
+
+		const tellProtocol = async (db: PluginDb, protocolId: string | null) => {
+			if (protocolId !== null) {
+				await ctx.live.notify(db, "protocol", { protocolId });
+			}
+		};
+		/** A ballot opened or ended: its voters learn of it as well. */
+		const tellAll = async (
+			db: PluginDb,
+			protocolId: string | null,
+			voters: readonly { personId: string }[],
+		) => {
+			await tellProtocol(db, protocolId);
+			for (const { personId } of voters) {
+				await ctx.live.notify(db, "voter", { personId });
+			}
+		};
+		/** The voters of a ballot. Ending it deletes those who are not needed any more. */
+		const votersOf = (db: PluginDb, ballotId: string) =>
+			db
+				.select({ personId: voter.personId })
+				.from(voter)
+				.where(eq(voter.ballotId, ballotId));
 
 		/** What a motion lists for a person, as its proposers are written. */
 		const writtenName = (person: Person) => person.handle ?? person.displayName;
@@ -236,11 +274,10 @@ export default defineServer({
 			handler: async ({ protocol }, { db, actor }) => {
 				const summary = await ctx.protocols.get(protocol);
 				if (summary === undefined) {
-					return { live: false, canEdit: false, ballots: [] };
+					return { live: false, canEdit: false, readsAll: false, ballots: [] };
 				}
 				const canEdit = await ctx.access.canEdit(protocol);
-				const readsAll =
-					canEdit || (await ctx.access.canReadInternal(protocol));
+				const readsAll = await readsAllOf(protocol);
 				const personId = await personOf(actor);
 				const ballots: BallotView[] = [];
 				for (const loaded of await loadBallots(db, { protocolId: protocol })) {
@@ -258,6 +295,8 @@ export default defineServer({
 					slug: summary.slug,
 					live: !LOCKED.includes(summary.status),
 					canEdit,
+					readsAll,
+					...(personId === undefined ? {} : { personId }),
 					ballots,
 				};
 			},
@@ -346,6 +385,7 @@ export default defineServer({
 					protocolId: protocol,
 					motionId: motion,
 				});
+				await tellAll(db, protocol, voters);
 				await ctx.audit.write(db, {
 					action: "ballot.opened",
 					subject: protocol,
@@ -365,13 +405,13 @@ export default defineServer({
 				const personId = await personOf(actor);
 				if (personId === undefined) return { outcome: "not-a-voter" };
 				if (!(await isOf(db, input))) return { outcome: "closed" };
-				return {
-					outcome: await voteNamed(db, {
-						ballotId: input.ballot,
-						personId,
-						option: input.option,
-					}),
-				};
+				const outcome = await voteNamed(db, {
+					ballotId: input.ballot,
+					personId,
+					option: input.option,
+				});
+				if (outcome === "counted") await tellProtocol(db, input.protocol);
+				return { outcome };
 			},
 		});
 
@@ -379,19 +419,20 @@ export default defineServer({
 			...declared.enter,
 			permission: PERMISSION_EDIT,
 			protocol: "protocol",
-			handler: async (input, { db }) =>
-				(await isOf(db, input))
-					? {
-							outcome: await enterVote(db, {
-								ballotId: input.ballot,
-								personId: input.person,
-								option: input.option,
-							}),
-						}
-					: { outcome: "closed" },
+			handler: async (input, { db }) => {
+				if (!(await isOf(db, input))) return { outcome: "closed" };
+				const outcome = await enterVote(db, {
+					ballotId: input.ballot,
+					personId: input.person,
+					option: input.option,
+				});
+				if (outcome === "counted") await tellProtocol(db, input.protocol);
+				return { outcome };
+			},
 		});
 
-		// Nothing is logged or audited when somebody collects papers or uses one: a time would help to match them.
+		// Nothing is logged, audited or told to open pages when somebody collects papers or uses one: a time would help
+		// to match them.
 		ctx.actions.define("papers", {
 			...declared.papers,
 			permission: PERMISSION_READ,
@@ -428,9 +469,11 @@ export default defineServer({
 
 		/** Closes a ballot and tells everyone; what follows from it happens after the change is stored. */
 		const close = async (db: PluginDb, closing: Closing) => {
+			const voters = await votersOf(db, closing.ballotId);
 			const result = await closeBallot(db, closing);
 			if (result.outcome === "closed") {
 				await closed.emit(db, eventOf(result.ballot));
+				await tellAll(db, result.ballot.protocolId, voters);
 			}
 			return result;
 		};
@@ -469,8 +512,11 @@ export default defineServer({
 			closedBy?: string,
 		) => {
 			const now = Temporal.Now.instant();
+			const voters = await votersOf(db, ballotId);
 			if (!(await cancelBallot(db, { ballotId, closedBy, now }))) return false;
-			await cancelled.emit(db, eventOf((await rowOf(db, ballotId))!));
+			const row = (await rowOf(db, ballotId))!;
+			await cancelled.emit(db, eventOf(row));
+			await tellAll(db, row.protocolId, voters);
 			return true;
 		};
 
@@ -545,6 +591,7 @@ export default defineServer({
 				if (found) written = "written";
 			}
 			await db.update(ballot).set({ written }).where(eq(ballot.id, ballotId));
+			await tellProtocol(db, protocolId);
 			return written === "written";
 		};
 

@@ -84,6 +84,15 @@ declare module "@tingbok/plugin-sdk" {
 	interface PluginExports {
 		"tingbok:ballots": BallotsExports;
 	}
+	interface PluginLiveTopics {
+		/**
+		 * A ballot of the protocol opened, got a vote, closed or was cancelled, or its result was written; for whoever
+		 * reads the internal version. A secret ballot is silent while it is open.
+		 */
+		"tingbok:ballots/protocol": { protocolId: string };
+		/** A ballot that this person votes in opened, closed or was cancelled; for the person's own account. */
+		"tingbok:ballots/voter": { personId: string };
+	}
 	interface PluginEvents {
 		"tingbok:ballots/ballot.opened": BallotEvent;
 		"tingbok:ballots/ballot.closed": BallotEvent;
