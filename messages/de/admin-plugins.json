@@ -109,6 +109,18 @@
 		"message": "Es kann alle Daten dieser Instanz und ihrer Plugins lesen und löschen.",
 		"description": "What a plugin's manifest lets it do with the instance's data"
 	},
+	"admin_plugins_protocols_edit": {
+		"message": "Es kann den Text von Protokollen selbst ändern, ohne dass eine Person es veranlasst.",
+		"description": "What a plugin changes about protocols by itself, not for a user"
+	},
+	"admin_plugins_protocols_create": {
+		"message": "Es kann selbst geplante Protokolle anlegen und sie löschen, solange sie geplant sind.",
+		"description": "What a plugin changes about protocols by itself, not for a user"
+	},
+	"admin_plugins_protocols_lifecycle": {
+		"message": "Es kann Protokolle selbst starten, kompilieren, wieder öffnen, veröffentlichen und die Veröffentlichung zurücknehmen.",
+		"description": "What a plugin changes about protocols by itself, not for a user"
+	},
 	"admin_plugins_dependency_required": {
 		"message": "Benötigt {$dependency} {$range}",
 		"description": "A required dependency with its range"
