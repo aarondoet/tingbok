@@ -2,7 +2,8 @@
 	The rules of a meeting type, one row each: whether it is enabled, when it runs, its offset in minutes, its
 	action, and a checkbox that removes it when the form is saved. The rows are form fields named
 	`${name}[i].enabled`, `${name}[i].kind`, …, so the form posts them without JavaScript, as rendered. With
-	JavaScript, a rule can be added; removing is a checkbox everywhere, so it works without it too.
+	JavaScript, a rule can be added; removing is a checkbox everywhere, so it works without it too. A rule whose
+	plugin is off keeps its trigger and its action, and says that it waits.
 -->
 <script lang="ts">
 	import { onMount } from "svelte";
@@ -18,9 +19,9 @@
 	import type { RuleRowData } from "#lib/rules/form.ts";
 	import type { FieldNamer } from "#lib/remote/field-names.ts";
 	import RuleActionConfig from "#lib/components/RuleActionConfig.svelte";
-	import type { PluginRuleActionView } from "#lib/server/rules/actions-view.ts";
+	import RuleSettings from "#lib/components/RuleSettings.svelte";
+	import type { RuleOption } from "#lib/rules/options.ts";
 
-	type Option = { value: string; label: string };
 	type Row = RuleRowData & { key: number };
 	type RuleField = "kind" | "minutes" | "action";
 
@@ -31,11 +32,9 @@
 		legend: string;
 		rows: RuleRowData[];
 		/** The when-it-runs options. */
-		kinds: Option[];
+		kinds: RuleOption[];
 		/** The action options. */
-		actions: Option[];
-		/** The plugin actions the editor configures, by action id. */
-		pluginActions?: Record<string, PluginRuleActionView>;
+		actions: RuleOption[];
 		/** The protocols of the type a rule's preview can use. */
 		protocols?: { id: string; slug: string }[];
 		/** The validation problems of the whole list, from the form. */
@@ -54,19 +53,12 @@
 		error,
 		rowErrors = () => undefined,
 		named = (path: string) => path,
-		pluginActions = {},
 		protocols = [],
 	}: Props = $props();
 
-	/** The props of a plugin action's settings: the owning plugin, its label, its fields and their texts. */
-	function settingsOf(view: PluginRuleActionView) {
-		return {
-			plugin: view.plugin,
-			label: view.label,
-			fields: view.fields,
-			texts: view.texts,
-		};
-	}
+	/** The option a row has chosen. */
+	const chosen = (options: RuleOption[], value: string) =>
+		options.find((option) => option.value === value);
 
 	let nextKey = 0;
 	// The rows start from the given rules; after that the editor owns them.
@@ -85,7 +77,8 @@
 		rows.push({
 			id: "",
 			enabled: true,
-			kind: kinds[0]!.value as RuleRowData["kind"],
+			kind: kinds[0]!.value,
+			triggerConfig: {},
 			minutes: 0,
 			action: actions[0]!.value,
 			config: {},
@@ -100,6 +93,8 @@
 		<P role="alert">{message}</P>
 	{/each}
 	{#each rows as row, index (row.key)}
+		{const trigger = $derived(chosen(kinds, row.kind))}
+		{const action = $derived(chosen(actions, row.action))}
 		<div class="grid gap-1 rounded bg-fg/5 p-1" data-row>
 			<input
 				type="hidden"
@@ -113,17 +108,41 @@
 			>
 				{m.meeting_type_rule_enabled()}
 			</Checkbox>
+			{#if trigger?.unknown || action?.unknown}
+				<P>{m.meeting_type_rule_unknown()}</P>
+			{:else if trigger?.part?.inactive || action?.part?.inactive}
+				<P>{m.meeting_type_rule_inactive()}</P>
+			{/if}
 			<Field
 				label={m.meeting_type_rule_kind()}
 				error={rowErrors(index, "kind")}
 				required
 			>
-				<Select name={named(`${name}[${index}].kind`)} bind:value={row.kind}>
+				<Select
+					name={named(`${name}[${index}].kind`)}
+					bind:value={
+						() => row.kind,
+						(kind) => {
+							row.kind = kind;
+							// The settings belong to the trigger they were made for.
+							row.triggerConfig = {};
+						}
+					}
+				>
 					{#each kinds as kind (kind.value)}
 						<option {...{ value: kind.value }}>{kind.label}</option>
 					{/each}
 				</Select>
 			</Field>
+			{#if trigger?.part && trigger.part.fields.length > 0}
+				<RuleSettings
+					field={named(`${name}[${index}].triggerConfig`)}
+					label={trigger.part.label}
+					fields={trigger.part.fields}
+					texts={trigger.part.texts}
+					bind:config={row.triggerConfig}
+				/>
+			{/if}
 			<Field
 				label={m.meeting_type_rule_offset()}
 				hint={m.meeting_type_rule_offset_hint()}
@@ -142,17 +161,34 @@
 			>
 				<Select
 					name={named(`${name}[${index}].action`)}
-					bind:value={row.action}
+					bind:value={
+						() => row.action,
+						(chosenAction) => {
+							row.action = chosenAction;
+							row.config = {};
+						}
+					}
 				>
 					{#each actions as action (action.value)}
 						<option {...{ value: action.value }}>{action.label}</option>
 					{/each}
 				</Select>
 			</Field>
-			{#if pluginActions[row.action]}
+			{#if action?.part?.inactive}
+				<RuleSettings
+					field={named(`${name}[${index}].config`)}
+					label={action.part.label}
+					fields={action.part.fields}
+					texts={action.part.texts}
+					bind:config={row.config}
+				/>
+			{:else if action?.part}
 				<RuleActionConfig
 					field={named(`${name}[${index}].config`)}
-					{...settingsOf(pluginActions[row.action]!)}
+					plugin={action.part.plugin}
+					label={action.part.label}
+					fields={action.part.fields}
+					texts={action.part.texts}
 					{protocols}
 					bind:config={row.config}
 				/>

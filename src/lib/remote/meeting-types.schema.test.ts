@@ -21,6 +21,19 @@ const MAIL_CONFIG = {
 	templates: { en: { subject: "Invitation", body: "Agenda" } },
 };
 
+// No bundled plugin declares a trigger, so the catalogue gets one of a sample plugin.
+const QUORUM = "example:quorum/reached";
+vi.mock("#lib/rules/catalogue.ts", async (original) => {
+	const catalogue = await original<typeof import("#lib/rules/catalogue.ts")>();
+	return {
+		...catalogue,
+		ruleTrigger: (id: string) =>
+			id === "example:quorum/reached"
+				? { config: v.object({ least: v.number() }), owner: "example:quorum" }
+				: catalogue.ruleTrigger(id),
+	};
+});
+
 /** A rules-form row, as the editor posts it. */
 const ruleRow = (patch: Record<string, unknown> = {}) => ({
 	id: "",
@@ -451,6 +464,52 @@ describe("the rules form", () => {
 			rules: [ruleRow({ remove: "on" })],
 		});
 		expect(parsed.rules).toEqual([]);
+	});
+
+	it("stores a plugin's trigger with its config, and none for core's", () => {
+		const trigger = JSON.stringify({ least: 5 });
+		const parsed = v.parse(SaveRules, {
+			id: ruleId,
+			rules: [
+				ruleRow({ kind: QUORUM, minutes: "0", triggerConfig: trigger }),
+				ruleRow({ triggerConfig: trigger }),
+			],
+		});
+		expect(parsed.rules.map((rule) => rule.trigger)).toEqual([
+			{ kind: QUORUM, config: { least: 5 } },
+			{ kind: "before-start", offset: "PT15M" },
+		]);
+		for (const triggerConfig of ["[1]", '{"least":"many"}']) {
+			expect(
+				messagesOf(SaveRules, {
+					id: ruleId,
+					rules: [ruleRow({ kind: QUORUM, triggerConfig })],
+				}),
+			).toHaveLength(1);
+		}
+	});
+
+	it("refuses a trigger and an action that no plugin declares, but lets their rule be removed", () => {
+		const gone = { kind: "gone:plugin/seen", action: "gone:plugin/act" };
+		const issues = v.safeParse(SaveRules, {
+			id: ruleId,
+			rules: [ruleRow(gone)],
+		}).issues!;
+		expect(issues.map((issue) => v.getDotPath(issue))).toEqual([
+			"rules.0.kind",
+			"rules.0.action",
+		]);
+		const removed = { id: ruleId, rules: [ruleRow({ ...gone, remove: "on" })] };
+		expect(v.parse(SaveRules, removed).rules).toEqual([]);
+	});
+
+	it("asks for a trigger and an action when a row has none", () => {
+		expect(
+			messagesOf(SaveRules, {
+				id: ruleId,
+				rules: [ruleRow({ kind: undefined, action: undefined })],
+			}),
+		).toHaveLength(2);
 	});
 
 	it("refuses a config that is not an object, and one its action's schema refuses", () => {
