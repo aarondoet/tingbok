@@ -7,7 +7,11 @@
  * An all-day `end` is the last day of the event (inclusive), written as the exclusive `DTEND` the format
  * wants. A timed event without an end has no `DTEND`.
  */
-import ical, { ICalEventStatus, type ICalEventData } from "ical-generator";
+import ical, {
+	ICalAlarmType,
+	ICalEventStatus,
+	type ICalEventData,
+} from "ical-generator";
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import { instantOf, type WallClock } from "./values.ts";
 
@@ -24,6 +28,8 @@ export interface IcsEvent {
 	location?: string;
 	url?: string;
 	status: IcsStatus;
+	/** Reminders (`VALARM`), in minutes before the start. */
+	reminders?: readonly number[];
 }
 
 /** One event of a calendar text, with the zone its wall-clock times are in. */
@@ -75,6 +81,11 @@ export function buildICS(entries: readonly IcsEntry[]): string {
 			...(event.description ? { description: event.description } : {}),
 			...(event.location ? { location: event.location } : {}),
 			...(event.url ? { url: event.url } : {}),
+			alarms: (event.reminders ?? []).map((minutes) => ({
+				type: ICalAlarmType.display,
+				triggerBefore: minutes * 60,
+				description: event.title,
+			})),
 		});
 	}
 	// The library ends the text at END:VCALENDAR; RFC 5545 ends every content line with CRLF.

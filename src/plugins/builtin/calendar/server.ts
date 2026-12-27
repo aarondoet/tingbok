@@ -5,6 +5,7 @@ import {
 	exportsFor,
 	HookAbort,
 	type PluginDb,
+	type PluginId,
 	type ProtocolSummary,
 	requireSystem,
 	type TimezoneContext,
@@ -66,8 +67,10 @@ import {
 } from "./schema.ts";
 import { filenameFor, putEvent, runPush } from "./push.ts";
 import {
+	icsOf,
 	newId,
 	parseSourceKey,
+	payloadOf,
 	type ReconcileBatch,
 	reconcileBatch,
 	removeSource,
@@ -77,9 +80,11 @@ import {
 } from "./source.ts";
 import type {
 	CalendarAudience,
+	CalendarBeforeWrite,
 	CalendarEventInput,
 	CalendarExports,
 	EventsViewData,
+	NewCalendarEvent,
 } from "./types.ts";
 
 /** The actor the host passes to an action or a job's caller (a user, a token, the system or nobody). */
@@ -91,7 +96,7 @@ const PERMISSION_MANAGE = "builtin:calendar.manage";
 const PERMISSION_SHARED_NAMES = "builtin:calendar.shared-names";
 /** The section of the meeting type form is for those who manage the type. */
 const PERMISSION_TYPE = "core:meeting-type.manage";
-const PLUGIN_ID = "builtin:calendar";
+const PLUGIN_ID = "builtin:calendar" as PluginId;
 
 const id = v.pipe(v.string(), v.minLength(1), v.maxLength(64));
 const label = v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(100));
@@ -139,6 +144,36 @@ const eventInput = v.object({
 	allDay: v.boolean(),
 	location: v.optional(v.pipe(v.string(), v.maxLength(300))),
 	description: v.optional(v.pipe(v.string(), v.maxLength(5000))),
+});
+
+const wallClock = v.union([
+	v.instance(Temporal.PlainDate),
+	v.instance(Temporal.PlainDateTime),
+]);
+
+/** An event as `event.before-write` shows it, and as its handlers' changes must leave it. */
+const beforeWriteSchema = v.object({
+	sender: v.custom<PluginId>((value) => typeof value === "string"),
+	sourceKey: v.optional(v.string()),
+	audience: v.optional(
+		v.object({
+			users: v.optional(v.array(v.string())),
+			groups: v.optional(v.array(v.string())),
+			everyone: v.optional(v.boolean()),
+			sharedCalendar: v.optional(v.boolean()),
+		}),
+	),
+	calendarId: v.optional(v.string()),
+	createdBy: v.optional(v.string()),
+	context: v.optional(v.custom<TimezoneContext>((value) => value !== null)),
+	title: v.pipe(v.string(), v.trim(), v.minLength(1)),
+	start: wallClock,
+	end: v.optional(wallClock),
+	description: v.optional(v.string()),
+	location: v.optional(v.string()),
+	url: v.optional(v.string()),
+	status: v.optional(v.picklist(["confirmed", "tentative", "cancelled"])),
+	reminders: v.optional(v.array(v.object({ minutesBefore: v.number() }))),
 });
 
 /** One event occurrence, as the reader sees it (see `EventOccurrence` in listing.ts). */
@@ -398,11 +433,30 @@ export default defineServer({
 			discover,
 		};
 
+		const beforeWritePoint = ctx.hooks.defineHook(
+			"event.before-write",
+			beforeWriteSchema,
+		);
+		/** Shows an event to the other plugins, and answers it after their changes, or the reason of a refusal. */
+		const beforeWrite: SourceEnv["beforeWrite"] = async (event) => {
+			try {
+				// The handlers' changes are checked here: the point itself takes any patch.
+				return v.parse(
+					beforeWriteSchema,
+					await ctx.hooks.run(beforeWritePoint, event),
+				) satisfies CalendarBeforeWrite;
+			} catch (error) {
+				if (error instanceof HookAbort) return { refused: error.reason };
+				throw error;
+			}
+		};
+
 		const sourceEnvWith = (): SourceEnv => ({
 			now: nowInstant,
 			baseUrl: ctx.config.baseUrl,
 			users: ctx.users,
 			sharedCalendarOf: sharedCalendarOf,
+			beforeWrite,
 			kindDefault: (key) => registry.get(key)?.defaultEnabled === true,
 			queued: async (tx, target) => {
 				await ctx.hooks.run(queuedPoint, target, { tx });
@@ -495,22 +549,34 @@ export default defineServer({
 
 		/**
 		 * Writes the event's object to its calendar and mirrors it at once, so the event shows before the next pull.
-		 * A `shared` create takes shared calendars only; the calendar must be one the user may write to.
+		 * A `shared` create takes shared calendars only; the calendar must be one the user may write to. Without a
+		 * user (at system level) it is any calendar that receives events.
 		 */
 		const createEventIn = async (
 			db: PluginDb,
-			userId: string,
-			input: v.InferOutput<typeof eventInput>,
-			scope: "any" | "shared",
+			{
+				userId,
+				sender,
+				context = userId === undefined ? {} : { userId },
+				scope = "any",
+			}: {
+				userId: string | undefined;
+				sender: PluginId;
+				context?: TimezoneContext | undefined;
+				scope?: "any" | "shared";
+			},
+			input: NewCalendarEvent,
 		): Promise<{ href: string }> => {
 			const [found] = await db
 				.select({ target: calendar, owner: account })
 				.from(calendar)
 				.innerJoin(account, eq(account.id, calendar.accountId))
 				.where(eq(calendar.id, input.calendarId));
-			const writable = (
-				await calendarsFor(db, userId, { writable: true })
-			).some((item) => item.id === input.calendarId);
+			const writable =
+				userId === undefined ||
+				(await calendarsFor(db, userId, { writable: true })).some(
+					(item) => item.id === input.calendarId,
+				);
 			if (
 				found === undefined ||
 				!found.target.push ||
@@ -520,29 +586,17 @@ export default defineServer({
 				throw new ActionAbort(m.error_calendar_not_found);
 			}
 			const { target, owner } = found;
-			const start = input.allDay
-				? Temporal.PlainDate.from(input.start.slice(0, 10))
-				: Temporal.PlainDateTime.from(input.start);
-			const end =
-				input.end === undefined
-					? undefined
-					: input.allDay
-						? Temporal.PlainDate.from(input.end.slice(0, 10))
-						: Temporal.PlainDateTime.from(input.end);
+			const shown = await beforeWrite({
+				...input,
+				sender,
+				createdBy: userId,
+				context,
+			});
+			if ("refused" in shown) throw new ActionAbort(shown.refused);
 			const uid = `${newId()}@${new URL(ctx.config.baseUrl).host}`;
-			const zone = await ctx.time.getTimezone({ userId });
 			const ics = buildIcs(
-				{
-					uid,
-					stamp: nowInstant(),
-					title: input.title,
-					start,
-					...(end === undefined ? {} : { end }),
-					...(input.location ? { location: input.location } : {}),
-					...(input.description ? { description: input.description } : {}),
-					status: "CONFIRMED",
-				},
-				zone,
+				{ ...icsOf(payloadOf(shown)), uid, stamp: nowInstant() },
+				await ctx.time.getTimezone(context),
 			);
 			const written = await putEvent(
 				connectionOf(owner),
@@ -1072,18 +1126,44 @@ export default defineServer({
 			},
 		});
 
+		/** The event somebody typed into the form: its dates as text, all day or with a time. */
+		const typedEvent = ({
+			allDay,
+			start,
+			end,
+			...details
+		}: v.InferOutput<typeof eventInput>): NewCalendarEvent => {
+			const timeOf = (text: string) =>
+				allDay
+					? Temporal.PlainDate.from(text.slice(0, 10))
+					: Temporal.PlainDateTime.from(text);
+			return {
+				...details,
+				start: timeOf(start),
+				...(end === undefined ? {} : { end: timeOf(end) }),
+			};
+		};
+
 		ctx.actions.define("createEvent", {
 			...declared.createEvent,
 			permission: PERMISSION_CREATE,
 			handler: async (input, { actor, db }) =>
-				createEventIn(db, userOf(actor), input, "any"),
+				createEventIn(
+					db,
+					{ userId: userOf(actor), sender: PLUGIN_ID },
+					typedEvent(input),
+				),
 		});
 
 		ctx.actions.define("createSharedEvent", {
 			...declared.createSharedEvent,
 			permission: PERMISSION_CREATE,
 			handler: async (input, { actor, db }) =>
-				createEventIn(db, userOf(actor), input, "shared"),
+				createEventIn(
+					db,
+					{ userId: userOf(actor), sender: PLUGIN_ID, scope: "shared" },
+					typedEvent(input),
+				),
 		});
 
 		/** The events of a block now, and the calendars it names, for a reader of the internal parts. */
@@ -1345,13 +1425,32 @@ export default defineServer({
 				context?: TimezoneContext,
 			) => {
 				requireSystem(ctx, "upsertEvent");
-				await upsertSource(
+				return upsertSource(
 					ctx.db,
 					sourceEnvWith(),
 					input,
 					context,
 					caller,
 					kindKnown,
+				);
+			},
+			createEvent: async (input, context) => {
+				const { kind, id: userId } = ctx.actor();
+				if (
+					kind !== "system" &&
+					(userId === undefined ||
+						!(await ctx.permissions.allows({ permission: PERMISSION_CREATE })))
+				) {
+					throw new AccessDenied();
+				}
+				return createEventIn(
+					ctx.db,
+					{
+						userId: kind === "system" ? undefined : userId,
+						sender: caller,
+						context,
+					},
+					input,
 				);
 			},
 			removeEvent: async (sourceKey: string) => {

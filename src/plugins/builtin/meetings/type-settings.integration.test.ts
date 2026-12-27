@@ -56,7 +56,7 @@ const texts = sampleMessages("plugin_builtin_calendar_", [
 const fakeCalendar: TestPlugin = {
 	manifest: definePlugin({
 		id: CALENDAR,
-		version: "0.7.0",
+		version: "0.8.0",
 		apiVersion: "^0.0.0",
 		title: texts.m.title as never,
 		description: texts.m.description as never,

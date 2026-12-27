@@ -18,14 +18,8 @@ import {
 	deleteObject,
 	updateObject,
 } from "./dav.ts";
-import { buildIcs, type IcsStatus } from "./ics.ts";
-import {
-	hashOf,
-	type StoredPayload,
-	uidOf,
-	wallClocksOf,
-	newId,
-} from "./source.ts";
+import { buildIcs } from "./ics.ts";
+import { hashOf, icsOf, newId, type StoredPayload, uidOf } from "./source.ts";
 import { calendar, account, link, sourceEvent, task } from "./schema.ts";
 
 /** The services a push needs from the plugin. */
@@ -62,12 +56,6 @@ export class PushError extends Error {
 		this.status = status;
 	}
 }
-
-const STATUS: Record<"confirmed" | "tentative" | "cancelled", IcsStatus> = {
-	confirmed: "CONFIRMED",
-	tentative: "TENTATIVE",
-	cancelled: "CANCELLED",
-};
 
 /** A status of the 2xx range. */
 function succeeded(status: number): boolean {
@@ -252,7 +240,6 @@ async function converge(
 		);
 	const connection = env.connectionOf(owner);
 	const uid = existing?.uid ?? uidOf(job.sourceKey, env.baseUrl);
-	const payload = source.payload as StoredPayload;
 	const removing = source.removed || unwanted;
 	const mode = await env.removeMode();
 	const stamp = env.now();
@@ -271,22 +258,13 @@ async function converge(
 		if (existing.state === "cancelled") return;
 	}
 
-	const status = removing ? STATUS.cancelled : STATUS[payload.status];
-	const { start, end } = wallClocksOf(payload);
 	const zone = await env.zoneOf(source.context);
 	const ics = buildIcs(
 		{
+			...icsOf(source.payload as StoredPayload),
 			uid,
 			stamp: removing ? stamp : Temporal.Instant.from(source.updatedAt),
-			title: payload.title,
-			start,
-			...(end === undefined ? {} : { end }),
-			...(payload.description === undefined
-				? {}
-				: { description: payload.description }),
-			...(payload.location === undefined ? {} : { location: payload.location }),
-			...(payload.url === undefined ? {} : { url: payload.url }),
-			status,
+			...(removing ? { status: "CANCELLED" } : {}),
 		},
 		zone,
 	);

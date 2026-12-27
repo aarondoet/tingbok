@@ -39,6 +39,7 @@
 			},
 			"server": {
 				"buildICS": "(entries: IcsEntry[]) => string",
+				"createEvent": "(input: NewCalendarEvent, context?: TimezoneContext | undefined) => Promise<{ href: string; }>",
 				"flaggedSourceKeys": "(sourceKeys: string[]) => Promise<string[]>",
 				"getDefaultCalendar": "(userId: string) => Promise<CalendarRef | undefined>",
 				"listCalendars": "(userId: string, options?: { writable?: boolean | undefined; } | undefined) => Promise<CalendarRef[]>",
@@ -46,11 +47,18 @@
 				"registerSourceKind": "(kind: CalendarSourceKind) => void",
 				"removeEvent": "(sourceKey: string) => Promise<void>",
 				"syncNow": "(userId: string) => Promise<void>",
-				"upsertEvent": "(input: CalendarEventInput, context?: TimezoneContext | undefined) => Promise<void>"
+				"upsertEvent": "(input: CalendarEventInput, context?: TimezoneContext | undefined) => Promise<{ refused?: I18nKey | undefined; }>"
 			}
 		},
 		"frontmatter": {},
-		"hookPoints": {},
+		"hookPoints": {
+			"event.before-write": {
+				"modes": [
+					"before"
+				],
+				"name": "event.before-write"
+			}
+		},
 		"permissions": {
 			"builtin:calendar.create-event": {
 				"rule": {
@@ -173,5 +181,5 @@
 		}
 	},
 	"id": "builtin:calendar",
-	"version": "0.7.0"
+	"version": "0.8.0"
 }

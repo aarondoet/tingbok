@@ -282,17 +282,15 @@ export default defineServer({
 			access: ctx.access,
 		});
 		const people = () => ctx.plugins.get("builtin:people");
-		// The calendar is optional and may start after this plugin; its source kinds are per process, so the kind
-		// is registered on every lookup (an idempotent write).
-		const calendar = () => {
-			const found = ctx.plugins.get("builtin:calendar");
-			found?.registerSourceKind({
+		// The calendar is optional: every instance registers the deadlines there whenever it starts.
+		ctx.plugins.extend("builtin:calendar", (found) =>
+			found.registerSourceKind({
 				id: "deadline",
 				label: m.source_kind_deadlines,
 				defaultEnabled: true,
-			});
-			return found;
-		};
+			}),
+		);
+		const calendar = () => ctx.plugins.get("builtin:calendar");
 
 		const createdEvent = ctx.events.define(
 			"todo.created",
@@ -638,7 +636,6 @@ export default defineServer({
 				await queueSync();
 			}
 		});
-		calendar();
 
 		// -- Lint and mentions ----------------------------------------------------------------------
 
