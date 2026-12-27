@@ -22,8 +22,9 @@ export async function addAuthor(page: Page, handle = "@Pete"): Promise<void> {
 	// nothing typed for two seconds, then a partial line), so the line is typed as one text insertion, and only
 	// once the source has the focus. Every `author:` line is removed first, whatever its text: two author keys
 	// in the front matter are invalid YAML. The line goes below the `date:` line, found by a click on it, not by
-	// a caret placed with Control+Home. Completions (block names, `#` and `@` mentions) may open; Escape closes
-	// them before Enter, which would otherwise accept one.
+	// a caret placed with Control+Home. Its line break belongs to the insertion: an Enter of its own was dropped
+	// under load, which glued the line to the date. Completions (block names, `#` and `@` mentions) may open;
+	// Escape closes them.
 	await expect(async () => {
 		if (!inFrontMatter(await source.innerText(), line)) {
 			await page.keyboard.press("Escape");
@@ -37,15 +38,16 @@ export async function addAuthor(page: Page, handle = "@Pete"): Promise<void> {
 				await page.keyboard.press("Backspace");
 				await page.keyboard.press("Backspace");
 			}
-			await source
-				.getByText(/^date:/)
-				.first()
-				.click();
+			const date = source.getByText(/^date:/).first();
+			await date.click();
 			await expect(source).toBeFocused({ timeout: 2_000 });
 			await page.keyboard.press("Escape");
 			await page.keyboard.press("End");
-			await page.keyboard.press("Enter");
-			await page.keyboard.insertText(line);
+			const glued = /author:.*$/.exec(await date.innerText())?.[0] ?? "";
+			for (let left = glued.length; left > 0; left--) {
+				await page.keyboard.press("Backspace");
+			}
+			await page.keyboard.insertText(`\n${line}`);
 			await page.keyboard.press("Escape");
 			await expect
 				.poll(async () => inFrontMatter(await source.innerText(), line), {
@@ -77,6 +79,7 @@ function inFrontMatter(text: string, line: string): boolean {
 	const close = lines.indexOf("---", 1);
 	if (lines[0] !== "---" || close <= 0) return false;
 	const front = lines.slice(1, close);
-	const keys = front.filter((each) => each.startsWith("author:"));
+	// Also one glued to the end of another line, which is no key but breaks the front matter.
+	const keys = front.filter((each) => each.includes("author:"));
 	return keys.length === 1 && keys[0] === line;
 }
