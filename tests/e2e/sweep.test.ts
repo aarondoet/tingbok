@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
 import { loginAs } from "../helpers/login.ts";
-import { addAuthor } from "./author.ts";
+import { addAuthor, startMeeting } from "./author.ts";
 import { publishDraft } from "./draft.ts";
 import { sweep } from "./sweep.ts";
 import {
@@ -120,10 +120,7 @@ async function draft(
 		headers: { accept: "application/json", origin: new URL(page.url()).origin },
 	});
 	expect(upload.status(), await upload.text()).toBe(201);
-	await page.getByRole("button", { name: "Start meeting" }).click();
-	await expect(
-		page.getByText("In progress", { exact: true }).first(),
-	).toBeVisible();
+	await startMeeting(page);
 	await addAuthor(page);
 	const source = page.getByRole("textbox", { name: "Protocol source text" });
 	await source.click();
@@ -137,11 +134,15 @@ async function draft(
 	return slug;
 }
 
-/** Creates a type anonymous visitors may read, with the two protocols of `SweepData`. */
+/**
+ * Creates a type anonymous visitors may read, with the two protocols of `SweepData`. The names are new at each
+ * call: a worker that takes a second part of this file runs `beforeAll` again, in the same module.
+ */
 async function makeData(page: Page): Promise<SweepData> {
+	const id = randomUUID().slice(0, 8);
 	await loginAs(page, admin("en"));
 	await open(page, "/admin/templates");
-	await page.getByRole("textbox", { name: "Name" }).fill(`Sweep ${suffix}`);
+	await page.getByRole("textbox", { name: "Name" }).fill(`Sweep ${id}`);
 	await page.getByRole("button", { name: "Create template" }).click();
 	// The creation navigates after the server answers; under parallel load that can exceed the default five seconds.
 	await expect(page).toHaveURL(/\/admin\/templates\/[0-9a-f-]{36}$/, {
@@ -149,11 +150,11 @@ async function makeData(page: Page): Promise<SweepData> {
 	});
 	const template = new URL(page.url()).pathname.split("/").pop()!;
 
-	const typeShortName = `w${suffix}`;
+	const typeShortName = `w${id}`;
 	await open(page, "/meeting-types/new");
 	await page
 		.getByRole("textbox", { name: "Name (required)", exact: true })
-		.fill(`Sweep ${suffix}`);
+		.fill(`Sweep ${id}`);
 	await page
 		.getByRole("textbox", { name: "Short name (required)", exact: true })
 		.fill(typeShortName);

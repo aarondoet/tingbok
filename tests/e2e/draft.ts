@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
 import { signInAs, upsertMockUser } from "../helpers/login.ts";
 import { expect } from "./test.ts";
-import { addAuthor } from "./author.ts";
+import { addAuthor, startMeeting } from "./author.ts";
 
 /*
  * Helpers for journeys that start from a draft protocol of a new meeting type: an administrator
@@ -38,12 +38,7 @@ export async function draftProtocol(page: Page): Promise<string> {
 	await page.getByRole("button", { name: "Create protocol" }).click();
 	const path = `/protocols/${shortName}-${DATE}`;
 	await expect(page).toHaveURL(new RegExp(`${path}$`));
-	await page.getByRole("button", { name: "Start meeting" }).click();
-	// Starting is a form that reloads the page, and the editor mounts again with it: type only
-	// once the new status is on the page, or keystrokes typed during the reload are lost.
-	await expect(
-		page.getByText("In progress", { exact: true }).first(),
-	).toBeVisible();
+	await startMeeting(page);
 	await addAuthor(page);
 	await page.getByRole("button", { name: "Compile draft" }).click();
 	await expect(page.getByText("Draft", { exact: true }).first()).toBeVisible();

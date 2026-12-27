@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
-import { addAuthor } from "./author.ts";
+import { addAuthor, startMeeting } from "./author.ts";
 import { expect, test } from "./test.ts";
 import { signInAdmin } from "./draft.ts";
 
@@ -111,7 +111,7 @@ test("a meeting block plans the next meeting: the draft's sidebar and the dashbo
 	await page.getByRole("button", { name: "Create protocol" }).click();
 	const path = `/protocols/${shortName}-${PROTOCOL_DATE}`;
 	await expect(page).toHaveURL(new RegExp(`${path}$`));
-	await page.getByRole("button", { name: "Start meeting" }).click();
+	await startMeeting(page);
 	await addAuthor(page);
 	await typeMeetingBlock(page);
 	// The block must reach the server before the compile, which reads the saved text.
@@ -181,7 +181,7 @@ test("an editor approves the minutes of a published protocol, and the badge says
 	const slug = `${shortName}-${PROTOCOL_DATE}`;
 	const path = `/protocols/${slug}`;
 	await expect(page).toHaveURL(new RegExp(`${path}$`));
-	await page.getByRole("button", { name: "Start meeting" }).click();
+	await startMeeting(page);
 	await addAuthor(page);
 	await page.getByRole("button", { name: "Compile draft" }).click();
 	await expect(page.getByText("Draft", { exact: true }).first()).toBeVisible();
