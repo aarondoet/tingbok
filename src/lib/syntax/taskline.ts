@@ -22,6 +22,7 @@ import type {
 	RootContent,
 	Text,
 } from "mdast";
+import type { I18nKey } from "@tingbok/plugin-sdk";
 import { coreRule } from "./rules.ts";
 import type { BodyDiagnostic } from "./fences.ts";
 import {
@@ -43,6 +44,10 @@ import {
 export interface StatusEntry {
 	readonly char: string;
 	readonly status: string;
+	/** The text a plugin gives its status; core's statuses have core messages. */
+	readonly label?: I18nKey;
+	/** The icon a plugin gives its status: a name of the SDK's set, or path data. */
+	readonly icon?: string;
 }
 
 /** The statuses of core: open, in progress, waiting, done and closed. */

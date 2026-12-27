@@ -75,7 +75,7 @@ export default definePlugin({
 	dependencies: {
 		optional: {
 			"builtin:calendar": "^0.7.0",
-			"builtin:motions": ">=0.7.0 <0.9.0",
+			"builtin:motions": ">=0.7.0 <0.10.0",
 		},
 	},
 	// Another plugin may supply the online meeting URL of a meeting (one that runs the rooms).

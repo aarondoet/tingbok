@@ -46,6 +46,7 @@
 	"admin_templates_var_frontmatter": "The front matter of the protocol as fields.",
 	"admin_templates_var_intro": "The rendered text before the first agenda item.",
 	"admin_templates_var_agenda": "The agenda items, each with title and html.",
+	"admin_templates_var_sections": "The sections that plugins add, each with id, title and html.",
 	"admin_templates_var_body": "The whole rendered text, without the split into items.",
 	"admin_templates_var_attendance": "The attendance list, if a plugin provides it; each entry has a kind (member, guest or contact).",
 	"admin_templates_var_generated_at": "When the export was made, in the time zone of the protocol.",

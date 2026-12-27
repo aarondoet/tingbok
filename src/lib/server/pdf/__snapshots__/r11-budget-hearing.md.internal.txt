@@ -37,8 +37,8 @@ The youth centre keeps its current opening hours for another year.
 </code></pre>
 <p>The motion is deferred until the council meets in December.</p>
 <ul>
-<li>Publish the questions and answers on the website</li>
-<li>Cost the cycle lane study</li>
+<li><span class="task-status" data-icon="square">Open</span> Publish the questions and answers on the website</li>
+<li><span class="task-status" data-icon="square">Open</span> Cost the cycle lane study</li>
 </ul>
 
 </section>

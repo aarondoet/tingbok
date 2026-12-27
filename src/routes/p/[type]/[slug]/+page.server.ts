@@ -1,5 +1,6 @@
 import { error, redirect } from "@sveltejs/kit";
 import { liveSyntaxRegistry } from "#lib/plugin-runtime/syntax.ts";
+import { displayOf } from "#lib/editor/preview/display.ts";
 import { previewBlocks } from "#lib/editor/preview/render.ts";
 import { outlineOf } from "#lib/protocols/outline.ts";
 import { db } from "#lib/server/db/index.ts";
@@ -32,10 +33,17 @@ export const load: PageServerLoad = async ({ locals, params, setHeaders }) => {
 			database: db(),
 			access: protocolAccessDeps(),
 			policy,
-			outline: (text) =>
-				outlineOf(previewBlocks(text, liveSyntaxRegistry().parseOptions), {
+			outline: async (text, protocolId) => {
+				const registry = liveSyntaxRegistry();
+				const display = displayOf(registry, {
+					locale: locals.i18n.locale,
+					timeZone: await getTimezone({ protocol: { id: protocolId } }),
+					inApp: false,
+				});
+				return outlineOf(previewBlocks(text, registry.parseOptions, display), {
 					planned: false,
-				}),
+				});
+			},
 		},
 		params.type,
 		params.slug,

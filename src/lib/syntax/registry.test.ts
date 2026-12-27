@@ -106,7 +106,11 @@ describe("createSyntaxRegistry", () => {
 				inlineTriggers: [trigger],
 			}),
 		]);
-		expect(registry.statuses.at(-1)).toEqual({ char: "!", status: "urgent" });
+		expect(registry.statuses.at(-1)).toEqual({
+			char: "!",
+			status: "urgent",
+			label: { key: "urgent" },
+		});
 		expect(registry.statuses).toHaveLength(CORE_STATUSES.length + 1);
 		expect(registry.inlineTriggers.map((t) => t.trigger)).toEqual(["!"]);
 		expect(registry.parseOptions.inlineTriggers).toEqual(

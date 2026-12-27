@@ -17,11 +17,13 @@ import type {
 } from "hast";
 import type { Root, RootContent } from "mdast";
 import remarkRehype from "remark-rehype";
-import rehypeSanitize from "rehype-sanitize";
+import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import rehypeStringify from "rehype-stringify";
 import { unified } from "unified";
 import { agendaOf } from "#lib/syntax/agenda.ts";
 import { parse, type ParseOptions } from "#lib/syntax/parse.ts";
+import { STATUS_CLASS } from "./attributes.ts";
+import { type Display, STATUS_NODE, type StatusNode } from "./display.ts";
 
 /** A top-level block of the preview. Offsets are in the text. */
 export type PreviewBlock =
@@ -102,8 +104,13 @@ const HANDLERS = {
 		textElement("span", String(node.value)),
 	tag: (_state: unknown, node: CustomNode) =>
 		textElement("span", String(node.value)),
+	// A reference no plugin resolves (`display.ts` replaces the others).
 	wikiLink: (_state: unknown, node: CustomNode) =>
 		textElement("span", `[[${String(node.target)}]]`),
+	[STATUS_NODE]: (_state: unknown, node: StatusNode): HastElement => ({
+		...textElement("span", node.value),
+		properties: { className: [STATUS_CLASS], dataIcon: node.icon },
+	}),
 };
 
 /** A hast element holding plain text. */
@@ -116,10 +123,19 @@ function textElement(tagName: string, value: string): HastElement {
 	};
 }
 
+/** What the sanitiser lets through: its default, and the marks of a task's status. */
+const SANITIZE = {
+	...defaultSchema,
+	attributes: {
+		...defaultSchema.attributes,
+		span: [["className", STATUS_CLASS] as [string, string], "dataIcon"],
+	},
+};
+
 /** Markdown to sanitised hast, then to HTML. Built once: the processors hold no state between calls. */
 const toHast = unified()
 	.use(remarkRehype, { handlers: HANDLERS as never })
-	.use(rehypeSanitize);
+	.use(rehypeSanitize, SANITIZE);
 const toHtml = unified().use(rehypeStringify);
 
 /** The sanitised tree of one top-level node of the parse. */
@@ -150,17 +166,19 @@ export function isBlock(node: RootContent): node is RootContent & BlockNode {
 
 /**
  * The preview blocks of a text, in document order. `options` are the parser options of the syntax
- * registry (`registry.parseOptions`), so the blocks match `blocksOf(text, registry)` one to one.
+ * registry (`registry.parseOptions`), so the blocks match `blocksOf(text, registry)` one to one. `display`
+ * prepares them for a reader; it is left out where only the structure matters.
  */
 export function previewBlocks(
 	text: string,
 	options: ParseOptions = {},
+	display: Display = (tree) => tree,
 ): PreviewBlock[] {
 	const tree = parse(text, options);
 	const anchors = new Map(
 		agendaOf(tree).map((item) => [item.startOffset, item.anchor]),
 	);
-	return tree.children.map((node): PreviewBlock => {
+	return display(tree).children.map((node): PreviewBlock => {
 		const position = node.position as {
 			start: { offset: number };
 			end: { offset: number };

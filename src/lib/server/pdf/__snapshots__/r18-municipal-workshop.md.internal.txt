@@ -38,8 +38,8 @@ tags: [transport]
 The workshop asks the council to publish the survey results before any route is chosen.
 </code></pre>
 <ul>
-<li>Send the survey link to the mailing list</li>
-<li>Collect the written questions</li>
+<li><span class="task-status" data-icon="square">Open</span> Send the survey link to the mailing list</li>
+<li><span class="task-status" data-icon="square">Open</span> Collect the written questions</li>
 </ul>
 
 </section>

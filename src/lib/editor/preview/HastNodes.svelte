@@ -10,8 +10,9 @@
 <script lang="ts">
 	import { getContext } from "svelte";
 	import type { RootContent, Text } from "hast";
+	import { Icon } from "@tingbok/plugin-sdk/ui";
 	import { ATTACHMENT_BASE, imageSource } from "#lib/attachments.ts";
-	import { attributesOf } from "./attributes.ts";
+	import { attributesOf, STATUS_CLASS } from "./attributes.ts";
 	import HastNodes from "./HastNodes.svelte";
 
 	type Props = {
@@ -55,6 +56,16 @@
 		{:else}
 			<span>{node.properties.alt ?? ""}</span>
 		{/if}
+	{:else if node.type === "element" && attributesOf(node).class === STATUS_CLASS}
+		<!-- A task's status: the icon beside its label. -->
+		<span
+			class="inline-flex items-center gap-1 rounded-sm bg-fg/5 px-1 text-sm"
+		>
+			{#if node.properties.dataIcon !== undefined}
+				<Icon name={String(node.properties.dataIcon)} />
+			{/if}
+			<HastNodes nodes={node.children} inSentence />
+		</span>
 	{:else if node.type === "element"}
 		<svelte:element
 			this={node.tagName}

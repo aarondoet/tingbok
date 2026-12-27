@@ -196,6 +196,7 @@
 					"activation": "compile",
 					"assign": "function",
 					"namespace": "T",
+					"resolve": "function",
 					"taskLines": true
 				},
 				"insert": {
@@ -439,5 +440,5 @@
 		]
 	},
 	"id": "builtin:todos",
-	"version": "0.11.0"
+	"version": "0.12.0"
 }

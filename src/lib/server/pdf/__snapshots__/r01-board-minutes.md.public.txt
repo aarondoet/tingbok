@@ -33,8 +33,8 @@ tags: [finances]
 We buy a projector for up to 500 EUR.
 </code></pre>
 <ul>
-<li>Get two quotes for the projector</li>
-<li>Send minutes to everyone</li>
+<li><span class="task-status" data-icon="square">Open</span> Get two quotes for the projector</li>
+<li><span class="task-status" data-icon="square">Open</span> Send minutes to everyone</li>
 </ul>
 
 </section>
@@ -46,7 +46,7 @@ We buy a projector for up to 500 EUR.
 <section class="agenda-item">
 <h2>Any other business</h2>
 <ul>
-<li>Book room 2 for the January meeting</li>
+<li><span class="task-status" data-icon="square-check">Done</span> Book room 2 for the January meeting</li>
 </ul>
 
 </section>

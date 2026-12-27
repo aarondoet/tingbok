@@ -98,6 +98,7 @@ export const CORE_MODES: Record<keyof CoreHookPoints, readonly HookMode[]> = {
 	"rule.action": ["after"],
 	"export.pdf.context": ["before"],
 	"export.pdf.block": ["wrap"],
+	"export.pdf.section": ["collect"],
 	"export.publish.extra": ["before"],
 	"time.timezone": ["resolve"],
 	"webhook.dispatch": ["before"],

@@ -5,7 +5,7 @@
  * delivered delivery is skipped).
  */
 import type { PluginId } from "@tingbok/plugin-sdk";
-import { createHookEngine } from "@tingbok/plugin-sdk/runtime";
+import { CORE_MODES, createHookEngine } from "@tingbok/plugin-sdk/runtime";
 import { FakeClock } from "./clock.ts";
 import type { Database, Transaction } from "../../src/lib/server/db/client.ts";
 import {
@@ -57,8 +57,14 @@ export function hookHarness(database: Database, active: PluginId[] = []) {
 	};
 }
 
-/** Hooks with no handlers and no outbox: `before` points return their payload, `after` points do nothing. */
+/** Hooks with no handlers and no outbox: `before` points return their payload, `collect` points an empty list, `after` points do nothing. */
 export const noHooks = {
-	run: async (_point: unknown, payload: unknown, options?: { tx?: unknown }) =>
-		options?.tx === undefined ? payload : undefined,
+	run: async (
+		point: keyof typeof CORE_MODES,
+		payload: unknown,
+		options?: { tx?: unknown },
+	) => {
+		if (options?.tx !== undefined) return undefined;
+		return CORE_MODES[point].includes("collect") ? [] : payload;
+	},
 } as import("../../src/lib/server/hook-points.ts").CoreHooks;

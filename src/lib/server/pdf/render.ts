@@ -14,6 +14,8 @@
  *   security policy that allows nothing else.
  * - Templates are Liquid; values print escaped unless a template marks them `raw`. Rendering is limited
  *   in time and memory, because an administrator writes the template.
+ * - Plugins add sections through the `export.pdf.section` hook; templates print them as `sections`. Like the
+ *   blocks, their HTML comes from an enabled plugin's server code and runs under the page's security policy.
  *
  * Pure apart from the injected `hooks` and `attachments`; no `Date`, no clock (the caller passes
  * `generatedAt`).
@@ -21,6 +23,8 @@
 import type { Element as HastElement, Root as HastRoot } from "hast";
 import type { Root, RootContent } from "mdast";
 import { Liquid } from "liquidjs";
+import * as v from "valibot";
+import type { PdfSection } from "@tingbok/plugin-sdk";
 import { parse as parseYaml } from "yaml";
 import {
 	bodyOf,
@@ -29,6 +33,7 @@ import {
 	nodesOf,
 	type BlockNode,
 } from "#lib/editor/preview/render.ts";
+import type { Display } from "#lib/editor/preview/display.ts";
 import { m } from "#lib/i18n/generated/messages.js";
 import { redactInternal } from "#lib/syntax/access.ts";
 import { INTERNAL_LANG } from "#lib/syntax/internal.ts";
@@ -81,6 +86,8 @@ export interface RenderInput {
 	readonly template: PdfTemplate;
 	/** The syntax registry's parser options, so plugin blocks parse as they do in the editors. */
 	readonly parseOptions?: ParseOptions;
+	/** Prepares the text for its reader: transforms, references and task statuses (`displayOf`). */
+	readonly display: Display;
 	readonly attachments: AttachmentSource;
 	readonly hooks: CoreHooks;
 	/** When the export was made, as text in the resolved zone (the caller formats it). */
@@ -269,6 +276,33 @@ export function checkTemplate(
 	return undefined;
 }
 
+/** What a plugin may answer as a section; anything else is dropped. */
+const section = v.object({
+	id: v.pipe(v.string(), v.minLength(1)),
+	title: v.optional(v.string()),
+	html: v.string(),
+});
+
+/** The sections the plugins add, in the order of their answers. */
+async function sectionsOf({
+	hooks,
+	protocol,
+	type,
+	version,
+	lang,
+}: RenderInput): Promise<PdfSection[]> {
+	const answers = (await hooks.run("export.pdf.section", {
+		protocolId: protocol.id,
+		typeId: type.id,
+		version,
+		locale: lang,
+	})) as unknown as unknown[];
+	return answers.flat().flatMap((answer) => {
+		const parsed = v.safeParse(section, answer);
+		return parsed.success ? [parsed.output] : [];
+	});
+}
+
 /** Renders the Liquid text of a template part with the variables. */
 function fill(
 	source: string,
@@ -314,7 +348,7 @@ export async function renderExport(
 		version === "public"
 			? redactInternal(input.text, parse(input.text, options))
 			: input.text;
-	const tree = parse(text, options);
+	const tree = input.display(parse(text, options));
 
 	const intro: string[] = [];
 	const agenda: AgendaItem[] = [];
@@ -374,6 +408,7 @@ export async function renderExport(
 		version,
 		variables: {} as Record<string, unknown>,
 	});
+	const sections = await sectionsOf(input);
 	const watermark = watermarkOf(protocol.status, input.lang);
 	const variables: Record<string, unknown> = {
 		attendance: [],
@@ -390,6 +425,7 @@ export async function renderExport(
 		intro: intro.join("\n"),
 		agenda,
 		body: body.join("\n"),
+		sections,
 		generated_at: input.generatedAt,
 		assets: input.template.assets ?? {},
 		watermark,

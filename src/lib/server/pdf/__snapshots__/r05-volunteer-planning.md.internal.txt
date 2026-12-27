@@ -37,9 +37,9 @@ tags: [budget, festival]
 We approve a budget of 2,400 EUR for the festival.
 </code></pre>
 <ul>
-<li>Confirm the permit with the city</li>
-<li>Recruit volunteers for the setup crew</li>
-<li>Order the sound system</li>
+<li><span class="task-status" data-icon="square-check">Done</span> Confirm the permit with the city</li>
+<li><span class="task-status" data-icon="square-half">In progress</span> Recruit volunteers for the setup crew</li>
+<li><span class="task-status" data-icon="square">Open</span> Order the sound system</li>
 </ul>
 
 </section>

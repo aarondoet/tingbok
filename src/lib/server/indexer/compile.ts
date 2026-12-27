@@ -32,6 +32,7 @@ import {
 	yieldToTyping,
 } from "../protocol-access/document.ts";
 import { indexLockKey, type IndexerDeps } from "./index.ts";
+import { transformed } from "#lib/syntax/transforms.ts";
 import { indexableTree } from "./project.ts";
 import { sql } from "drizzle-orm";
 
@@ -65,7 +66,7 @@ async function reconcile(
 	context: Context,
 	protocolId: string,
 ): Promise<void> {
-	const visible = indexableTree(tree, registry);
+	const visible = transformed(indexableTree(tree, registry), registry, context);
 	for (const { contribution } of registry.registrations) {
 		if (contribution.index && contribution.identity?.activation === "compile") {
 			await contribution.index(visible, {

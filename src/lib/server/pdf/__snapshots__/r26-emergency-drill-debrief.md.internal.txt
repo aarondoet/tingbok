@@ -37,9 +37,9 @@ tags: [safety]
 Visitors sign in at reception and are added to the evacuation roster before they go upstairs.
 </code></pre>
 <ul>
-<li>Check the lock on the floor 3 stairwell door</li>
-<li>Update the evacuation roster template</li>
-<li>Brief the wardens</li>
+<li><span class="task-status" data-icon="square">Open</span> Check the lock on the floor 3 stairwell door</li>
+<li><span class="task-status" data-icon="square">Open</span> Update the evacuation roster template</li>
+<li><span class="task-status" data-icon="square-check">Done</span> Brief the wardens</li>
 </ul>
 
 </section>

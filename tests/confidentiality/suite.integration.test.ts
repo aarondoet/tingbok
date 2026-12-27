@@ -3,6 +3,7 @@
  * internal scope is read through every read path that exists, once as a public reader, and no
  * internal marker may reach it. Each new read path adds its own case here.
  */
+import { displayOf } from "#lib/editor/preview/display.ts";
 import { NO_OUTBOUND_POLICY } from "#lib/server/http/outbound-policy.ts";
 import * as Y from "@y/y";
 import { buildRegistry } from "@tingbok/plugin-sdk/runtime";
@@ -293,6 +294,7 @@ describe("confidentiality of internal parts", () => {
 			},
 			attachments: () => ({ read: async () => undefined }),
 			parseOptions: parseRegistry.parseOptions,
+			display: (context) => displayOf(parseRegistry, context),
 			clock: () => Temporal.Now.instant(),
 			template: async () => ({ template: DEFAULT_TEMPLATE, version: 1 }),
 			timeZone: async () => "UTC",

@@ -31,8 +31,8 @@ The reserve should be raised to six months of running costs.
 </code></pre>
 <p>The committee wants a clearer rule before deciding on the reserve level.</p>
 <ul>
-<li>Draft a reserve policy with three options</li>
-<li>Compare insurance offers</li>
+<li><span class="task-status" data-icon="square-half">In progress</span> Draft a reserve policy with three options</li>
+<li><span class="task-status" data-icon="square">Open</span> Compare insurance offers</li>
 </ul>
 
 </section>

@@ -46,6 +46,7 @@
 	"admin_templates_var_frontmatter": "Der Front Matter des Protokolls als Felder.",
 	"admin_templates_var_intro": "Der gerenderte Text vor dem ersten Tagesordnungspunkt.",
 	"admin_templates_var_agenda": "Die Tagesordnungspunkte, jeweils mit title und html.",
+	"admin_templates_var_sections": "Die Abschnitte, die Plugins ergänzen, jeweils mit id, title und html.",
 	"admin_templates_var_body": "Der gesamte gerenderte Text ohne Aufteilung in Punkte.",
 	"admin_templates_var_attendance": "Die Anwesenheitsliste, wenn ein Plugin sie liefert; jeder Eintrag hat eine kind (member, guest oder contact).",
 	"admin_templates_var_generated_at": "Wann der Export erstellt wurde, in der Zeitzone des Protokolls.",

@@ -34,9 +34,9 @@ We hire an external company to maintain the pitch for one season.
 </code></pre>
 <p>The board prefers to try the volunteer rota first. Hanno will check the cost of a mower.</p>
 <ul>
-<li>Advertise the coach positions</li>
-<li>Check the cost of a mower</li>
-<li>Buy new goal nets</li>
+<li><span class="task-status" data-icon="square">Open</span> Advertise the coach positions</li>
+<li><span class="task-status" data-icon="square">Open</span> Check the cost of a mower</li>
+<li><span class="task-status" data-icon="square-x">Closed</span> Buy new goal nets</li>
 </ul>
 
 </section>

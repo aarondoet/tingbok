@@ -23,7 +23,7 @@ export type PublicProtocolDeps = {
 	access: ProtocolAccessDeps;
 	policy: Policy;
 	/** Turns the public text into the outline the page shows. */
-	outline: (text: string) => OutlineItem[];
+	outline: (text: string, protocolId: string) => Promise<OutlineItem[]>;
 };
 
 /** What the public page shows. Nothing about internal parts, versions, people or editing. */
@@ -131,7 +131,7 @@ export async function loadPublicProtocol(
 		typeName: row.type.name,
 		date: dateTextOf(row),
 		frontTitle: stringOf(front.title),
-		outline: deps.outline(text),
+		outline: await deps.outline(text, row.id),
 		meta: {
 			id: row.id,
 			typeId: row.typeId,

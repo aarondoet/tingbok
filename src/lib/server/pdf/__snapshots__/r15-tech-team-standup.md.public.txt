@@ -33,9 +33,9 @@ tags: [process]
 Pull requests need one approval before they are merged, from anyone on the team.
 </code></pre>
 <ul>
-<li>Speed up the test database image</li>
-<li>Merge the import script</li>
-<li>Write the release notes for the search index</li>
+<li><span class="task-status" data-icon="square-half">In progress</span> Speed up the test database image</li>
+<li><span class="task-status" data-icon="square-check">Done</span> Merge the import script</li>
+<li><span class="task-status" data-icon="square">Open</span> Write the release notes for the search index</li>
 </ul>
 
 </section>

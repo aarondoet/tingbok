@@ -1,3 +1,5 @@
+import { displayOf } from "#lib/editor/preview/display.ts";
+import { createSyntaxRegistry } from "#lib/syntax/registry.ts";
 import { eq } from "drizzle-orm";
 import * as Y from "@y/y";
 import { isHttpError, isRedirect } from "@sveltejs/kit";
@@ -501,10 +503,15 @@ describe("the PDF of a protocol", () => {
 /** Hooks without handlers: core's own rendering. */
 const innerHooks = {
 	run: async (
-		_point: string,
+		point: string,
 		payload: unknown,
 		options?: { inner: (p: unknown) => unknown },
-	) => (options ? options.inner(payload) : payload),
+	) =>
+		point === "export.pdf.section"
+			? []
+			: options
+				? options.inner(payload)
+				: payload,
 } as never;
 
 describe("the PDF of a block", () => {
@@ -570,6 +577,7 @@ Second note body
 				pool: pdfPool(),
 				attachments: (id) => attachmentSource(db(), storage(), id),
 				parseOptions: options,
+				display: (context) => displayOf(createSyntaxRegistry([]), context),
 				clock: () => Temporal.Instant.from("2027-01-05T10:00:00Z"),
 				template: (typeId) => resolveTemplate(db(), storage(), typeId),
 				timeZone: async () => "Europe/Berlin",
@@ -619,6 +627,7 @@ describe("the template of a meeting type", () => {
 					pool: pdfPool(),
 					attachments: (id) => attachmentSource(db(), storage(), id),
 					parseOptions: {},
+					display: (context) => displayOf(createSyntaxRegistry([]), context),
 					clock: () => Temporal.Instant.from("2027-01-05T10:00:00Z"),
 					template: (id) => resolveTemplate(db(), storage(), id),
 					timeZone: async () => "Europe/Berlin",

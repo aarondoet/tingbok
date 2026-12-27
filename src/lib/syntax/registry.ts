@@ -347,6 +347,8 @@ export function createSyntaxRegistry(
 			(r.contribution.checkboxStates ?? []).map((s) => ({
 				char: s.char,
 				status: s.status,
+				label: s.label,
+				...(s.icon === undefined ? {} : { icon: s.icon }),
 			})),
 		),
 	];

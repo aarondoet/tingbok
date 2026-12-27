@@ -127,6 +127,7 @@ export const preview = remoteCommand(
 				.toString({ smallestUnit: "minute" })
 				.replace("T", " "),
 			lang: event.locals.i18n.locale,
+			timeZone: zone,
 		});
 	},
 );

@@ -77,5 +77,13 @@
 	"protocol_badges_label": {
 		"message": "Status",
 		"description": "The accessible name of the list of badges under a protocol's title (such as the approval of its minutes)"
-	}
+	},
+	"task_status_open": {
+		"message": "Open",
+		"description": "The status of a task line in a protocol, shown before its text; the other task_status messages too"
+	},
+	"task_status_in_progress": "In progress",
+	"task_status_waiting": "Waiting",
+	"task_status_resolved": "Done",
+	"task_status_cancelled": "Closed"
 }

@@ -623,6 +623,12 @@ describe("the services a plugin's files and PDF export use", () => {
 		expect(pdf.attachments(MISSING)).toBeDefined();
 		await expect(pdf.userLocale(MISSING)).resolves.toBeUndefined();
 		await expect(pdf.template(MISSING)).resolves.toBeDefined();
+		const display = pdf.display({
+			locale: "en",
+			timeZone: "Europe/Berlin",
+			inApp: false,
+		});
+		expect(display).toBeDefined();
 	});
 
 	it("answers a plugin's permission check with the policy for the actor and its groups", async () => {

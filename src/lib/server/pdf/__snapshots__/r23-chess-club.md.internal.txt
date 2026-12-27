@@ -30,8 +30,8 @@ tags: [tournament]
 The entry fee for the spring tournament is 8 EUR for members and 12 EUR for guests.
 </code></pre>
 <ul>
-<li>Book the hall for the tournament weekend</li>
-<li>Order the new clocks</li>
+<li><span class="task-status" data-icon="square">Open</span> Book the hall for the tournament weekend</li>
+<li><span class="task-status" data-icon="square-check">Done</span> Order the new clocks</li>
 </ul>
 
 </section>

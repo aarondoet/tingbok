@@ -34,6 +34,7 @@ import {
 	yieldToTyping,
 } from "../protocol-access/document.ts";
 import type { AppendIn } from "../protocol-access/history.ts";
+import { transformed } from "#lib/syntax/transforms.ts";
 import { indexableTree, projectTree } from "./project.ts";
 import { replaceProtocolTags } from "./tags.ts";
 
@@ -174,7 +175,11 @@ export async function indexProtocol(
 		await replaceProtocolTags(tx, protocolId, tagsIn(tree));
 
 		// Plugin projections: live-activated namespaces only (a compile handles the others).
-		const visible = indexableTree(tree, registry);
+		const visible = transformed(
+			indexableTree(tree, registry),
+			registry,
+			context,
+		);
 		for (const { contribution } of registry.registrations) {
 			if (
 				!contribution.index ||

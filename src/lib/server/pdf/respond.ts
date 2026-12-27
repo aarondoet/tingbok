@@ -1,6 +1,7 @@
 /** The HTTP answer of the export routes, shared by the protocol and the block route. */
 import { error } from "@sveltejs/kit";
 import { hookEngine } from "../../plugin-runtime/instance.ts";
+import { displayOf } from "#lib/editor/preview/display.ts";
 import { liveSyntaxRegistry } from "#lib/plugin-runtime/syntax.ts";
 import { Temporal } from "#lib/time/temporal.ts";
 import { getTimezone } from "#lib/time/timezone.ts";
@@ -34,6 +35,7 @@ export async function pdfResponse(
 				attachments: (protocolId) =>
 					attachmentSource(db(), storage(), protocolId),
 				parseOptions: liveSyntaxRegistry().parseOptions,
+				display: (context) => displayOf(liveSyntaxRegistry(), context),
 				clock: () => Temporal.Now.instant(),
 				template: (typeId) => resolveTemplate(db(), storage(), typeId),
 				timeZone: (id) => getTimezone({ protocol: { id } }),

@@ -64,9 +64,9 @@ tags: [renovation, budget]
 We release the first tranche of 18,000 EUR for the survey and the lighting.
 </code></pre>
 <ul>
-<li>Commission the electrical survey</li>
-<li>Agree the opening hours during the works</li>
-<li>Collect three quotes for the shelving</li>
+<li><span class="task-status" data-icon="square">Open</span> Commission the electrical survey</li>
+<li><span class="task-status" data-icon="square">Open</span> Agree the opening hours during the works</li>
+<li><span class="task-status" data-icon="square-half">In progress</span> Collect three quotes for the shelving</li>
 </ul>
 
 </section>

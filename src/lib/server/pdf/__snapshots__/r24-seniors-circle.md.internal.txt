@@ -33,8 +33,8 @@ tags: [kitchen]
 The circle asks the parish for funds for a new fridge.
 </code></pre>
 <ul>
-<li>Ask the parish council about the fridge</li>
-<li>Publish the driver rota</li>
+<li><span class="task-status" data-icon="square">Open</span> Ask the parish council about the fridge</li>
+<li><span class="task-status" data-icon="square">Open</span> Publish the driver rota</li>
 </ul>
 
 </section>

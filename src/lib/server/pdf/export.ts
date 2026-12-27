@@ -25,6 +25,7 @@ import {
 import { StorageNotFoundError } from "../storage/errors.ts";
 import type { Storage } from "../storage/types.ts";
 import { readBytes } from "./attachment-source.ts";
+import type { Display, DisplayContext } from "#lib/editor/preview/display.ts";
 import { isBlock, type BlockNode } from "#lib/editor/preview/render.ts";
 import { parse, type ParseOptions } from "#lib/syntax/parse.ts";
 import type { Temporal } from "#lib/time/temporal.ts";
@@ -46,6 +47,8 @@ export type ExportDeps = {
 	pool: Pick<PdfPool, "render">;
 	attachments: (protocolId: string) => AttachmentSource;
 	parseOptions: ParseOptions;
+	/** Prepares the text for the reader of the file (`displayOf` with the running plugins' syntax). */
+	display: (context: DisplayContext) => Display;
 	clock: () => Temporal.Instant;
 	/** The template of the meeting type's exports and its version number. */
 	template: (
@@ -195,6 +198,11 @@ export async function exportProtocolPdf(
 		type: row.type,
 		template,
 		parseOptions: deps.parseOptions,
+		display: deps.display({
+			locale: request.locale,
+			timeZone: zone,
+			inApp: false,
+		}),
 		attachments: deps.attachments(row.id),
 		hooks: deps.hooks,
 		generatedAt: deps
