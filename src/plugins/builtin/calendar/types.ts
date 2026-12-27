@@ -1,7 +1,12 @@
 /*
  * The public types of `builtin:calendar`: what other plugins pass to its exports, and what its exports answer.
  */
-import type { I18nKey, TimezoneContext } from "@tingbok/plugin-sdk";
+import type {
+	HookSpec,
+	I18nKey,
+	PluginId,
+	TimezoneContext,
+} from "@tingbok/plugin-sdk";
 import type { Component } from "svelte";
 import type { EventItem } from "./EventRow.svelte";
 import type { Temporal } from "@tingbok/plugin-sdk/time";
@@ -20,9 +25,14 @@ export interface CalendarAudience {
 	sharedCalendar?: boolean;
 }
 
-/** An event another plugin registers. `sourceKey` is `<pluginId>/<kind>:<entityId>` and stable for the entity. */
-export interface CalendarEventInput {
-	sourceKey: string;
+/** A reminder of an event: the reader's calendar app shows it this many minutes before the start. */
+export interface CalendarReminder {
+	/** A whole number from 0 (at the start) to 40320 (four weeks). An all-day event starts at midnight. */
+	minutesBefore: number;
+}
+
+/** What an event says, wherever it is written to. */
+export interface CalendarEventDetails {
 	title: string;
 	/** A `PlainDate` for an all-day event, otherwise a `PlainDateTime` (wall-clock values). */
 	start: Temporal.PlainDate | Temporal.PlainDateTime;
@@ -32,7 +42,43 @@ export interface CalendarEventInput {
 	location?: string;
 	url?: string;
 	status?: "confirmed" | "tentative" | "cancelled";
+	reminders?: CalendarReminder[];
+}
+
+/** An event another plugin registers. `sourceKey` is `<pluginId>/<kind>:<entityId>` and stable for the entity. */
+export interface CalendarEventInput extends CalendarEventDetails {
+	sourceKey: string;
 	audience: CalendarAudience;
+}
+
+/** A single event for one calendar (`createEvent`). The app does not follow it afterwards. */
+export interface NewCalendarEvent extends CalendarEventDetails {
+	calendarId: string;
+}
+
+/**
+ * An event as `event.before-write` shows it, before it is stored or sent to a calendar server. A handler may patch
+ * what the event says (`CalendarEventDetails`) and, for an event of a plugin, its `audience`; a value of `undefined`
+ * removes a detail. The other fields only say where the event comes from.
+ */
+export interface CalendarBeforeWrite {
+	/** The plugin that writes the event; `builtin:calendar` for one that somebody typed into the calendar's form. */
+	sender: PluginId;
+	/** For an event a plugin registers (`upsertEvent`): its key. */
+	sourceKey?: string | undefined;
+	audience?: CalendarAudience | undefined;
+	/** For a single event (`createEvent`): the calendar it goes to, and the user it is created for, if any. */
+	calendarId?: string | undefined;
+	createdBy?: string | undefined;
+	context?: TimezoneContext | undefined;
+	title: string;
+	start: Temporal.PlainDate | Temporal.PlainDateTime;
+	end?: Temporal.PlainDate | Temporal.PlainDateTime | undefined;
+	description?: string | undefined;
+	location?: string | undefined;
+	url?: string | undefined;
+	status?: "confirmed" | "tentative" | "cancelled" | undefined;
+	reminders?: CalendarReminder[] | undefined;
 }
 
 /** What a calendar block shows where a protocol is read: its events of now, or none for the captured list. */
@@ -73,11 +119,23 @@ export interface CalendarRef {
 export interface CalendarExports {
 	/**
 	 * Writes an event for everyone its audience names. Only at system level, like the other calls about the events of
-	 * the calling plugin: the plugin decides who may change them. Idempotent: the same source key updates the same event. */
+	 * the calling plugin: the plugin decides who may change them. Idempotent: the same source key updates the same event.
+	 * When another plugin refuses the event (`event.before-write`), it is not written, an earlier version of it is
+	 * removed, and `refused` holds the reason.
+	 */
 	upsertEvent(
 		input: CalendarEventInput,
 		context?: TimezoneContext,
-	): Promise<void>;
+	): Promise<{ refused?: I18nKey }>;
+	/**
+	 * Creates a single event in a calendar the caller may write to (at system level: any calendar that receives
+	 * events) and answers its address on the calendar server. Its times are in the zone of `context`, by default the
+	 * caller's. Not idempotent: each call creates an event, which the app does not change or remove afterwards.
+	 */
+	createEvent(
+		input: NewCalendarEvent,
+		context?: TimezoneContext,
+	): Promise<{ href: string }>;
 	/** The complete iCalendar text of the given events (one VEVENT each), as the subscription feed writes it. */
 	buildICS(entries: IcsEntry[]): string;
 	/** The source keys of the given events that were changed in a calendar and overwritten by the app. */
@@ -132,6 +190,12 @@ export interface CalendarClientExports {
 declare module "@tingbok/plugin-sdk" {
 	interface PluginExports {
 		"builtin:calendar": CalendarExports;
+	}
+	interface PluginHookPoints {
+		"builtin:calendar/event.before-write": HookSpec<
+			CalendarBeforeWrite,
+			"before"
+		>;
 	}
 	interface PluginClientExports {
 		"builtin:calendar": CalendarClientExports;

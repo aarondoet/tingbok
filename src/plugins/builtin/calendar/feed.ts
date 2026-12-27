@@ -8,14 +8,14 @@ import { createHash, randomBytes } from "node:crypto";
 import type { PluginDb, TimezoneContext } from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import { eq } from "drizzle-orm";
-import type { IcsEntry, IcsStatus } from "./ics.ts";
+import type { IcsEntry } from "./ics.ts";
 import { buildICS } from "./ics.ts";
 import { feedToken, kindSetting, sourceEvent } from "./schema.ts";
 import {
+	icsOf,
 	normalizeAudience,
 	type StoredPayload,
 	uidOf,
-	wallClocksOf,
 } from "./source.ts";
 import type { CalendarAudience } from "./types.ts";
 
@@ -32,13 +32,6 @@ export interface FeedEnv {
 	/** The registered default of a source kind (`<plugin>/<kind>`). */
 	kindDefault(kindKey: string): boolean;
 }
-
-/** The status a source event's stored status is written as. */
-const STATUS: Record<StoredPayload["status"], IcsStatus> = {
-	confirmed: "CONFIRMED",
-	tentative: "TENTATIVE",
-	cancelled: "CANCELLED",
-};
 
 /** The path of a feed, below the plugin's mount point. */
 export const FEED_PATH = "/api/v1/plugins/builtin/calendar/feed";
@@ -162,19 +155,12 @@ export async function feedEntries(
 		const audience = normalizeAudience(row.audience as CalendarAudience);
 		if (!(await receives(userId, audience, membersOf))) continue;
 
-		const payload = row.payload as StoredPayload;
-		const { start, end } = wallClocksOf(payload);
 		entries.push({
 			event: {
+				...icsOf(row.payload as StoredPayload),
 				uid: uidOf(row.sourceKey, env.baseUrl),
 				stamp: Temporal.Instant.from(row.updatedAt),
-				title: payload.title,
-				start,
-				...(end === undefined ? {} : { end }),
-				...(payload.description ? { description: payload.description } : {}),
-				...(payload.location ? { location: payload.location } : {}),
-				...(payload.url ? { url: payload.url } : {}),
-				status: row.removed ? "CANCELLED" : STATUS[payload.status],
+				...(row.removed ? { status: "CANCELLED" } : {}),
 			},
 			zone: await env.zoneOf(row.context),
 		});

@@ -84,8 +84,13 @@ A calendar server address must be an `https://` address without a user name in i
 
 Plugins write events through the exports of `builtin:calendar`:
 
-- `registerSourceKind` declares a kind of event (with its label and whether it is on by default) for people to choose.
-- `upsertEvent` writes an event with a stable source key, its title, its start and end as wall-clock dates and times, a location, a description, a status, and its audience: users, groups, everyone, or the shared calendar. The shared calendar is that of the meeting type the event's context names, or of the type of the protocol it names. Writing the same event again updates it.
+- `registerSourceKind` declares a kind of event (with its label and whether it is on by default) for people to choose. Call it in `ctx.plugins.extend`, so that every instance knows the kind.
+- `upsertEvent` writes an event with a stable source key, its title, its start and end as wall-clock dates and times, a location, a description, a status, reminders, and its audience: users, groups, everyone, or the shared calendar. The shared calendar is that of the meeting type the event's context names, or of the type of the protocol it names. Writing the same event again updates it. When another plugin refuses the event, it is removed, and `refused` holds the reason.
 - `removeEvent` removes an event by its source key.
+- `createEvent` creates a single event in one calendar, for whoever your code acts for: a user needs the right to create events and a calendar they may write to; at system level it is any calendar that receives events. The app does not change or remove the event afterwards.
+
+A reminder is a number of minutes before the start (`reminders: [{ minutesBefore: 30 }]`, up to four weeks). The calendar app of whoever receives the event shows it; an all-day event starts at midnight. Many calendar apps ignore the reminders of a subscribed feed.
+
+A handler of `builtin:calendar/event.before-write` sees each event before it is written, with the plugin that writes it: those of `upsertEvent` and `createEvent`, and those somebody types into the calendar's form. It changes the title, times, details, reminders and, for `upsertEvent`, the audience, or refuses the event with a reason. An event that is already written passes it again only when its plugin writes it again.
 
 The `CalendarPicker` component lets a plugin offer a calendar choice; the `EventForm`, `EventList` and `CalendarBadge` components show events and create them. These components need the Calendar plugin; without it, the plugin that uses them should hide them.

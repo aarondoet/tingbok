@@ -9,9 +9,20 @@
 import { createHash } from "node:crypto";
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { Temporal } from "@tingbok/plugin-sdk/time";
-import type { PluginDb, TimezoneContext } from "@tingbok/plugin-sdk";
+import type {
+	I18nKey,
+	PluginDb,
+	PluginId,
+	TimezoneContext,
+} from "@tingbok/plugin-sdk";
 import { calendar, kindSetting, link, sourceEvent, task } from "./schema.ts";
-import type { CalendarAudience, CalendarEventInput } from "./types.ts";
+import type { IcsEvent, IcsStatus } from "./ics.ts";
+import type {
+	CalendarAudience,
+	CalendarBeforeWrite,
+	CalendarEventDetails,
+	CalendarEventInput,
+} from "./types.ts";
 import { type WallClock, wallClockOf, wallClockText } from "./values.ts";
 
 /** What the reconciliation needs from the host and the plugin's settings. */
@@ -29,6 +40,13 @@ export interface SourceEnv {
 	): Promise<string | undefined>;
 	/** The registered default of a source kind (`<plugin>/<kind>`), or false when it is not registered. */
 	kindDefault(kindKey: string): boolean;
+	/**
+	 * Shows an event to the other plugins (`event.before-write`) before anything is stored, outside any transaction.
+	 * Answers it after their changes, or the reason of a refusal.
+	 */
+	beforeWrite(
+		event: CalendarBeforeWrite,
+	): Promise<CalendarBeforeWrite | { refused: I18nKey }>;
 	/** Records the task's outbox point in the transaction; its after handler starts the push. */
 	queued(
 		tx: PluginDb,
@@ -66,6 +84,8 @@ export interface StoredPayload {
 	location?: string;
 	url?: string;
 	status: "confirmed" | "tentative" | "cancelled";
+	/** Minutes before the start, the earliest reminder first; absent without reminders. */
+	reminders?: number[];
 }
 
 /** The identifier of a new row. */
@@ -129,8 +149,34 @@ export function normalizeAudience(
 	};
 }
 
+/** The earliest reminder: four weeks before the start. */
+const MAX_REMINDER = 40_320;
+
+/** The reminders of an event as they are stored: each once, the earliest first. */
+function remindersOf(
+	reminders: NonNullable<CalendarEventDetails["reminders"]>,
+): number[] {
+	for (const { minutesBefore } of reminders) {
+		if (
+			!Number.isInteger(minutesBefore) ||
+			minutesBefore < 0 ||
+			minutesBefore > MAX_REMINDER
+		) {
+			throw new RangeError(
+				`A reminder is 0 to ${MAX_REMINDER} whole minutes before the start: ${minutesBefore}`,
+			);
+		}
+	}
+	return [...new Set(reminders.map((item) => item.minutesBefore))].sort(
+		(a, b) => b - a,
+	);
+}
+
 /** The stored form of an event: wall-clock text, and whether it is all day. */
-export function payloadOf(input: CalendarEventInput): StoredPayload {
+export function payloadOf(
+	input: Pick<CalendarBeforeWrite, keyof CalendarEventDetails>,
+): StoredPayload {
+	const reminders = remindersOf(input.reminders ?? []);
 	const allDay = input.start instanceof Temporal.PlainDate;
 	if (input.end !== undefined) {
 		const endIsDate = input.end instanceof Temporal.PlainDate;
@@ -158,6 +204,30 @@ export function payloadOf(input: CalendarEventInput): StoredPayload {
 		...(input.location ? { location: input.location } : {}),
 		...(input.url ? { url: input.url } : {}),
 		status: input.status ?? "confirmed",
+		...(reminders.length === 0 ? {} : { reminders }),
+	};
+}
+
+const STATUS: Record<StoredPayload["status"], IcsStatus> = {
+	confirmed: "CONFIRMED",
+	tentative: "TENTATIVE",
+	cancelled: "CANCELLED",
+};
+
+/** What a stored event says, as the calendar text writes it (`buildICS`). */
+export function icsOf(payload: StoredPayload): Omit<IcsEvent, "uid" | "stamp"> {
+	return {
+		title: payload.title,
+		...wallClocksOf(payload),
+		...(payload.description === undefined
+			? {}
+			: { description: payload.description }),
+		...(payload.location === undefined ? {} : { location: payload.location }),
+		...(payload.url === undefined ? {} : { url: payload.url }),
+		...(payload.reminders === undefined
+			? {}
+			: { reminders: payload.reminders }),
+		status: STATUS[payload.status],
 	};
 }
 
@@ -456,23 +526,29 @@ function toRow(found: typeof sourceEvent.$inferSelect): SourceRow {
 }
 
 /**
- * Writes an event: stores the source row and reconciles its targets, in one transaction. An event whose
- * payload, audience and time zone context are unchanged (and which is not removed) changes nothing.
+ * Writes an event: shows it to the other plugins, stores the source row and reconciles its targets, in one
+ * transaction. An event whose payload, audience and time zone context are unchanged (and which is not removed)
+ * changes nothing. A refused event is removed where it was written before.
  */
 export async function upsertSource(
 	db: PluginDb,
 	env: SourceEnv,
 	input: CalendarEventInput,
 	context: TimezoneContext | undefined,
-	callerId: string,
+	callerId: PluginId,
 	kindKnown: (kindKey: string) => boolean,
-): Promise<void> {
+): Promise<{ refused?: I18nKey }> {
 	const { pluginId, kind, kindKey } = parseSourceKey(input.sourceKey, callerId);
 	if (!kindKnown(kindKey)) {
 		throw new RangeError(`The source kind ${kindKey} is not registered`);
 	}
-	const payload = payloadOf(input);
-	const audience = normalizeAudience(input.audience);
+	const shown = await env.beforeWrite({ ...input, sender: callerId, context });
+	if ("refused" in shown) {
+		await removeSource(db, env, input.sourceKey);
+		return { refused: shown.refused };
+	}
+	const payload = payloadOf(shown);
+	const audience = normalizeAudience(shown.audience ?? {});
 	const contextValue = context ?? null;
 	const payloadHash = hashOf(
 		stableStringify({ payload, audience, context: contextValue }),
@@ -518,6 +594,7 @@ export async function upsertSource(
 			change: newId(),
 		});
 	});
+	return {};
 }
 
 /** Removes an event: its source row becomes a tombstone and every target is removed (or cancelled). */

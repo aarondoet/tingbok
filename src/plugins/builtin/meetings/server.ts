@@ -240,18 +240,18 @@ export default defineServer({
 	manifest,
 	actions: declared,
 	setup: async (ctx) => {
-		// The calendar is optional: without it meetings are planned and no event is written. It may start after this
-		// plugin, and its source kinds are per process, so the kind is registered on every lookup (an idempotent
-		// write), not only at setup.
-		const calendar = (): MeetingCalendar | undefined => {
-			const found = ctx.plugins.get("builtin:calendar");
-			found?.registerSourceKind({
+		// The calendar is optional: without it meetings are planned and no event is written. Every instance registers
+		// the calendar's "Meetings" source kind whenever it starts; users choose whether they receive the meetings of
+		// the types they read.
+		ctx.plugins.extend("builtin:calendar", (found) =>
+			found.registerSourceKind({
 				id: "meeting",
 				label: m.source_kind_meetings,
 				defaultEnabled: true,
-			});
-			return found;
-		};
+			}),
+		);
+		const calendar = (): MeetingCalendar | undefined =>
+			ctx.plugins.get("builtin:calendar");
 
 		const urlPoint = ctx.hooks.defineHook(
 			"meeting.url",
@@ -440,10 +440,6 @@ export default defineServer({
 		// A meeting without a title of its own is named after its type. The hook does not say what was saved; the
 		// events that stay the same are left alone.
 		ctx.hooks.after("type.save", ({ typeId }) => refreshEvents({ typeId }));
-
-		// Registers the calendar's "Meetings" source kind when the calendar runs at setup; users choose whether they
-		// receive the meetings of the types they read.
-		calendar();
 
 		// -- The approval of the minutes ----------------------------------------------------------------
 

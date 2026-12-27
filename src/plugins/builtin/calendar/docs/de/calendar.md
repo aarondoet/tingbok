@@ -84,8 +84,13 @@ Eine Serveradresse des Kalenders muss eine `https://`-Adresse ohne Benutzernamen
 
 Plugins schreiben Termine über die Exporte von `builtin:calendar`:
 
-- `registerSourceKind` meldet eine Art von Terminen (mit Bezeichnung und der Angabe, ob sie standardmäßig eingeschaltet ist), damit Personen sie wählen können.
-- `upsertEvent` schreibt einen Termin mit einem stabilen Quellschlüssel, seinem Titel, Beginn und Ende als Wanduhr-Datum und -Uhrzeit, Ort, Beschreibung, Status und seiner Zielgruppe: Benutzende, Gruppen, alle oder der gemeinsame Kalender. Der gemeinsame Kalender ist der der Sitzungsart, die der Kontext des Termins nennt, oder der Sitzungsart des Protokolls, das er nennt. Erneutes Schreiben desselben Termins aktualisiert ihn.
+- `registerSourceKind` meldet eine Art von Terminen (mit Bezeichnung und der Angabe, ob sie standardmäßig eingeschaltet ist), damit Personen sie wählen können. Rufe es in `ctx.plugins.extend` auf, damit jede Instanz die Art kennt.
+- `upsertEvent` schreibt einen Termin mit einem stabilen Quellschlüssel, seinem Titel, Beginn und Ende als Wanduhr-Datum und -Uhrzeit, Ort, Beschreibung, Status, Erinnerungen und seiner Zielgruppe: Benutzende, Gruppen, alle oder der gemeinsame Kalender. Der gemeinsame Kalender ist der der Sitzungsart, die der Kontext des Termins nennt, oder der Sitzungsart des Protokolls, das er nennt. Erneutes Schreiben desselben Termins aktualisiert ihn. Lehnt ein anderes Plugin den Termin ab, wird er entfernt, und `refused` enthält den Grund.
 - `removeEvent` entfernt einen Termin über seinen Quellschlüssel.
+- `createEvent` legt einen einzelnen Termin in einem Kalender an, für denjenigen, für den dein Code handelt: Eine Person braucht das Recht, Termine anzulegen, und einen Kalender, in den sie schreiben darf; auf Systemebene ist es jeder Kalender, der Termine empfängt. Die App ändert oder entfernt den Termin danach nicht.
+
+Eine Erinnerung ist eine Anzahl von Minuten vor dem Beginn (`reminders: [{ minutesBefore: 30 }]`, höchstens vier Wochen). Die Kalender-App derjenigen, die den Termin erhalten, zeigt sie an; ein ganztägiger Termin beginnt um Mitternacht. Viele Kalender-Apps ignorieren die Erinnerungen eines abonnierten Feeds.
+
+Ein Handler von `builtin:calendar/event.before-write` sieht jeden Termin, bevor er geschrieben wird, mit dem Plugin, das ihn schreibt: die von `upsertEvent` und `createEvent` und die, die jemand in das Formular des Kalenders einträgt. Er ändert Titel, Zeiten, Angaben, Erinnerungen und bei `upsertEvent` die Zielgruppe oder lehnt den Termin mit einem Grund ab. Ein bereits geschriebener Termin durchläuft ihn erst wieder, wenn sein Plugin ihn erneut schreibt.
 
 Die Komponente `CalendarPicker` bietet einem Plugin eine Kalenderwahl; `EventForm`, `EventList` und `CalendarBadge` zeigen Termine an und legen sie an. Diese Komponenten brauchen das Plugin Kalender; ohne es sollte das nutzende Plugin sie ausblenden.
