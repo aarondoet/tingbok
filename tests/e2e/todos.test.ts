@@ -89,6 +89,30 @@ test("todos of a compiled draft are listed, have a page of their own and show be
 		page.getByRole("heading", { level: 2, name: "Where it appears" }),
 	).toBeVisible();
 	await expect(main.getByText("Occurrence", { exact: true })).toBeVisible();
+
+	// It is ticked off here, outside of any protocol, and the page says who did it.
+	await main.getByRole("button", { name: /^Status of T-\d+: Open/ }).click();
+	await page.getByRole("menuitem", { name: "Done", exact: true }).click();
+	await expect(
+		page.getByRole("heading", {
+			level: 2,
+			name: "Changed outside of protocols",
+		}),
+	).toBeVisible();
+	const changes = page.getByRole("region", {
+		name: "Changed outside of protocols",
+	});
+	await expect(changes.getByText("Status: Done")).toBeVisible();
+	await expect(changes.getByText(/^Toni Todos/)).toBeVisible();
+
+	// Whoever may edit the protocols changes the rest as well.
+	await main.getByRole("button", { name: "Change", exact: true }).click();
+	const form = page.getByRole("dialog", { name: /^Change T-\d+$/ });
+	await form.getByRole("textbox", { name: "Tags" }).fill("shed, summer");
+	await expectAccessible();
+	await form.getByRole("button", { name: "Save" }).click();
+	await expect(form).toBeHidden();
+	await expect(changes.getByText("Tags: shed, summer")).toBeVisible();
 	await expectAccessible();
 	await page.emulateMedia({ colorScheme: "dark" });
 	await expectAccessible();
@@ -97,7 +121,9 @@ test("todos of a compiled draft are listed, have a page of their own and show be
 	// Beside the protocol, with the carry-over for editors.
 	await gotoHydrated(path);
 	const details = page.getByRole("complementary", { name: "Protocol details" });
-	await expect(details.getByText("Paint the shed")).toBeVisible();
+	await expect(
+		details.getByRole("listitem").filter({ hasText: "Paint the shed" }),
+	).toContainText("Done");
 	await details
 		.getByRole("button", {
 			name: "Insert open todos from earlier protocols",
