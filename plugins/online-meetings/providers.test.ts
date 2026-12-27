@@ -126,7 +126,7 @@ describe("Jitsi", () => {
 			await withTokens().joinUrl(
 				room,
 				{ ...ada, moderator: false },
-				{ now: times.now, closes },
+				{ ...times, closes },
 			),
 		);
 		expect(claims["context"]).toMatchObject({
