@@ -18,6 +18,7 @@
 	import { m } from "./i18n.gen.js";
 	import { type SearchPageData, pageHref } from "./page.ts";
 	import ResultList from "./ResultList.svelte";
+	import { textOf } from "./text.ts";
 
 	const { data }: { data: SearchPageData } = $props();
 
@@ -50,7 +51,7 @@
 				<option value="">{m.filter_any()}</option>
 				<!-- v8 ignore start -- generated fallbacks of the interpolated label and the option value: the kinds are typed and loaded with the page, so the null path never runs -->
 				{#each kinds as kind (kind.id)}
-					<option value={kind.id}>{kind.label}</option>
+					<option value={kind.id}>{textOf(kind.label)}</option>
 				{/each}
 				<!-- v8 ignore stop -->
 			</Select>

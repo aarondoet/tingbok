@@ -434,15 +434,22 @@ Solange dein Plugin ausgeschaltet ist, warten Regeln mit einem seiner Auslöser 
 - `builtin:printer` druckt ein Protokoll oder einen Block (`printDocument`) oder ein beliebiges PDF von dir (`printPdf`), für denjenigen, für den dein Code handelt, oder als System für niemanden; `jobStatus` sagt, wie es um den Auftrag steht. Ein Handler von `builtin:printer/job.before-queue` sieht jeden neuen Auftrag mit dem Plugin, das druckt, und ändert Namen, Optionen und Dokument oder lehnt ihn ab. Die Ereignisse `builtin:printer/job.completed` und `job.failed` melden sein Ende. `registerTransport` ergänzt einen Weg zu Druckern, siehe unten.
 - `builtin:meetings` listet die kommenden Sitzungen (`upcoming`) und sagt, ob ein Protokoll genehmigt ist (`approvalOf`), für denjenigen, für den dein Code handelt. Die Ereignisse `builtin:meetings/meeting.planned`, `meeting.moved` (mit dem Datum und Ort davor) und `meeting.cancelled` melden jedes geplante Protokoll, ob ein Sitzungsblock, eine Wiederholung oder eine Person es geplant hat. Ein Handler von `builtin:meetings/protocol.before-approve` lehnt eine Genehmigung mit einer Begründung ab, ob ein Bearbeitender, ein anderes Plugin oder ein angenommener Antrag sie gibt. `ctx.hooks.resolve("builtin:meetings/meeting.url", …)` liefert die URL einer Online-Sitzung. Die Slots `builtin:meetings/meeting.card` und `builtin:meetings/approval.panel` ergänzen jede Sitzung der Karte und der Dashboard-Liste sowie den Bereich zur Genehmigung.
 - Mit `builtin:retention` schützt du ein Protokoll durch eine eigene rechtliche Sperre vor dem Löschen (`holdSet`, `holdLift`), und `isHeld` sagt, ob irgendjemand es sperrt. Jedes Plugin hebt nur seine eigene Sperre auf. Ein Handler von `builtin:retention/record.before-purge` wirft `HookAbort` mit einer Begründung, um einen Eintrag zu behalten, den ein Lauf gleich löschen würde; auch ein Handler, der fehlschlägt, behält ihn. Die Ereignisse `builtin:retention/records.purged`, `hold.set` und `hold.lifted` melden, was geschehen ist. Für deine eigenen Daten gibt es Regeln, sobald ihr Datenbestand ein Löschen anbietet.
+- `builtin:search` sucht für denjenigen, für den dein Code handelt (`query`), mit den Arten, Sitzungsarten, Daten und Facetten, die du nennst. Die Suchen eines Benutzers zählen zu seinen Suchen pro Minute. Eigenes nimmst du auf Systemebene in den Index auf, in Hooks, Ereignissen und Jobs: `registerSourceKind`, dann `upsertEntry` und `removeEntry`, und ein voller Abgleich (`beginSync`, `endSync`) in `ctx.hooks.after("builtin:search/rebuild", …)`. Einen Eintrag finden diejenigen, die `access` und `audience` nennen; übergib den öffentlichen und den internen Text deshalb als zwei Einträge. `ResultRow` zeichnet ein Ergebnis: `ui.override("builtin:search/ResultRow", …)` zeichnet deine eigene Art und zeigt für alle anderen das Original. `registerExtractor` liest den Text von Anhängen, siehe unten.
 - Offizielle Plugins, die getrennt installiert werden, beschreiben in ihren eigenen Anleitungen, was sie anderen Plugins anbieten.
+
+### Etwas bei einem anderen Plugin registrieren
+
+Manche Exporte nehmen etwas von dir entgegen, zum Beispiel ein Feld, einen Versandweg oder einen Textleser. Registriere es mit `ctx.plugins.extend(id, register)` in deinem Setup. `register` bekommt die Exporte des Plugins einmal auf jeder Instanz, auch solange es ausgeschaltet ist. So ist alles bereit, wenn ein Admin es einschaltet. Ist das Plugin nicht installiert oder liegt seine Version außerhalb des Bereichs, den du angibst, passiert nichts.
+
+Tu in `register` nichts anderes, denn das Plugin kann ausgeschaltet sein. Alles, was du zu anderen Zeiten aufrufst, in Handlern und Jobs, kommt aus `ctx.plugins.get`.
 
 ### Ein Feld für Personen
 
-Dein Plugin kann Personen um ein Feld ergänzen, zum Beispiel um eine Telefonnummer. Die Seite Personen zeigt und ändert es, und es gehört zu den CSV-Dateien, zum Datenbestand `people` und zum Export der Daten einer Person. Registriere es in deinem Setup und noch einmal, wenn `builtin:people` später aktiviert wird:
+Dein Plugin kann Personen um ein Feld ergänzen, zum Beispiel um eine Telefonnummer. Die Seite Personen zeigt und ändert es, und es gehört zu den CSV-Dateien, zum Datenbestand `people` und zum Export der Daten einer Person. Registriere es in deinem Setup:
 
 ```ts
-const addField = () =>
-	ctx.plugins.get("builtin:people")?.registerField({
+ctx.plugins.extend("builtin:people", (people) =>
+	people.registerField({
 		id: "phone",
 		label: m.phone,
 		type: "text",
@@ -451,11 +458,8 @@ const addField = () =>
 		check: ({ value }) =>
 			isPhone(value) ? undefined : { reason: m.not_a_phone },
 		write: ({ personId, value }) => savePhone(personId, value),
-	});
-addField();
-ctx.hooks.after("plugin.enable", ({ pluginId }) => {
-	if (pluginId === "builtin:people") addField();
-});
+	}),
+);
 ```
 
 - Die Werte speicherst du in deinen eigenen Tabellen. Die Typen sind `text`, `multiline`, `date` und `choice` (mit `options`); Länge, Datum und Auswahl werden geprüft, bevor du gefragt wirst.
@@ -466,23 +470,24 @@ ctx.hooks.after("plugin.enable", ({ pluginId }) => {
 
 ### Ein Versandweg für E-Mails und Arten von Empfängern
 
-Registriere beides in deinem Setup und noch einmal, wenn `builtin:mail` später aktiviert wird, wie ein Feld für Personen:
+Registriere beides in deinem Setup:
 
 ```ts
-const mail = ctx.plugins.get("builtin:mail");
-mail?.registerTransport({
-	id: "api",
-	label: m.transport,
-	isConfigured: async () => (await apiKey()) !== undefined,
-	send: ({ deliveryId, to, cc, replyTo, subject, text, html, attachments }) =>
-		postToService(/* … */),
-});
-mail?.registerRecipientType({
-	id: "holder",
-	label: m.holders_of_an_office,
-	value: m.name_of_the_office,
-	resolve: async ({ typeId, value }) =>
-		(await holdersOf(typeId, value)).map((personId) => ({ personId })),
+ctx.plugins.extend("builtin:mail", (mail) => {
+	mail.registerTransport({
+		id: "api",
+		label: m.transport,
+		isConfigured: async () => (await apiKey()) !== undefined,
+		send: ({ deliveryId, to, cc, replyTo, subject, text, html, attachments }) =>
+			postToService(/* … */),
+	});
+	mail.registerRecipientType({
+		id: "holder",
+		label: m.holders_of_an_office,
+		value: m.name_of_the_office,
+		resolve: async ({ typeId, value }) =>
+			(await holdersOf(typeId, value)).map((personId) => ({ personId })),
+	});
 });
 ```
 
@@ -494,20 +499,22 @@ mail?.registerRecipientType({
 
 ### Ein Weg zu Druckern
 
-Drucker werden über IPP angesprochen. Für jeden anderen Weg, etwa einen Druckdienst im Web, registriere eine Verbindung in deinem Setup und noch einmal, wenn `builtin:printer` später aktiviert wird:
+Drucker werden über IPP angesprochen. Für jeden anderen Weg, etwa einen Druckdienst im Web, registriere eine Verbindung in deinem Setup:
 
 ```ts
-ctx.plugins.get("builtin:printer")?.registerTransport({
-	id: "api",
-	label: m.print_service,
-	address: m.printer_number,
-	send: async ({ jobId, address, jobName, options, document }) => {
-		const job = await postToService(/* … */);
-		return { state: "printing", handle: job.id };
-	},
-	status: async ({ handle }) => progressOf(await askService(handle)),
-	test: async (address) => (await printerAt(address))?.state,
-});
+ctx.plugins.extend("builtin:printer", (printer) =>
+	printer.registerTransport({
+		id: "api",
+		label: m.print_service,
+		address: m.printer_number,
+		send: async ({ jobId, address, jobName, options, document }) => {
+			const job = await postToService(/* … */);
+			return { state: "printing", handle: job.id };
+		},
+		status: async ({ handle }) => progressOf(await askService(handle)),
+		test: async (address) => (await printerAt(address))?.state,
+	}),
+);
 ```
 
 - Ein Admin wählt die Verbindung für jeden Drucker. `address` ist die Bezeichnung eines Textes, nach dem die Einstellungen dabei fragen; lass es weg, wenn du keinen brauchst.
@@ -516,6 +523,26 @@ ctx.plugins.get("builtin:printer")?.registerTransport({
 - `status` wird alle 30 Sekunden gefragt, höchstens einen Tag lang. Ein Dienst, den man nicht fragen kann, antwortet schon in `send` mit `completed`, sobald er den Auftrag übernommen hat.
 - Die Gründe stehen in der Auftragsliste; lass Geheimnisse darin weg.
 - Solange dein Plugin ausgeschaltet ist, werden seine Drucker nicht angeboten, und wartende Aufträge werden erneut versucht und schlagen dann fehl. Sie gehen nie an einen anderen Drucker.
+
+### Text aus Anhängen
+
+`builtin:search` findet Anhänge nach ihrem Namen. Ein Textleser liest den Text einiger Medientypen, sodass sie auch nach ihrem Inhalt gefunden werden:
+
+```ts
+ctx.plugins.extend("builtin:search", (search) =>
+	search.registerExtractor({
+		id: "pdf",
+		mimeTypes: ["application/pdf"],
+		extract: async ({ body, signal }) => textOf(await bytesOf(body), signal),
+	}),
+);
+```
+
+- `extract` läuft in einem Job auf Systemebene, einmal für jede Datei und jede Version deines Plugins. Für das Ergebnis gilt der Zugriff der Datei: Wer sie nicht herunterladen darf, findet sie auch nicht nach ihrem Text.
+- `mimeTypes` darf eine ganze Gruppe nennen, etwa `image/*`. Ein Textleser, der den Typ selbst nennt, geht vor.
+- Die Administratoren begrenzen die Größe der Dateien (25 MB) und die Zeit für jede Datei (60 Sekunden). `signal` endet, wenn die Zeit um ist. Der Job teilt sich seine Instanz mit allem anderen; überlass schwere Arbeit einem Dienst oder einem Worker-Thread.
+- Eine Datei, die sich nicht lesen lässt, wird nur nach ihrem Namen gefunden. Sie wird mit einer neuen Version deines Plugins erneut versucht, oder wenn ein Administrator den Index neu aufbaut.
+- Von einem sehr langen Text zählen die ersten 250.000 Zeichen.
 
 ### Andere dein Plugin ergänzen lassen
 

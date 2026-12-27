@@ -39,6 +39,8 @@ const results = (over: Partial<ResultsDto> = {}): ResultsDto => ({
 	rows: [
 		{
 			id: 1,
+			sourceKey: "builtin:search/protocol:p-1",
+			facets: {},
 			kind: "builtin:search/protocol",
 			kindLabel: "Protocol",
 			kindIcon: "",
@@ -54,6 +56,8 @@ const results = (over: Partial<ResultsDto> = {}): ResultsDto => ({
 		},
 		{
 			id: 2,
+			sourceKey: "builtin:search/attachment:a-1",
+			facets: {},
 			kind: "builtin:search/attachment",
 			kindLabel: "Attachment",
 			kindIcon: "",
@@ -157,6 +161,8 @@ describe("the search page", () => {
 				rows: [
 					{
 						id: 3,
+						sourceKey: "builtin:search/known:3",
+						facets: {},
 						kind: "builtin:search/known",
 						kindLabel: "builtin:search/known",
 						kindIcon: "",
@@ -169,10 +175,22 @@ describe("the search page", () => {
 				total: 1,
 				page: 1,
 				pages: 1,
+				kinds: [
+					{
+						id: "builtin:search/known",
+						label: "builtin:search/known",
+						icon: "",
+						facets: [],
+					},
+				],
 			}),
 		});
 		await settle();
-		await expect.element(screen.getByText("Known kind")).toBeVisible();
+		await expect.element(screen.getByText("Known kind").last()).toBeVisible();
+		// The filter names the kind the same way.
+		await expect
+			.element(screen.getByRole("option", { name: "Known kind" }))
+			.toBeInTheDocument();
 	});
 
 	it("has no accessibility violations in light and dark themes", async () => {

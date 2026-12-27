@@ -14,16 +14,18 @@ Other plugins can use what this one offers. Declare `tingbok:online-meetings` as
 
 ## Adding a video service
 
-`tingbok:online-meetings` runs meetings on Jitsi and BigBlueButton. For any other service, register a provider in your setup, and again when that plugin is enabled later:
+`tingbok:online-meetings` runs meetings on Jitsi and BigBlueButton. For any other service, register a provider in your setup:
 
 ```ts
-ctx.plugins.get("tingbok:online-meetings")?.registerProvider({
-	id: "rooms",
-	label: m.service_name,
-	isReady: async (typeId) => (await accountOf(typeId)) !== undefined,
-	open: async (room) => createRoom(room.id, room.name),
-	joinUrl: async (room, person) => linkFor(room.id, person.name, person.moderator),
-});
+ctx.plugins.extend("tingbok:online-meetings", (meetings) =>
+	meetings.registerProvider({
+		id: "rooms",
+		label: m.service_name,
+		isReady: async (typeId) => (await accountOf(typeId)) !== undefined,
+		open: async (room) => createRoom(room.id, room.name),
+		joinUrl: async (room, person) => linkFor(room.id, person.name, person.moderator),
+	}),
+);
 ```
 
 - An admin chooses the service for each meeting type. What yours needs to know about a type is in your plugin's own settings; `isReady` says whether they are complete. It is asked for every meeting in a list, so answer from your own data and never wait for another server. Without it, the service can always be used.

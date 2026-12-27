@@ -12,7 +12,7 @@ import type { ActionDeclarations, ServerContext } from "../plugin/context.ts";
 import {
 	exportsSeenBy,
 	type PluginAccess,
-	type PluginExports,
+	type ServerPluginAccess,
 } from "../plugin/exports.ts";
 import { satisfiesRange } from "../plugin/version.ts";
 
@@ -53,12 +53,19 @@ export type ServerPluginsDeps = {
 	 * development-time warning (the read still works, as the host allows it).
 	 */
 	undeclared?(consumer: PluginId, id: PluginId): void;
+	/** Called when what a consumer registers with a plugin (`extend`) failed after its own setup had ended. */
+	extensionFailed?(consumer: PluginId, id: PluginId, error: unknown): void;
 };
+
+/** What a consumer registers with another plugin. */
+type Extension = { consumer: PluginId; apply: (exported: unknown) => void };
 
 /** The exports of the plugins whose setup ran, and the plugins whose setup failed. */
 export class ServerPlugins {
 	readonly #exports = new Map<PluginId, unknown>();
 	readonly #failed = new Map<PluginId, string>();
+	/** What consumers register with a plugin, kept for when its exports come later or anew. */
+	readonly #extensions = new Map<PluginId, Extension[]>();
 
 	constructor(private readonly deps: ServerPluginsDeps) {}
 
@@ -72,9 +79,17 @@ export class ServerPlugins {
 		return this.#failed;
 	}
 
-	/** Records the exports a setup returned (nothing when it returned nothing). */
+	/** Records the exports a setup returned (nothing when it returned nothing), and lets others register with them. */
 	setExports(id: PluginId, exported: unknown): void {
-		if (exported !== undefined) this.#exports.set(id, exported);
+		if (exported === undefined) return;
+		this.#exports.set(id, exported);
+		for (const { consumer, apply } of this.#extensions.get(id) ?? []) {
+			try {
+				apply(exported);
+			} catch (error) {
+				this.deps.extensionFailed?.(consumer, id, error);
+			}
+		}
 	}
 
 	/** Records that a setup failed: the plugin does not run here. */
@@ -89,25 +104,34 @@ export class ServerPlugins {
 	reset(id: PluginId): void {
 		this.#failed.delete(id);
 		this.#exports.delete(id);
+		for (const [target, extensions] of this.#extensions) {
+			this.#extensions.set(
+				target,
+				extensions.filter(({ consumer }) => consumer !== id),
+			);
+		}
 	}
 
 	/**
 	 * Version-aware access to the exports of the running plugins, for a plugin (`consumer`). The
 	 * consumer's declared range is the default, as on the client.
 	 */
-	access(consumer: PluginId): PluginAccess<PluginExports> {
+	access(consumer: PluginId): ServerPluginAccess {
 		const usable = (id: PluginId) =>
 			!this.isFailed(id) && this.deps.isActive(id);
 		const version = (id: PluginId): string | undefined =>
 			usable(id) ? this.deps.versionOf(id) : undefined;
+		const checkDeclared = (id: PluginId) => {
+			if (
+				id !== consumer &&
+				this.deps.declaredRange(consumer, id) === undefined
+			) {
+				this.deps.undeclared?.(consumer, id);
+			}
+		};
 		return {
 			get: (id, options) => {
-				if (
-					id !== consumer &&
-					this.deps.declaredRange(consumer, id) === undefined
-				) {
-					this.deps.undeclared?.(consumer, id);
-				}
+				checkDeclared(id);
 				const current = version(id);
 				if (current === undefined) return undefined;
 				// An explicit `version` (null and true included) replaces the declared range.
@@ -132,7 +156,26 @@ export class ServerPlugins {
 				const current = version(id);
 				return current !== undefined && satisfiesRange(current, range);
 			},
-		} as PluginAccess<PluginExports>;
+			extend: (id, register) => {
+				checkDeclared(id);
+				const installed = this.deps.versionOf(id);
+				const range = this.deps.declaredRange(consumer, id) ?? "*";
+				if (
+					installed === undefined ||
+					!(range === "*" || satisfiesRange(installed, range))
+				) {
+					return;
+				}
+				const apply = (exported: unknown) =>
+					register(exportsSeenBy(exported, consumer) as never);
+				this.#extensions.set(id, [
+					...(this.#extensions.get(id) ?? []),
+					{ consumer, apply },
+				]);
+				const exported = this.#exports.get(id);
+				if (exported !== undefined) apply(exported);
+			},
+		} as ServerPluginAccess;
 	}
 }
 
@@ -144,7 +187,7 @@ export type SetUpServersDeps<R> = {
 	context(
 		entry: SetupEntry,
 		registrations: R,
-		plugins: PluginAccess<PluginExports>,
+		plugins: ServerPluginAccess,
 	): ServerContext;
 	log: Pick<Logger, "error">;
 };

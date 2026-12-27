@@ -367,6 +367,11 @@ export async function startPluginServers(
 				{ consumer, plugin },
 				"A plugin reads another plugin it does not declare as a dependency",
 			),
+		extensionFailed: (consumer, plugin, err) =>
+			logger.error(
+				{ plugin: consumer, target: plugin, err },
+				"A plugin could not register with another plugin",
+			),
 	});
 	await setUpServers({
 		entries,

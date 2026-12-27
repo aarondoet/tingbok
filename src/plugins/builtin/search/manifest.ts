@@ -27,6 +27,21 @@ export const globalSettings = v.object({
 		),
 		v.title("plugin_builtin_search_setting_anonymous_rate_limit"),
 	),
+	extractMaxMegabytes: v.pipe(
+		v.optional(
+			v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(1000)),
+			25,
+		),
+		v.title("plugin_builtin_search_setting_extract_max_megabytes"),
+		v.description("plugin_builtin_search_setting_extract_hint"),
+	),
+	extractTimeoutSeconds: v.pipe(
+		v.optional(
+			v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(600)),
+			60,
+		),
+		v.title("plugin_builtin_search_setting_extract_timeout_seconds"),
+	),
 });
 
 /** What one meeting type says about its text-search language (absent: the instance default). */
@@ -38,7 +53,7 @@ export const typeSettings = v.object({
 
 export default definePlugin({
 	id: "builtin:search",
-	version: "0.2.0",
+	version: "0.3.0",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,
@@ -60,5 +75,6 @@ export default definePlugin({
 	settings: { global: globalSettings, meetingType: typeSettings },
 	// Providers answer this point with a full sync of their entries: the index is rebuilt from scratch.
 	hookPoints: [{ name: "rebuild", modes: ["after"] }],
+	components: [{ name: "ResultRow" }],
 	docs: { dir: "docs" },
 });

@@ -8,13 +8,19 @@
 			"saveTypeSettings": "core:meeting-type.manage",
 			"typeSettings": "core:meeting-type.manage"
 		},
-		"components": {},
+		"components": {
+			"ResultRow": {
+				"name": "ResultRow"
+			}
+		},
 		"events": {},
 		"exports": {
 			"client": {},
 			"server": {
 				"beginSync": "(kind: string) => Promise<string>",
 				"endSync": "(kind: string, syncRun: string) => Promise<void>",
+				"query": "(query: SearchQuery) => Promise<SearchResults>",
+				"registerExtractor": "(extractor: TextExtractor) => void",
 				"registerSourceKind": "(kind: SearchSourceKind) => Promise<void>",
 				"removeEntry": "(sourceKey: string, access?: EntryAccess | undefined) => Promise<void>",
 				"toPlainText": "(markdown: string) => PlainText",
@@ -72,6 +78,18 @@
 							"schema": "picklist"
 						}
 					},
+					"extractMaxMegabytes": {
+						"schema": "optional",
+						"wrapped": {
+							"schema": "number"
+						}
+					},
+					"extractTimeoutSeconds": {
+						"schema": "optional",
+						"wrapped": {
+							"schema": "number"
+						}
+					},
 					"userRateLimitPerMinute": {
 						"schema": "optional",
 						"wrapped": {
@@ -102,5 +120,5 @@
 		"syntax": {}
 	},
 	"id": "builtin:search",
-	"version": "0.2.0"
+	"version": "0.3.0"
 }

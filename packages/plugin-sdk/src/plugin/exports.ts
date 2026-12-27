@@ -53,6 +53,20 @@ export interface PluginAccess<E = PluginExports> {
 	satisfies(id: PluginId, range: string): boolean;
 }
 
+/** `ctx.plugins` on the server. */
+export interface ServerPluginAccess extends PluginAccess {
+	/**
+	 * Registers something with another plugin, such as a way to send mail: `register` gets its exports once on every
+	 * instance, also while that plugin is off, so it is all in place when an admin switches it on. Call it in `setup`,
+	 * and only register code in it: that plugin may be off, so nothing else of it may be used. Nothing happens when
+	 * the plugin is not installed or its version is outside the range you declare.
+	 */
+	extend<Id extends PluginId>(
+		id: Id,
+		register: (exports: ExportsOf<PluginExports, Id>) => void,
+	): void;
+}
+
 const CALLER_EXPORTS = Symbol("tingbok.callerExports");
 
 /**

@@ -122,9 +122,9 @@ export interface MailExports {
 	}>;
 	/** Whether mail is set up, so that a plugin can skip mail instead of being refused. */
 	isConfigured(): Promise<boolean>;
-	/** Adds a way to send mail. Call it in your setup. */
+	/** Adds a way to send mail. Call it with `ctx.plugins.extend` in your setup. */
 	registerTransport(transport: MailTransport): void;
-	/** Adds a kind of recipients. Call it in your setup. */
+	/** Adds a kind of recipients. Call it with `ctx.plugins.extend` in your setup. */
 	registerRecipientType(type: RecipientType): void;
 }
 

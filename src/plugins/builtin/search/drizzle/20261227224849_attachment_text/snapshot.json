@@ -1,0 +1,183 @@
+{
+	"type": "diff",
+	"version": "10",
+	"dialect": "postgres",
+	"id": "491043f9-4ca4-4014-89c4-ca48e84c62ee",
+	"prevIds": ["14fcc657-c3c0-4655-a133-43c1752aa59c"],
+	"footprints": [
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_builtin_search", "attachment_text"],
+			"writes": [
+				"s|tbl|plugin_builtin_search.attachment_text",
+				"n|tbl|plugin_builtin_search.attachment_text",
+				"e|tbl|plugin_builtin_search.attachment_text",
+				"n|rel|plugin_builtin_search.attachment_text",
+				"n|type|plugin_builtin_search.attachment_text",
+				"n|rel|plugin_builtin_search.attachment_text_pkey"
+			],
+			"reads": ["n|sch|plugin_builtin_search"]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_builtin_search",
+				"attachment_text",
+				"attachment_text_protocol"
+			],
+			"writes": [
+				"s|idx|plugin_builtin_search.attachment_text_protocol",
+				"n|idx|plugin_builtin_search.attachment_text_protocol",
+				"e|idx|plugin_builtin_search.attachment_text_protocol",
+				"n|rel|plugin_builtin_search.attachment_text_protocol"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_search.attachment_text",
+				"n|sch|plugin_builtin_search",
+				"n|col|plugin_builtin_search.attachment_text.protocol_id"
+			]
+		}
+	],
+	"deltas": [
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_search",
+				"name": "attachment_text",
+				"isRlsEnabled": false,
+				"entityType": "tables"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_search",
+				"table": "attachment_text",
+				"name": "attachment_id",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_search",
+				"table": "attachment_text",
+				"name": "protocol_id",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_search",
+				"table": "attachment_text",
+				"name": "extractor",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_search",
+				"table": "attachment_text",
+				"name": "version",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_search",
+				"table": "attachment_text",
+				"name": "text",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_search",
+				"table": "attachment_text",
+				"name": "failed",
+				"type": "boolean",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_search",
+				"table": "attachment_text",
+				"name": "attachment_text_protocol",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "protocol_id",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_search",
+				"table": "attachment_text",
+				"name": "attachment_text_pkey",
+				"columns": ["attachment_id"],
+				"nameExplicit": false,
+				"entityType": "pks"
+			}
+		}
+	]
+}

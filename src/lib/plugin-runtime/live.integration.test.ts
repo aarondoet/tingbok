@@ -255,6 +255,9 @@ describe("the admin's catalogue on this instance", () => {
 describe("the plugin servers of this instance", () => {
 	const ok = "fixture:servers-ok" as PluginId;
 	const broken = "fixture:servers-broken" as PluginId;
+	const extending = "fixture:servers-extending" as PluginId;
+	/** A plugin of this build: only those have a version to register with. */
+	const target = "builtin:people" as PluginId;
 	const captured: { ctx?: ServerContext } = {};
 	const manifestOf = (id: PluginId) =>
 		({ id, version: "1.0.0" }) as unknown as PluginManifest;
@@ -298,6 +301,25 @@ describe("the plugin servers of this instance", () => {
 				},
 			},
 		},
+		{
+			id: extending,
+			version: "1.0.0",
+			manifest: manifestOf(extending),
+			entry: {
+				actions: {},
+				setup: (ctx) => {
+					ctx.plugins.extend(target, () => {
+						throw new Error("bad provider");
+					});
+				},
+			},
+		},
+		{
+			id: target,
+			version: "1.0.0",
+			manifest: manifestOf(target),
+			entry: { actions: {}, setup: () => ({}) as never },
+		},
 	];
 
 	async function addUser(email: string, locale: string): Promise<string> {
@@ -313,8 +335,17 @@ describe("the plugin servers of this instance", () => {
 	});
 
 	it("runs each setup, defines its actions and records a failed setup", async () => {
+		const logged = vi.spyOn(logger, "error");
 		const plugins = await startPluginServers(entries);
 		expect(pluginServers()).toBe(plugins);
+		// Registering with another plugin can fail long after the setup: that is only logged.
+		expect(logged).toHaveBeenCalledWith(
+			{ plugin: extending, target, err: new Error("bad provider") },
+			"A plugin could not register with another plugin",
+		);
+		logged.mockRestore();
+		expect(plugins.isFailed(extending)).toBe(false);
+		expect(plugins.isFailed(target)).toBe(false);
 		expect(plugins.isFailed(broken)).toBe(true);
 		expect(plugins.failures().get(broken)).toBe("cannot start");
 		expect(plugins.isFailed(ok)).toBe(false);

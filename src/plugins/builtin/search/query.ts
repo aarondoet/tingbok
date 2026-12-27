@@ -70,6 +70,7 @@ export interface ResultRow {
 	url: string;
 	linkPermission: string | null;
 	date: string | null;
+	facets: Record<string, unknown>;
 	badges: { label: string; icon: string }[];
 	snippet: SnippetPart[];
 }
@@ -274,6 +275,7 @@ interface PageRow {
 	url: string;
 	link_permission: string | null;
 	date: string | null;
+	facets: unknown;
 	badges: unknown;
 	total: number;
 }
@@ -290,7 +292,7 @@ async function pageOf(
 	// raw-sql: a page of the candidates with a window count of the total, ordered and paged in the database.
 	const found = rowsOf<PageRow>(
 		await tx.execute(
-			sql`SELECT c.id, c.source_key, c.kind, c.access, c.title, c.url, c.link_permission, c.date, c.badges,
+			sql`SELECT c.id, c.source_key, c.kind, c.access, c.title, c.url, c.link_permission, c.date, c.facets, c.badges,
 			count(*) OVER () AS total
 			FROM ${from} WHERE ${where} AND ${kinds}
 			ORDER BY ${orderOf(input.q)}
@@ -313,15 +315,12 @@ async function pageOf(
 			url: row.url,
 			linkPermission: row.link_permission,
 			date: row.date,
-			badges: parseBadges(row.badges),
+			// The driver parses the JSON columns.
+			facets: row.facets as ResultRow["facets"],
+			badges: row.badges as ResultRow["badges"],
 			snippet: snippets.get(Number(row.id))!,
 		})),
 	};
-}
-
-/** The badges as the column holds them: the driver parses the JSON column. */
-function parseBadges(value: unknown): ResultRow["badges"] {
-	return value as ResultRow["badges"];
 }
 
 /**

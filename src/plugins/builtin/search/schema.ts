@@ -13,8 +13,8 @@ import { sql } from "drizzle-orm";
 
 /*
  * The tables of `builtin:search`, in the plugin's own schema. The index is a projection of the other
- * plugins' entries (pushed) and of the protocols (read through `ctx.protocols`); nothing here is the source
- * of truth, and a full sync or rebuild restores every row.
+ * plugins' entries (pushed), of the protocols (read through `ctx.protocols`) and of the attachments' texts;
+ * nothing here is the source of truth, and a full sync or rebuild restores every row.
  *
  * `search_entry.tsv` is a stored generated column: the weighted vector of the title (A), the headings (B)
  * and the body (C), built with the entry's own text-search configuration.
@@ -98,6 +98,22 @@ export const searchEntry = searchSchema.table(
 		index("search_entry_protocol").on(table.protocolId),
 		index("search_entry_language_type").on(table.languageTypeId),
 	],
+);
+
+/** The text of an attachment, read once by the extractor of another plugin (see `extraction.ts`). */
+export const attachmentText = searchSchema.table(
+	"attachment_text",
+	{
+		attachmentId: text("attachment_id").primaryKey(),
+		protocolId: text("protocol_id").notNull(),
+		/** The key of the extractor, `<pluginId>/<id>`, and the version of its plugin. */
+		extractor: text("extractor").notNull(),
+		version: text("version").notNull(),
+		/** Empty when the file has no text or could not be read. */
+		text: text("text").notNull(),
+		failed: boolean("failed").notNull(),
+	},
+	(table) => [index("attachment_text_protocol").on(table.protocolId)],
 );
 
 /** The time of the last full rebuild of the index, one row. */

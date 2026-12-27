@@ -41,4 +41,6 @@ When anonymous search is on, visitors of the public pages can search the publish
 
 The **Search** section of the plugin settings shows how many entries each kind has and when the index was last rebuilt. **Rebuild index** rebuilds the whole index in the background; the counts update when it has finished. Searches keep working during a rebuild.
 
+Attachments are found by their name. When another plugin reads the text of some files, such as PDFs, they are found by it too, for everyone who may download the file. The section then shows how many attachments were read and how many failed; a rebuild tries those again. The settings limit the size of a file (25 MB) and the time to read it (60 seconds). When that plugin is switched off, its files are found by their name only.
+
 Everyone who manages a meeting type can choose its **language** in the **Search** section of the meeting type's page; without a choice, the default language of the instance applies. Changing it changes how its texts are stemmed (German or English word forms). The entries are rewritten in the background, so the new language applies to all results shortly after the change.

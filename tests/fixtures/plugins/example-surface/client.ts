@@ -9,6 +9,7 @@ import Notes from "./Notes.svelte";
 import MotionCard from "./MotionCard.svelte";
 import MotionNote from "./MotionNote.svelte";
 import NoteView from "./NoteView.svelte";
+import ResultRow from "./ResultRow.svelte";
 import Row from "./Row.svelte";
 import TodoList from "./TodoList.svelte";
 import TodoNote from "./TodoNote.svelte";
@@ -23,6 +24,7 @@ import type {} from "../../../../src/plugins/builtin/mail/types.ts";
 import type {} from "../../../../src/plugins/builtin/meetings/types.ts";
 import type {} from "../../../../src/plugins/builtin/motions/types.ts";
 import type {} from "../../../../src/plugins/builtin/people/types.ts";
+import type {} from "../../../../src/plugins/builtin/search/types.ts";
 import type {} from "../../../../src/plugins/builtin/todos/types.ts";
 
 export default defineClient(({ ui }) => {
@@ -57,6 +59,7 @@ export default defineClient(({ ui }) => {
 	ui.slot("builtin:motions/motion.page", MotionNote);
 	ui.override("builtin:motions/MotionCard", MotionCard);
 	ui.override("builtin:motions/VoteBar", VoteBar);
+	ui.override("builtin:search/ResultRow", ResultRow);
 	ui.editor.extension({
 		visual: () => import("./visual.ts"),
 		source: () => import("./source.ts"),

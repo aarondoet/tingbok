@@ -85,6 +85,7 @@ const plugins = [
 	used("people", "0.7.0"),
 	used("printer", "0.4.0"),
 	used("retention", "0.4.0"),
+	used("search", "0.3.0"),
 	used("todos", "0.13.0"),
 ];
 

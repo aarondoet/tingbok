@@ -201,6 +201,9 @@ describe("setupRegistrations", () => {
 				expect(ctx.plugins.get("builtin:other")).toBeUndefined();
 				expect(ctx.plugins.version("builtin:other")).toBeUndefined();
 				expect(ctx.plugins.satisfies("builtin:other", "*")).toBe(false);
+				ctx.plugins.extend("builtin:other", () => {
+					throw new Error("There is nothing to register with");
+				});
 				expect(await ctx.auth.localeOf("user")).toBe("en");
 				expect(await ctx.time.getTimezone()).toBe("UTC");
 				expect(ctx.languages()).toEqual(["en"]);
