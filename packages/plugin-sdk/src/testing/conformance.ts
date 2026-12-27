@@ -74,7 +74,7 @@ export interface SyntaxHarness {
 	serialize(tree: ProtocolTree): string;
 }
 
-/** Versions tried for a dependency's range: one inside it, and the nearest ones below and above it. */
+/** Versions tried for a dependency's range, besides the version that the checks were given. */
 const CANDIDATE_VERSIONS = [
 	"0.0.1",
 	"0.1.0",
@@ -93,7 +93,7 @@ const CANDIDATE_VERSIONS = [
 	"2.0.0",
 	"3.0.0",
 	"9.0.0",
-].toSorted(compareVersions);
+];
 
 const DEPENDENCY_KINDS: readonly DependencyKind[] = [
 	"required",
@@ -201,14 +201,16 @@ function withVersion(plugin: TestPlugin, version: string): TestPlugin {
  * The versions to try for a range: one inside it, the nearest one below and the nearest one above
  * (when the candidates contain them).
  */
-function versionsAround(range: string): { version: string; inside: boolean }[] {
-	const inside = CANDIDATE_VERSIONS.find((version) =>
-		satisfiesRange(version, range),
-	);
+function versionsAround(
+	range: string,
+	given: string,
+): { version: string; inside: boolean }[] {
+	const candidates = [...CANDIDATE_VERSIONS, given].toSorted(compareVersions);
+	const inside = candidates.find((version) => satisfiesRange(version, range));
 	if (inside === undefined) {
 		throw new Error(`No candidate version satisfies the range ${range}`);
 	}
-	const outside = CANDIDATE_VERSIONS.filter(
+	const outside = candidates.filter(
 		(version) => !satisfiesRange(version, range),
 	);
 	const below = outside
@@ -238,7 +240,10 @@ async function checkDependency(
 			`The dependency ${dependency} of ${options.id} is not among the plugins of the checks`,
 		);
 	}
-	for (const { version, inside } of versionsAround(range)) {
+	for (const { version, inside } of versionsAround(
+		range,
+		target.manifest.version,
+	)) {
 		const plugins = options.plugins.map((p) =>
 			p.manifest.id === dependency ? withVersion(target, version) : p,
 		);
