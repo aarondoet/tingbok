@@ -881,9 +881,34 @@ Eine Regel ohne `check` wird von `lintBody` ihres Blocktyps gemeldet (siehe `bod
 
 `check`, `quickFixes` und `apply` müssen **rein** sein: Gleiche Eingabe ergibt gleiche Ausgabe, sie lesen nur ihre Argumente und behalten keinen Zustand zwischen Aufrufen. Sie laufen im Browser wie auf dem Server und dürfen deshalb keinen Servercode importieren, keine Ein- und Ausgaben machen und die Uhr nicht lesen. `ctx` enthält das Protokoll (`id`, `date`, `status`), seine Sitzungsart (`id`, `shortName`), Sprache und Zeitzone und einen Schnappschuss **deiner eigenen Einstellungen** (globale Werte und die der Sitzungsart). Geheime Einstellungen stehen nie darin.
 
+**Daten vom Server.** Was eine Regel außer dem Text und den Einstellungen braucht, etwa die Namen aus einer deiner Tabellen, gibt dein Server über den Hook `lint.occurrences`:
+
+```ts
+ctx.hooks.collect("lint.occurrences", async ({ protocolId, actor }) => ({
+	data: { limit: await limitOf(protocolId) },
+}));
+```
+
+Deine Regeln und Schnellkorrekturen lesen sie als `ctx.data["acme:budget"]`. Die Regeln anderer Plugins können das auch, sie finden deine Daten unter deiner ID. Den Typ gibst du allen in deiner `types.ts`:
+
+```ts
+declare module "@tingbok/plugin-sdk" {
+	interface PluginLintData {
+		"acme:budget": { limit: number };
+	}
+}
+```
+
+- Die Daten gehen an den Browser aller, die das Protokoll bearbeiten. Gib nur, was `actor` sehen darf, und nur einfaches JSON; andere Daten werden weggelassen und protokolliert.
+- Ein Plugin, das ausgeschaltet ist oder dessen Handler gescheitert ist, hat keinen Eintrag. Eine Regel rechnet also immer mit `undefined`.
+- Mit `namespace` und `occurrences` neben `data` nennst du auch die IDs, die du kennst, für die Regeln des Kerns über unbekannte und wieder geöffnete Einträge.
+- Die Regeln des Kerns über Anträge lesen die Daten des Plugins, dem der Block `motion` gehört, als `MotionLintData`. Die Regeln über Zuständige gelten, sobald ein Plugin auf `lint.directory` mit den Personen antwortet, die es kennt.
+
 Macht eine Regel etwas falsch, verwirft der Host ihre Meldungen für diesen Lauf und meldet `core/lint-crashed` mit deinem Plugin und der Regel. Das geschieht, wenn die Regel einen Fehler wirft, etwas anderes als eine Liste zurückgibt, eine nicht erklärte Regel oder Instanz nennt oder Positionen außerhalb des Textes angibt. Eine Korrektur, die einen Fehler wirft, gilt als nicht angeboten.
 
 **Schnellkorrekturen.** Der Host wendet eine gewählte Korrektur als eine strukturierte Änderung im Namen der Person an. Er liest den aktuellen Text neu ein, findet die Meldung über ihre Regel und den Text an ihrer Stelle, ruft `quickFixes` dafür noch einmal auf und schreibt das Ergebnis. Ist die Meldung verschwunden oder wirft `apply` einen Fehler, ändert sich nichts. `ctx` ist ein `QuickFixContext`: der Kontext der Regel, dazu das Verzeichnis, die Anwesenden, frühere Vorkommen und Anhänge des Protokolls, der Wortschatz, den das Protokoll kennt (Schlüssel, Datumsfelder, Status, Kennzeichen, Blocknamen und -arten), `now()` und der Zeitpunkt des ersten Entwurfs. Die Uhr gibt dir der Host; eine Korrektur liest sie nie selbst. Das `label` ist ein Verweis auf einen Text, `{ key, inputs }`, den der Host in der Sprache der lesenden Person zeigt.
+
+`apply` ändert den Baum, den es bekommt, oder gibt einen eigenen zurück. Der Host stellt fest, was anders ist, und schreibt nur das; alles andere behält seinen genauen Text. In einem Block änderst du die Felder in `node.frontMatter.data`; das YAML folgt und behält seine Kommentare und die Reihenfolge seiner Schlüssel.
 
 Ignoriert werden deine Meldungen wie die des Kerns, mit den Formen der Syntax: ein Kommentar am Ende der Zeile (`<!-- lint-ignore acme:style/phrase:asap reason="…" -->`), ein Attribut an einer Überschrift oder einem Listenpunkt oder der Schlüssel `lint-ignore` in den Angaben des Blocks. Inhalte aus Rohtext erreicht nur der Schlüssel des Blocks.
 

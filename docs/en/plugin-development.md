@@ -881,9 +881,34 @@ A rule with no `check` is reported by its block type's `lintBody` (see the block
 
 `check`, `quickFixes` and `apply` must be **pure**: the same input gives the same output, they read nothing but their arguments, and they keep no state between calls. They run in the browser and on the server alike, so they must not import server code, do I/O or read the clock. `ctx` gives the protocol (`id`, `date`, `status`), its meeting type (`id`, `shortName`), the locale and time zone, and a snapshot of **your own settings** (global and meeting-type values). Secret settings are never in the snapshot.
 
+**Data from the server.** What a rule needs beyond the text and the settings, such as the names in a table of yours, your server gives through the `lint.occurrences` hook:
+
+```ts
+ctx.hooks.collect("lint.occurrences", async ({ protocolId, actor }) => ({
+	data: { limit: await limitOf(protocolId) },
+}));
+```
+
+Your rules and quick fixes read it as `ctx.data["acme:budget"]`, and so do those of other plugins, which find yours under your ID. Type it for everybody in your `types.ts`:
+
+```ts
+declare module "@tingbok/plugin-sdk" {
+	interface PluginLintData {
+		"acme:budget": { limit: number };
+	}
+}
+```
+
+- The data goes to the browser of whoever edits the protocol. Give only what `actor` may see, and only plain JSON; other data is left out and logged.
+- A plugin that is off, or whose handler failed, has no entry, so a rule always allows for `undefined`.
+- With `namespace` and `occurrences` next to `data`, you also list the IDs you know, for the core rules about unknown and reopened items.
+- The core rules about motions read the data of whichever plugin owns the `motion` block, as `MotionLintData`. The rules about assignees apply as soon as a plugin answers `lint.directory` with the people it knows.
+
 When a rule is at fault, the host drops its diagnostics for that run and reports `core/lint-crashed` naming your plugin and the rule. That happens when the rule throws, returns something that is not a list, names a rule or instance it did not declare, or gives offsets outside the text. A quick fix that throws counts as offering no fix.
 
 **Quick fixes.** The host applies a chosen fix as one structured edit with the user as its origin. It parses the current text again, finds the diagnostic by its rule and anchor text, runs your `quickFixes` for it again, and writes the result. A fix whose diagnostic has gone, or whose `apply` throws, changes nothing. `ctx` is a `QuickFixContext`: the rule context plus the protocol's directory, attendees, earlier occurrences and attachments, the vocabulary the protocol accepts (keys, date fields, statuses, flags, block names and kinds), `now()` and the draft instant. The host gives you the clock, so a fix never reads it itself. A fix's `label` is a message reference, `{ key, inputs }`, that the host renders in the reader's locale.
+
+`apply` changes the tree it is given, or returns one of its own. The host finds what is different and writes only that; everything else keeps its exact text. In a block, change the fields in `node.frontMatter.data`; the YAML follows and keeps its comments and the order of its keys.
 
 Users suppress your diagnostics like core ones, with the forms of the syntax reference: a comment at the end of the line (`<!-- lint-ignore acme:style/phrase:asap reason="…" -->`), a scope attribute on a heading or list item, or the `lint-ignore` key of the block's front matter. Raw-text bodies can only be reached through the block's key.
 
