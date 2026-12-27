@@ -59,6 +59,9 @@ export const coverageExclude = [
 	"src/routes/\\(test\\)/**",
 ];
 
+/** Gives the run a temporary folder of its own. Every project lists it, because any one can run alone. */
+const RUN_FOLDER = "tests/helpers/run-folder.ts";
+
 export default mergeConfig(
 	viteConfig,
 	defineConfig({
@@ -75,6 +78,7 @@ export default mergeConfig(
 					extends: true,
 					test: {
 						name: "unit",
+						globalSetup: [RUN_FOLDER],
 						// The unit tests of the app's pages load the UI index. The settings form is left out of
 						// that module here: rendered on the server, it has branches that no server test can reach
 						// (its confirmation dialog opens in the browser), and its component tests cover it.
@@ -112,7 +116,7 @@ export default mergeConfig(
 						// "list" runs the setup file's afterEach, which unmounts, before a test file's own.
 						sequence: { groupOrder: 0, hooks: "list" },
 						include: COMPONENT,
-						globalSetup: ["tests/helpers/isolated-browser.ts"],
+						globalSetup: [RUN_FOLDER, "tests/helpers/isolated-browser.ts"],
 						setupFiles: ["tests/helpers/component-setup.ts"],
 						browser: {
 							enabled: true,
@@ -135,7 +139,7 @@ export default mergeConfig(
 						sequence: { groupOrder: 1 },
 						environment: "node",
 						include: INTEGRATION,
-						globalSetup: ["tests/helpers/postgres-global.ts"],
+						globalSetup: [RUN_FOLDER, "tests/helpers/postgres-global.ts"],
 						testTimeout: 30_000,
 						hookTimeout: 120_000,
 					},
@@ -147,7 +151,7 @@ export default mergeConfig(
 						sequence: { groupOrder: 1 },
 						environment: "node",
 						include: ["tests/multi-instance/**/*.test.ts"],
-						globalSetup: ["tests/helpers/postgres-global.ts"],
+						globalSetup: [RUN_FOLDER, "tests/helpers/postgres-global.ts"],
 						testTimeout: 60_000,
 						hookTimeout: 120_000,
 					},
@@ -155,6 +159,7 @@ export default mergeConfig(
 				{
 					test: {
 						name: "tooling",
+						globalSetup: [RUN_FOLDER],
 						sequence: { groupOrder: 1 },
 						environment: "node",
 						include: ["tests/tooling/**/*.test.ts", "tools/*/src/**/*.test.ts"],
@@ -169,7 +174,7 @@ export default mergeConfig(
 						sequence: { groupOrder: 1 },
 						environment: "node",
 						include: ["tests/idp/**/*.test.ts"],
-						globalSetup: ["tests/helpers/postgres-global.ts"],
+						globalSetup: [RUN_FOLDER, "tests/helpers/postgres-global.ts"],
 						testTimeout: 60_000,
 						hookTimeout: 240_000,
 					},

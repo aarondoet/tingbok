@@ -36,6 +36,9 @@ export const officialCoverageExclude = [
 	"**/drizzle/**",
 ];
 
+/** Gives the run a temporary folder of its own. Every project lists it, because any one can run alone. */
+const RUN_FOLDER = "tests/helpers/run-folder.ts";
+
 export default mergeConfig(
 	{
 		...viteConfig,
@@ -64,6 +67,7 @@ export default mergeConfig(
 					extends: true,
 					test: {
 						name: "unit",
+						globalSetup: [RUN_FOLDER],
 						sequence: { groupOrder: 1 },
 						environment: "node",
 						include: inPlugins("**/*.test.ts"),
@@ -84,7 +88,7 @@ export default mergeConfig(
 						sequence: { groupOrder: 0, hooks: "list" },
 						include: COMPONENT,
 						exclude: [NOT_OURS],
-						globalSetup: ["tests/helpers/isolated-browser.ts"],
+						globalSetup: [RUN_FOLDER, "tests/helpers/isolated-browser.ts"],
 						setupFiles: ["tests/helpers/component-setup.ts"],
 						browser: {
 							enabled: true,
@@ -105,7 +109,7 @@ export default mergeConfig(
 						environment: "node",
 						include: INTEGRATION,
 						exclude: [NOT_OURS],
-						globalSetup: ["tests/helpers/postgres-global.ts"],
+						globalSetup: [RUN_FOLDER, "tests/helpers/postgres-global.ts"],
 						testTimeout: 30_000,
 						hookTimeout: 120_000,
 					},
@@ -118,7 +122,7 @@ export default mergeConfig(
 						environment: "node",
 						include: MULTI_INSTANCE,
 						exclude: [NOT_OURS],
-						globalSetup: ["tests/helpers/postgres-global.ts"],
+						globalSetup: [RUN_FOLDER, "tests/helpers/postgres-global.ts"],
 						testTimeout: 60_000,
 						hookTimeout: 120_000,
 					},
