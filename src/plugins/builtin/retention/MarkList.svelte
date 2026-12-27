@@ -73,7 +73,14 @@
 {#snippet recordCell(row: Mark)}{row.title}{/snippet}
 {#snippet dataCell(row: Mark)}{labelOf(row.dataset)}{/snippet}
 {#snippet sinceCell(row: Mark)}{at(row.at)}{/snippet}
-{#snippet purgeCell(row: Mark)}{row.purgeAt ? at(row.purgeAt) : ""}{/snippet}
+{#snippet purgeCell(row: Mark)}
+	<span class="block">{row.purgeAt ? at(row.purgeAt) : ""}</span>
+	{#if row.keptBecause}
+		<span class="block text-muted">
+			{m.marks_kept({ reason: row.keptBecause })}
+		</span>
+	{/if}
+{/snippet}
 {#snippet actionCell(row: Mark)}
 	<Button color="secondary" onclick={() => toggle(row)}>
 		{shown === "marked"

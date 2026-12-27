@@ -1,4 +1,11 @@
-import { defineServer, HookAbort, type PluginDb } from "@tingbok/plugin-sdk";
+import {
+	AccessDenied,
+	defineServer,
+	exportsFor,
+	HookAbort,
+	type I18nKey,
+	type PluginDb,
+} from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import { sql } from "drizzle-orm";
 import * as v from "valibot";
@@ -22,7 +29,13 @@ import {
 	setHold,
 	titlesOf,
 } from "./service.ts";
-import { MAX_DAYS, POLICY_STATUSES, type Policy } from "./types.ts";
+import {
+	MAX_DAYS,
+	POLICY_STATUSES,
+	type Policy,
+	type RecordToPurge,
+	type RetentionExports,
+} from "./types.ts";
 
 const PERMISSION = "builtin:retention.manage";
 /** The due records the preview names. */
@@ -45,11 +58,18 @@ const policies = v.pipe(
 	),
 	v.maxLength(2000),
 );
+const holdReason = v.pipe(
+	v.string(),
+	v.trim(),
+	v.minLength(1),
+	v.maxLength(500),
+);
 const counts = v.object({
 	marked: v.number(),
 	purged: v.number(),
 	released: v.number(),
 	failed: v.number(),
+	kept: v.optional(v.number()),
 	error: v.optional(v.literal(true)),
 });
 const refusal = v.picklist([
@@ -84,6 +104,8 @@ const declared = {
 			holds: v.array(
 				v.object({
 					protocolId: v.string(),
+					/** The plugin whose hold it is; absent for one of an administrator. */
+					pluginId: v.optional(v.string()),
 					title: v.string(),
 					reason: v.string(),
 					by: v.optional(v.string()),
@@ -128,6 +150,8 @@ const declared = {
 					at: v.string(),
 					/** The day the grace period has passed, for a marked record. */
 					purgeAt: v.optional(v.string()),
+					/** Why a plugin would keep a marked record. */
+					keptBecause: v.optional(v.string()),
 				}),
 			),
 			more: v.boolean(),
@@ -144,11 +168,14 @@ const declared = {
 	setHold: {
 		input: v.object({
 			protocolId: id,
-			reason: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(500)),
+			reason: holdReason,
 		}),
 		output: outcome,
 	},
-	liftHold: { input: v.object({ protocolId: id }), output: outcome },
+	liftHold: {
+		input: v.object({ protocolId: id, pluginId: v.optional(id) }),
+		output: outcome,
+	},
 	runNow: { input: v.object({}), output: v.object({}) },
 };
 
@@ -171,6 +198,37 @@ export default defineServer({
 		const storedPolicies = (db: PluginDb): Promise<Policy[]> =>
 			db.select().from(policy);
 
+		// -- What other plugins hear and decide ---------------------------------------------------------
+
+		const recordsPurged = ctx.events.define(
+			"records.purged",
+			v.object({ dataset: v.string(), recordIds: v.array(v.string()) }),
+		);
+		const holdChanged = v.object({
+			protocolId: v.string(),
+			pluginId: v.optional(v.string()),
+		});
+		const holdSet = ctx.events.define("hold.set", holdChanged);
+		const holdLifted = ctx.events.define("hold.lifted", holdChanged);
+		const setting = { audit: ctx.audit, emit: holdSet.emit };
+		const lifting = { audit: ctx.audit, emit: holdLifted.emit };
+		const beforePurge = ctx.hooks.defineHook(
+			"record.before-purge",
+			v.object({ dataset: v.string(), recordId: v.string() }),
+		);
+		/** Why a plugin keeps a record; it throws when a handler fails. */
+		const objectionTo = async (
+			record: RecordToPurge,
+		): Promise<I18nKey | undefined> => {
+			try {
+				await ctx.hooks.run(beforePurge as never, record as never);
+				return undefined;
+			} catch (error) {
+				if (error instanceof HookAbort) return error.reason;
+				throw error;
+			}
+		};
+
 		// A held protocol cannot be deleted by anyone or anything.
 		ctx.hooks.before("protocol.delete", async ({ protocolId }) => {
 			const held = await heldOf(ctx.db, [protocolId]);
@@ -191,6 +249,8 @@ export default defineServer({
 					graceDays,
 					newId: () => crypto.randomUUID(),
 					logger: ctx.logger,
+					refused: async (record) => (await objectionTo(record)) !== undefined,
+					purged: (tx, records) => recordsPurged.emit(tx, records),
 					finished: (tx, { runId, failed, counts: done }) =>
 						ctx.audit.write(tx, {
 							action: "run.finished",
@@ -256,6 +316,7 @@ export default defineServer({
 					const holds = await Promise.all(
 						(await listHolds(db)).map(async (entry) => ({
 							protocolId: entry.protocolId,
+							...(entry.pluginId === "" ? {} : { pluginId: entry.pluginId }),
 							title:
 								(await ctx.protocols.get(entry.protocolId))?.slug ??
 								entry.protocolId,
@@ -338,16 +399,29 @@ export default defineServer({
 				const { marks, more } = await listMarks(db, input);
 				const title = await ctx.asSystem(() => titlesOf(ctx.datasets, marks));
 				const grace = await graceDays();
+				/** What a marked record waits for: its day, and the objection of a plugin (a failing one is in the log). */
+				const waiting = async (entry: (typeof marks)[number]) => {
+					const { dataset, recordId } = entry;
+					const objection = await objectionTo({ dataset, recordId }).catch(
+						() => undefined,
+					);
+					return {
+						purgeAt: entry.at.add({ hours: grace * 24 }).toString(),
+						...(objection === undefined
+							? {}
+							: { keptBecause: (objection as unknown as () => string)() }),
+					};
+				};
 				return {
-					marks: marks.map((entry) => ({
-						dataset: entry.dataset,
-						recordId: entry.recordId,
-						title: title(entry),
-						at: entry.at.toString(),
-						...(entry.state === "marked"
-							? { purgeAt: entry.at.add({ hours: grace * 24 }).toString() }
-							: {}),
-					})),
+					marks: await Promise.all(
+						marks.map(async (entry) => ({
+							dataset: entry.dataset,
+							recordId: entry.recordId,
+							title: title(entry),
+							at: entry.at.toString(),
+							...(entry.state === "marked" ? await waiting(entry) : {}),
+						})),
+					),
 					more,
 				};
 			},
@@ -392,7 +466,7 @@ export default defineServer({
 					return { refused: "unknown-protocol" };
 				}
 				return {
-					refused: await setHold(db, ctx.audit, {
+					refused: await setHold(db, setting, {
 						...input,
 						at: now(),
 						createdBy: actor.id,
@@ -405,7 +479,7 @@ export default defineServer({
 			...declared.liftHold,
 			permission: PERMISSION,
 			handler: async (input, { db }) => ({
-				refused: await liftHold(db, ctx.audit, input),
+				refused: await liftHold(db, lifting, input),
 			}),
 		});
 
@@ -418,5 +492,43 @@ export default defineServer({
 				return {};
 			},
 		});
+
+		// -- The API of other plugins ---------------------------------------------------------------------
+
+		const manages = async () =>
+			ctx.actor().kind === "system" ||
+			(await ctx.permissions.allows({ permission: PERMISSION }));
+		const demand = (allowed: boolean) => {
+			if (!allowed) throw new AccessDenied();
+		};
+		return exportsFor((caller): RetentionExports => ({
+			holdSet: async ({ protocolId, reason }) => {
+				demand(await manages());
+				const given = v.parse(holdReason, reason);
+				const found = await ctx.asSystem(() => ctx.protocols.get(protocolId));
+				if (found === undefined) return { held: false };
+				await ctx.db.transaction((tx) =>
+					setHold(tx, setting, {
+						protocolId,
+						pluginId: caller,
+						reason: given,
+						at: now(),
+						createdBy: ctx.actor().id,
+					}),
+				);
+				return { held: true };
+			},
+			holdLift: async (protocolId) => {
+				demand(await manages());
+				const refused = await ctx.db.transaction((tx) =>
+					liftHold(tx, lifting, { protocolId, pluginId: caller }),
+				);
+				return { lifted: refused === undefined };
+			},
+			isHeld: async (protocolId) => {
+				demand((await manages()) || (await ctx.access.canEdit(protocolId)));
+				return (await heldOf(ctx.db, [protocolId])).size > 0;
+			},
+		}));
 	},
 });

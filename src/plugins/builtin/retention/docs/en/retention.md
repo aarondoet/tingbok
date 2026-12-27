@@ -40,6 +40,8 @@ Data without rules is listed further down the page with the reason. Todos, motio
 
 The list **Marked and exempt records** shows what is waiting and from when it can be purged. **Exempt** keeps a record until you lift the exemption; then its grace period starts anew. It also starts anew for a kind of data when you save its rules.
 
+An installed plugin can object to purging a record. The record then stays marked, the list shows the reason, and each run asks again. To keep it for good, exempt it.
+
 The list **Runs** shows what each run did. A record that could not be purged stays marked, and the next run tries it again.
 
 ## Legal holds
@@ -50,9 +52,15 @@ A **legal hold** keeps a protocol, for example during a dispute. You choose the 
 - Its todos, motions, attendance and people stay as well.
 - Only people with the permission `builtin:retention.manage` can set and lift a hold.
 
+A plugin can set holds of its own; the list then names the plugin instead of a person. A protocol stays until every hold on it is lifted. You can lift the hold of a plugin as well, but the plugin may set it again.
+
 After a hold is lifted, the protocol gets a grace period of its own before a rule can purge it.
 
 If you turn the plugin off, its holds no longer apply, and no run takes place. They are still there when you turn it on again.
+
+## Webhooks
+
+Webhooks can subscribe to `builtin:retention/records.purged`, `builtin:retention/hold.set` and `builtin:retention/hold.lifted`. The data holds IDs only: the kind of data and the purged records, or the protocol and the plugin whose hold it is, never a reason or a title.
 
 ## What stays
 

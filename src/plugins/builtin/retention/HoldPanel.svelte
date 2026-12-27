@@ -88,7 +88,8 @@
 
 	async function lift(entry: Hold) {
 		if (!(await requestConfirmation(confirmLift, entry.title))) return;
-		await change(() => actions.liftHold({ protocolId: entry.protocolId }));
+		const { protocolId, pluginId } = entry;
+		await change(() => actions.liftHold({ protocolId, pluginId }));
 	}
 </script>
 
@@ -112,11 +113,14 @@
 {#snippet reasonCell(row: Hold)}{row.reason}{/snippet}
 {#snippet sinceCell(row: Hold)}
 	{const at = $derived(Temporal.Instant.from(row.at))}
-	{row.by === undefined ? m.at({ at }) : m.holds_by({ name: row.by, at })}
+	{const by = $derived(row.pluginId ?? row.by)}
+	{by === undefined ? m.at({ at }) : m.holds_by({ name: by, at })}
 {/snippet}
 {#snippet actionCell(row: Hold)}
 	<Button color="secondary" onclick={() => lift(row)}>
-		{m.holds_lift({ name: row.title })}
+		{row.pluginId === undefined
+			? m.holds_lift({ name: row.title })
+			: m.holds_lift_of({ name: row.title, plugin: row.pluginId })}
 	</Button>
 {/snippet}
 
@@ -125,7 +129,7 @@
 {#if error}<Alert kind="danger" role="alert">{error}</Alert>{/if}
 <DataTable
 	caption={m.holds_title()}
-	key={(row) => row.protocolId}
+	key={(row) => `${row.protocolId}/${row.pluginId}`}
 	rows={holds}
 	columns={[
 		{

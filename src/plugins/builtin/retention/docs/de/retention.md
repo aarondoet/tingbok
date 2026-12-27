@@ -40,6 +40,8 @@ Daten ohne Regeln stehen weiter unten auf der Seite, mit dem Grund. Aufgaben, An
 
 Die Liste **Markierte und ausgenommene Einträge** zeigt, was wartet und ab wann es gelöscht werden kann. **Ausnehmen** behält einen Eintrag, bis du die Ausnahme aufhebst; dann beginnt seine Schonfrist neu. Sie beginnt auch neu für eine Art von Daten, wenn du deren Regeln speicherst.
 
+Ein installiertes Plugin kann dem Löschen eines Eintrags widersprechen. Der Eintrag bleibt dann markiert, die Liste zeigt den Grund, und jeder Lauf fragt erneut. Soll er dauerhaft bleiben, nimm ihn aus.
+
 Die Liste **Läufe** zeigt, was jeder Lauf getan hat. Ein Eintrag, der sich nicht löschen ließ, bleibt markiert, und der nächste Lauf versucht es wieder.
 
 ## Rechtliche Sperren
@@ -50,9 +52,15 @@ Eine **rechtliche Sperre** bewahrt ein Protokoll, zum Beispiel während eines St
 - Auch seine Aufgaben, Anträge, die Anwesenheit und die Personen darin bleiben.
 - Nur wer die Berechtigung `builtin:retention.manage` hat, kann eine Sperre setzen und aufheben.
 
+Ein Plugin kann eigene Sperren setzen; die Liste nennt dann das Plugin statt einer Person. Ein Protokoll bleibt, bis jede Sperre darauf aufgehoben ist. Du kannst auch die Sperre eines Plugins aufheben, das Plugin kann sie aber wieder setzen.
+
 Nach dem Aufheben bekommt das Protokoll eine eigene Schonfrist, bevor eine Regel es löschen kann.
 
 Schaltest du das Plugin aus, gelten seine Sperren nicht mehr, und es findet kein Lauf statt. Nach dem Einschalten sind sie wieder da.
+
+## Webhooks
+
+Webhooks können `builtin:retention/records.purged`, `builtin:retention/hold.set` und `builtin:retention/hold.lifted` abonnieren. Die Daten enthalten nur IDs: die Art der Daten und die gelöschten Einträge, oder das Protokoll und das Plugin, dem die Sperre gehört, nie einen Grund oder Titel.
 
 ## Was bleibt
 

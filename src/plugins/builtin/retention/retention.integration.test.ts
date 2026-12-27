@@ -608,6 +608,8 @@ describe("the runs", () => {
 			},
 			protocols: { get: async () => undefined },
 			held: (ids) => heldOf(db, ids),
+			refused: async () => false,
+			purged: async () => {},
 			personOf: async (id) => id,
 			now: clock,
 			graceDays: async () => 30,

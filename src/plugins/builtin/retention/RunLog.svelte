@@ -36,11 +36,12 @@
 	const linesOf = (run: Run) =>
 		Object.entries(run.counts).flatMap(([key, count]) => {
 			const name = labelOf(key);
-			const { marked, purged, released, failed } = count;
+			const { marked, purged, released, failed, kept } = count;
 			return [
 				...(marked + purged + released + failed > 0
 					? [m.runs_counts({ name, marked, purged, released, failed })]
 					: []),
+				...(kept ? [m.runs_kept({ name, count: kept })] : []),
 				...(count.error ? [m.runs_error({ name })] : []),
 			];
 		});

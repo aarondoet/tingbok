@@ -20,7 +20,12 @@ import {
 } from "drizzle-orm";
 import { daysBefore, type DueDeps, duePages } from "./due.ts";
 import { mark, policy, run } from "./schema.ts";
-import type { DatasetCounts, Policy } from "./types.ts";
+import type {
+	DatasetCounts,
+	Policy,
+	RecordsPurged,
+	RecordToPurge,
+} from "./types.ts";
 
 /** How long a lease lasts without a sign of life. */
 const LEASE_MINUTES = 5;
@@ -36,6 +41,10 @@ export type RunDeps = DueDeps & {
 	graceDays(): Promise<number>;
 	newId(): string;
 	logger: Pick<Logger, "warn" | "error">;
+	/** Whether a plugin objects to purging the record; it throws when a plugin could not answer. */
+	refused(record: RecordToPurge): Promise<boolean>;
+	/** Reports purged records, in the transaction that removes their marks. */
+	purged(tx: PluginDb, records: RecordsPurged): Promise<void>;
 	/** Records that a run finished, in the transaction that finishes it. */
 	finished(
 		tx: PluginDb,
@@ -258,29 +267,34 @@ async function handlePage(
 		const batch = expired
 			.slice(start, start + PURGE_BATCH)
 			.map(({ recordId }) => recordId);
-		const { purged, failed } = await purgeBatch(deps, dataset.key, batch);
+		const { purged, failed, kept } = await purgeBatch(deps, dataset.key, batch);
 		count.purged += purged.length;
 		count.failed += failed;
+		if (kept > 0) count.kept = (count.kept ?? 0) + kept;
 		if (purged.length > 0) {
-			await deps.db
-				.delete(mark)
-				.where(
-					and(eq(mark.dataset, dataset.key), inArray(mark.recordId, purged)),
-				);
+			await deps.db.transaction(async (tx) => {
+				await tx
+					.delete(mark)
+					.where(
+						and(eq(mark.dataset, dataset.key), inArray(mark.recordId, purged)),
+					);
+				await deps.purged(tx, { dataset: dataset.key, recordIds: purged });
+			});
 		}
 		await renew();
 	}
 }
 
 /**
- * Purges a batch. When it fails, each record is tried on its own, so one that cannot be purged does not keep the
- * others. A record that refuses is left marked: the next run checks it again.
+ * Purges a batch, without the records another plugin objects to or could not be asked about. When it fails, each
+ * record is tried on its own, so one that cannot be purged does not keep the others. A record that refuses is left
+ * marked: the next run checks it again.
  */
 async function purgeBatch(
 	deps: RunDeps,
 	dataset: string,
 	ids: string[],
-): Promise<{ purged: string[]; failed: number }> {
+): Promise<{ purged: string[]; failed: number; kept: number }> {
 	// The record may have been exempted, or its policy changed, since the page was read.
 	const marked = await deps.db
 		.select({ recordId: mark.recordId })
@@ -292,25 +306,38 @@ async function purgeBatch(
 				eq(mark.state, "marked"),
 			),
 		);
-	const left = marked.map(({ recordId }) => recordId);
+	const left: string[] = [];
+	let failed = 0;
+	let kept = 0;
+	const warn = (error: unknown, id: string) => {
+		failed += 1;
+		deps.logger.warn(
+			{ error, dataset, record: id },
+			"A retention run could not purge a record",
+		);
+	};
+	for (const { recordId } of marked) {
+		try {
+			if (await deps.refused({ dataset, recordId })) kept += 1;
+			else left.push(recordId);
+		} catch (error) {
+			warn(error, recordId);
+		}
+	}
+	if (left.length === 0) return { purged: [], failed, kept };
 	const purge = (some: string[]) => deps.datasets.purge(dataset, { ids: some });
 	try {
-		return { purged: await purge(left), failed: 0 };
+		return { purged: await purge(left), failed, kept };
 	} catch {
 		const purged: string[] = [];
-		let failed = 0;
 		for (const id of left) {
 			try {
 				purged.push(...(await purge([id])));
 			} catch (error) {
-				failed += 1;
-				deps.logger.warn(
-					{ error, dataset, record: id },
-					"A retention run could not purge a record",
-				);
+				warn(error, id);
 			}
 		}
-		return { purged, failed };
+		return { purged, failed, kept };
 	}
 }
 
