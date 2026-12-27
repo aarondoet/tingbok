@@ -42,10 +42,10 @@ const EDITOR = { kind: "user", id: "u-editor" } as const;
 const READER = { kind: "user", id: "u-reader" } as const;
 
 /** The rule plugin's answers, set by each test. */
-const rule = {
-	outcome: (_vote: MotionVote): MotionOutcome | undefined => undefined,
-	refuse: (_decision: Record<string, unknown>): string | undefined => undefined,
-};
+const rule: {
+	outcome: (vote: MotionVote) => MotionOutcome | undefined;
+	refuse: (decision: Record<string, unknown>) => string | undefined;
+} = { outcome: () => undefined, refuse: () => undefined };
 /** What it was asked about decisions. */
 const asked: Record<string, unknown>[] = [];
 beforeEach(() => {

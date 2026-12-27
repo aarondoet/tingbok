@@ -13,23 +13,49 @@
 			"saveTypeSettings": "core:meeting-type.manage",
 			"typeSettings": "core:meeting-type.manage"
 		},
-		"components": {},
+		"components": {
+			"MotionCard": {
+				"name": "MotionCard"
+			},
+			"VoteBar": {
+				"name": "VoteBar"
+			}
+		},
 		"events": {
 			"motion.changed": "event",
 			"motion.decided": "event",
 			"motion.deleted": "event"
 		},
 		"exports": {
-			"client": {},
+			"client": {
+				"MotionCard": "LegacyComponentType",
+				"VoteBar": "LegacyComponentType"
+			},
 			"server": {
 				"decisionOf": "(motionId: string) => Promise<MotionDecision | undefined>",
+				"get": "(motionId: string) => Promise<MotionInfo | undefined>",
+				"list": "(query?: MotionQuery | undefined) => Promise<MotionInfo[]>",
 				"motionsIn": "(protocolId: string) => Promise<MotionInText[]>",
 				"motionsOfType": "(input: { typeId: string; from: string; }) => Promise<{ motionId: string; createdOn: string; }[]>",
-				"recordVote": "(vote: RecordedVote) => Promise<{ found: boolean; }>"
+				"recordVote": "(vote: RecordedVote) => Promise<{ found: boolean; }>",
+				"setStatus": "(decision: { protocolId: string; motionId: string; status: \"open\" | \"declined\" | \"accepted\"; rationale?: string | undefined; }) => Promise<{ found: boolean; }>"
 			}
 		},
 		"frontmatter": {},
-		"hookPoints": {},
+		"hookPoints": {
+			"motion.before-decide": {
+				"modes": [
+					"collect"
+				],
+				"name": "motion.before-decide"
+			},
+			"motion.outcome": {
+				"modes": [
+					"resolve"
+				],
+				"name": "motion.outcome"
+			}
+		},
 		"permissions": {
 			"builtin:motions.read": {
 				"rule": {
@@ -376,7 +402,14 @@
 				"schema": "object"
 			}
 		},
-		"slots": {},
+		"slots": {
+			"motion.card": {
+				"name": "motion.card"
+			},
+			"motion.page": {
+				"name": "motion.page"
+			}
+		},
 		"syntax": [
 			{
 				"abbreviation": {
@@ -424,6 +457,11 @@
 						"check": "function",
 						"id": "builtin:motions/outside-proposer-group",
 						"level": "warn"
+					},
+					{
+						"check": "function",
+						"id": "builtin:motions/decision-refused",
+						"level": "error"
 					},
 					{
 						"check": "function",
@@ -483,6 +521,12 @@
 									"schema": "string"
 								},
 								"schema": "array"
+							}
+						},
+						"rationale": {
+							"schema": "optional",
+							"wrapped": {
+								"schema": "string"
 							}
 						},
 						"status": {
@@ -590,5 +634,5 @@
 		]
 	},
 	"id": "builtin:motions",
-	"version": "0.9.0"
+	"version": "0.10.0"
 }
