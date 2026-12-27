@@ -1,0 +1,314 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "a36c0610-99bf-4b49-be3d-9056cefb99f1",
+  "prevIds": [
+    "34ed189f-442e-4040-9fdf-d2ba9a00a8b0"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "rule_occurrence"
+      ],
+      "writes": [
+        "s|tbl|public.rule_occurrence",
+        "n|tbl|public.rule_occurrence",
+        "e|tbl|public.rule_occurrence",
+        "n|rel|public.rule_occurrence",
+        "n|type|public.rule_occurrence",
+        "n|rel|public.rule_occurrence_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "rule_occurrence",
+        "rule_occurrence_protocol_rule_key"
+      ],
+      "writes": [
+        "s|idx|public.rule_occurrence_protocol_rule_key",
+        "n|idx|public.rule_occurrence_protocol_rule_key",
+        "e|idx|public.rule_occurrence_protocol_rule_key",
+        "n|rel|public.rule_occurrence_protocol_rule_key"
+      ],
+      "reads": [
+        "n|tbl|public.rule_occurrence",
+        "n|sch|public",
+        "n|col|public.rule_occurrence.protocol_id",
+        "n|col|public.rule_occurrence.rule",
+        "n|col|public.rule_occurrence.key"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "rule_occurrence"
+      ],
+      "writes": [
+        "s|fk|public.rule_occurrence.rule_occurrence_protocol_id_protocol_id_fkey",
+        "n|fk|public.rule_occurrence.rule_occurrence_protocol_id_protocol_id_fkey",
+        "e|fk|public.rule_occurrence.rule_occurrence_protocol_id_protocol_id_fkey",
+        "n|con|public.rule_occurrence.rule_occurrence_protocol_id_protocol_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.rule_occurrence",
+        "n|sch|public",
+        "n|tbl|public.protocol",
+        "n|sch|public",
+        "n|col|public.rule_occurrence.protocol_id",
+        "n|col|public.protocol.id",
+        "e|uniqueness|public.protocol.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "rule_occurrence",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rule_occurrence",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "uuidv7()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rule_occurrence",
+        "name": "rule",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rule_occurrence",
+        "name": "protocol_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rule_occurrence",
+        "name": "trigger",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rule_occurrence",
+        "name": "key",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rule_occurrence",
+        "name": "occurred_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rule_occurrence",
+        "name": "fired_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rule_occurrence",
+        "name": "result",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rule_occurrence",
+        "name": "rule_occurrence_protocol_rule_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "protocol_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "rule",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "key",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rule_occurrence",
+        "name": "rule_occurrence_protocol_id_protocol_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "protocol_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "protocol",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rule_occurrence",
+        "name": "rule_occurrence_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rule_occurrence",
+        "name": "rule_occurrence_rule",
+        "value": "length(\"rule\") BETWEEN 1 AND 200",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rule_occurrence",
+        "name": "rule_occurrence_key",
+        "value": "length(\"key\") BETWEEN 1 AND 200",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "rule_occurrence",
+        "name": "rule_occurrence_result",
+        "value": "(\"fired_at\" IS NULL) = (\"result\" IS NULL)",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

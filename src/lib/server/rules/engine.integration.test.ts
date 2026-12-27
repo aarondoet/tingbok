@@ -8,6 +8,7 @@ import {
 	vi,
 } from "vitest";
 import { eq } from "drizzle-orm";
+import * as v from "valibot";
 import { HookAbort } from "@tingbok/plugin-sdk";
 import { configFor } from "../../../../tests/helpers/db.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
@@ -25,6 +26,7 @@ import {
 	FIRE_JOB,
 	fireRule,
 	reconcileAll,
+	recordOccasion,
 	type RulesDeps,
 	scheduleProtocol,
 } from "./engine.ts";
@@ -36,6 +38,21 @@ const queue = vi.hoisted(() => ({
 	),
 }));
 vi.mock("../jobs/index.ts", () => ({ jobs: () => queue }));
+
+// No bundled plugin declares a trigger, so the catalogue gets two of a sample plugin.
+const QUORUM = "example:quorum/reached";
+vi.mock("#lib/rules/catalogue.ts", async (original) => {
+	const catalogue = await original<typeof import("#lib/rules/catalogue.ts")>();
+	const own = {
+		config: v.object({ least: v.optional(v.number()) }),
+		owner: "example:quorum" as const,
+	};
+	return {
+		...catalogue,
+		ruleTrigger: (id: string) =>
+			id.startsWith("example:quorum/") ? own : catalogue.ruleTrigger(id),
+	};
+});
 
 useLocale("en");
 
@@ -706,5 +723,218 @@ describe("the agenda-lock audit entry", () => {
 			where: { action: "core:protocol.agenda-locked", targetId: protocolId },
 		});
 		expect(entries).toHaveLength(1);
+	});
+});
+
+describe("rules that wait for a plugin's trigger", () => {
+	const QUORUM_RULE = {
+		id: "quorum",
+		trigger: { kind: QUORUM, offset: "PT10M" },
+		action: { id: "core/lock-agenda", config: {} },
+		enabled: true,
+	};
+	const all = async <T>(rules: T) => rules;
+	const occasionsOf = (protocolId: string) =>
+		db.query.ruleOccurrence.findMany({
+			where: { protocolId },
+			orderBy: { id: "asc" },
+		});
+	/** The data of the fire jobs queued so far. */
+	const fires = () =>
+		queue.enqueue.mock.calls
+			.filter(([name]) => name === FIRE_JOB)
+			.map(([, data]) => data as Parameters<typeof fireRule>[1]);
+	const START = Temporal.Instant.from("2027-03-28T10:00:00Z");
+	const DUE = Temporal.Instant.from("2027-03-28T10:10:00Z");
+	beforeEach(() => {
+		now = START;
+	});
+
+	it("stores the occasion with its fire job, and starts the rule once per key", async () => {
+		const { protocolId } = await setup({ rules: [QUORUM_RULE] });
+		const report = (key: string) =>
+			recordOccasion(makeDeps(), {
+				trigger: QUORUM,
+				protocolId,
+				key,
+				choose: all,
+			});
+		await report("first");
+		await report("first");
+		const [stored, ...more] = await occasionsOf(protocolId);
+		expect(more).toEqual([]);
+		expect(stored).toMatchObject({
+			rule: "quorum",
+			trigger: QUORUM,
+			key: "first",
+			occurredAt: START,
+			firedAt: null,
+			result: null,
+		});
+		expect(fires()).toEqual([
+			{
+				protocolId,
+				ruleId: "quorum",
+				at: DUE.toString(),
+				occurrenceId: stored!.id,
+			},
+		]);
+		expect(lastEnqueue()[2]).toMatchObject({
+			singletonKey: `${protocolId}/quorum/${stored!.id}/${DUE.toString()}`,
+			tx: expect.anything(),
+		});
+		await report("second");
+		expect(await occasionsOf(protocolId)).toHaveLength(2);
+		expect(fires()).toHaveLength(2);
+	});
+
+	it("starts only enabled rules of the trigger that the plugin chooses", async () => {
+		const { protocolId } = await setup({
+			rules: [
+				QUORUM_RULE,
+				{ ...QUORUM_RULE, id: "off", enabled: false },
+				{
+					...QUORUM_RULE,
+					id: "lost",
+					trigger: { kind: "example:quorum/lost" },
+				},
+				{ ...QUORUM_RULE, id: "refused" },
+				RULE,
+			],
+		});
+		const offered: string[][] = [];
+		await recordOccasion(makeDeps(), {
+			trigger: QUORUM,
+			protocolId,
+			key: "k",
+			choose: async (rules) => {
+				offered.push(rules.map((rule) => rule.id));
+				return rules.filter((rule) => rule.id !== "refused");
+			},
+		});
+		expect(offered).toEqual([["quorum", "refused"]]);
+		const stored = await occasionsOf(protocolId);
+		expect(stored.map((row) => row.rule)).toEqual(["quorum"]);
+	});
+
+	it("does nothing when no rule waits, none is chosen or the protocol does not exist", async () => {
+		const { protocolId } = await setup({ rules: [QUORUM_RULE] });
+		const plain = await setup();
+		const choose = vi.fn(async () => []);
+		const report = (id: string) =>
+			recordOccasion(makeDeps(), {
+				trigger: QUORUM,
+				protocolId: id,
+				key: "k",
+				choose,
+			});
+		await report(protocolId);
+		expect(choose).toHaveBeenCalledOnce();
+		await report(plain.protocolId);
+		await report("00000000-0000-4000-8000-00000000ffff");
+		await report("not-an-id");
+		expect(choose).toHaveBeenCalledOnce();
+		expect(await occasionsOf(protocolId)).toEqual([]);
+		expect(queue.enqueue).not.toHaveBeenCalled();
+	});
+
+	/** A protocol with one reported occasion, and the data of its fire job. */
+	async function reported(rule: Record<string, unknown> = QUORUM_RULE) {
+		const { protocolId, typeId } = await setup({ rules: [rule] });
+		await recordOccasion(makeDeps(), {
+			trigger: QUORUM,
+			protocolId,
+			key: "k",
+			choose: all,
+		});
+		return { protocolId, typeId, data: fires().at(-1)! };
+	}
+
+	it("runs the action once however many instances fire it, and records it with the occasion", async () => {
+		const { protocolId, data } = await reported();
+		now = DUE;
+		const results = await Promise.all([
+			fireRule(makeDeps(), data),
+			fireRule(makeDeps(), data),
+			fireRule(makeDeps(), data),
+		]);
+		expect(results.toSorted()).toEqual(["done", "done", "fired"]);
+		expect(await agendaLockedAt(protocolId)).toEqual(DUE);
+		expect(await occasionsOf(protocolId)).toMatchObject([
+			{ firedAt: DUE, result: { outcome: "fired" } },
+		]);
+		expect(await runsOf(protocolId)).toEqual([]);
+		// The reconcile has nothing left to queue.
+		queue.enqueue.mockClear();
+		expect(await scheduleProtocol(makeDeps(), protocolId)).toBe(0);
+	});
+
+	it("records a veto with the occasion", async () => {
+		const { protocolId, data } = await reported();
+		now = DUE;
+		expect(await fireRule(makeDeps({ hooks: veto("rule.fire") }), data)).toBe(
+			"vetoed",
+		);
+		expect(await occasionsOf(protocolId)).toMatchObject([
+			{ result: { outcome: "vetoed", reason: "rules_test_veto" } },
+		]);
+		expect(await agendaLockedAt(protocolId)).toBeNull();
+	});
+
+	it("waits while the trigger's plugin is off, and the reconcile queues it again", async () => {
+		const { protocolId, data } = await reported();
+		now = DUE;
+		const warn = vi.fn();
+		expect(
+			await fireRule(makeDeps({ running: () => false, log: { warn } }), data),
+		).toBe("waiting");
+		expect(warn).toHaveBeenCalledOnce();
+		// The job is done, so its key is free again.
+		keys.clear();
+		expect(await scheduleProtocol(makeDeps(), protocolId)).toBe(1);
+		expect(lastEnqueue()[1]).toEqual(data);
+		// It is queued now: nothing new is counted.
+		expect(await scheduleProtocol(makeDeps(), protocolId)).toBe(0);
+	});
+
+	it("does not run a rule that got another trigger, nor an occasion that is gone", async () => {
+		const { protocolId, typeId, data } = await reported();
+		now = DUE;
+		expect(
+			await fireRule(makeDeps(), {
+				...data,
+				occurrenceId: "00000000-0000-4000-8000-00000000ffff",
+			}),
+		).toBe("stale");
+		await db
+			.update(meetingType)
+			.set({
+				rules: [{ ...QUORUM_RULE, trigger: { kind: "example:quorum/lost" } }],
+			})
+			.where(eq(meetingType.id, typeId));
+		expect(await fireRule(makeDeps(), data)).toBe("stale");
+		keys.clear();
+		expect(await scheduleProtocol(makeDeps(), protocolId)).toBe(0);
+	});
+
+	it("leaves out rules with an unknown trigger or a config the trigger does not take", async () => {
+		const warn = vi.fn();
+		const { protocolId } = await setup({
+			rules: [
+				{ ...QUORUM_RULE, id: "gone", trigger: { kind: "gone:plugin/seen" } },
+				{
+					...QUORUM_RULE,
+					id: "config",
+					trigger: { kind: QUORUM, config: { least: "many" } },
+				},
+			],
+		});
+		expect(
+			await scheduleProtocol(makeDeps({ log: { warn } }), protocolId),
+		).toBe(0);
+		expect(warn.mock.calls).toEqual([
+			[{ rule: "gone" }, "A rule names a trigger that is not known"],
+			[{ rule: "config" }, "A rule's trigger config is invalid"],
+		]);
 	});
 });

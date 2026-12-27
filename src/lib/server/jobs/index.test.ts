@@ -67,6 +67,7 @@ vi.mock("../outbox/jobs.ts", () => ({ outboxJobs: mocks.outboxJobs }));
 vi.mock("../../plugin-runtime/db.ts", () => ({
 	pluginDbJobs: mocks.pluginDbJobs,
 }));
+vi.mock("../rules/instance.ts", () => ({ instanceRulesDeps: "rules-deps" }));
 vi.mock("../rules/jobs.ts", () => ({
 	rulesJobs: mocks.rulesJobs,
 	registerRuleHandlers: mocks.registerRuleHandlers,
@@ -298,26 +299,13 @@ describe("stopJobs", () => {
 	});
 });
 
-describe("the rules' dependencies", () => {
-	it("are read from the instance when a rule job runs: its database, hooks and queue", async () => {
+describe("the rules' jobs", () => {
+	it("get the instance's dependencies, and the outbox handler its queue, when they run", async () => {
 		await startJobs(config("all"), { log });
-		const [get] = mocks.rulesJobs.mock.calls.at(-1) as unknown as [
-			() => Record<string, unknown>,
-		];
-		const deps = get();
-		expect(deps).toMatchObject({
-			database: "app-pool",
-			hooks: "core-hooks",
-			jobs: mocks.jobs,
-		});
-		expect(deps.log).toBeDefined();
-		// The outbox handler takes the queue the same way, when it runs.
+		expect(mocks.rulesJobs).toHaveBeenLastCalledWith("rules-deps");
 		const [lazyJobs] = mocks.registerRuleHandlers.mock.calls.at(
 			-1,
 		) as unknown as [() => unknown];
 		expect(lazyJobs()).toBe(mocks.jobs);
-		expect(deps.clock).toBeTypeOf("function");
-		expect((deps.clock as () => unknown)()).toBeInstanceOf(Temporal.Instant);
-		expect(deps.zone).toBeTypeOf("function");
 	});
 });

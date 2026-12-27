@@ -13,6 +13,7 @@ import {
 	protocolAttachment,
 	protocolExport,
 	protocolTag,
+	ruleOccurrence,
 	ruleRun,
 } from "./protocol.ts";
 import { storedFile } from "./stored-file.ts";
@@ -244,6 +245,22 @@ describe("attachments, exports and rule runs", () => {
 		).rejects.toThrow(/protocol_export_template_version/);
 	});
 
+	it("keeps an occasion of a rule once per key, with a result exactly when it ran", async () => {
+		const reported = await newProtocol("bm-2027-01-04");
+		const add = (key: string, firedAt: string | null, result: string | null) =>
+			// raw-sql: rows the constraints must judge, written past the schema's types.
+			database.sql`INSERT INTO rule_occurrence (rule, protocol_id, trigger, key, occurred_at, fired_at, result) VALUES ('lock', ${reported}, 'example:quorum/reached', ${key}, now(), ${firedAt}, ${result}::jsonb)`;
+		await add("first", null, null);
+		await add("second", "2027-01-04T10:00:00Z", "{}");
+		await expect(add("first", null, null)).rejects.toThrow(
+			/rule_occurrence_protocol_rule_key/,
+		);
+		await expect(add("", null, null)).rejects.toThrow(/rule_occurrence_key/);
+		await expect(add("third", null, "{}")).rejects.toThrow(
+			/rule_occurrence_result/,
+		);
+	});
+
 	it("fires a rule once per protocol", async () => {
 		const fired = await newProtocol("bm-2027-01-03");
 		await database.sql`
@@ -303,6 +320,7 @@ describe("the protocol schema", () => {
 			protocolAttachment,
 			protocolExport,
 			protocolTag,
+			ruleOccurrence,
 			ruleRun,
 		]) {
 			const toProtocol = getTableConfig(table).foreignKeys.filter(
@@ -324,11 +342,17 @@ describe("the protocol schema", () => {
 
 	it("declares the indexes of the protocol tables", () => {
 		expect(
-			[protocol, agendaItem, protocolAttachment, protocolExport, ruleRun].map(
-				(table) =>
-					getTableConfig(table)
-						.indexes.map((index) => index.config.name)
-						.sort(),
+			[
+				protocol,
+				agendaItem,
+				protocolAttachment,
+				protocolExport,
+				ruleRun,
+				ruleOccurrence,
+			].map((table) =>
+				getTableConfig(table)
+					.indexes.map((index) => index.config.name)
+					.sort(),
 			),
 		).toEqual([
 			["protocol_origin_key", "protocol_type_starts_idx"],
@@ -336,6 +360,7 @@ describe("the protocol schema", () => {
 			["protocol_attachment_name_lower"],
 			["protocol_export_unique"],
 			["rule_run_rule_protocol"],
+			["rule_occurrence_protocol_rule_key"],
 		]);
 	});
 });

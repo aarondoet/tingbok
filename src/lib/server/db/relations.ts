@@ -76,6 +76,7 @@ export const relations = defineRelations(schema, (r) => ({
 		attachments: r.many.protocolAttachment(),
 		exports: r.many.protocolExport(),
 		ruleRuns: r.many.ruleRun(),
+		ruleOccurrences: r.many.ruleOccurrence(),
 	},
 	agendaItem: {
 		protocol: r.one.protocol({
@@ -119,6 +120,13 @@ export const relations = defineRelations(schema, (r) => ({
 		file: r.one.storedFile({
 			from: r.pluginFile.fileId,
 			to: r.storedFile.id,
+			optional: false,
+		}),
+	},
+	ruleOccurrence: {
+		protocol: r.one.protocol({
+			from: r.ruleOccurrence.protocolId,
+			to: r.protocol.id,
 			optional: false,
 		}),
 	},

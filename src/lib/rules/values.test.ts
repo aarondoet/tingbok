@@ -35,6 +35,14 @@ describe("stored rules", () => {
 		).toBe(false);
 	});
 
+	it("accepts a plugin's trigger with its config", () => {
+		const trigger = { kind: "example:quorum/reached", config: { least: 5 } };
+		expect(v.parse(StoredRule, { ...rule, trigger }).trigger).toEqual(trigger);
+		expect(ruleRowsOf([{ ...rule, trigger }])).toMatchObject([
+			{ kind: trigger.kind, triggerConfig: { least: 5 } },
+		]);
+	});
+
 	it("refuses an unknown trigger kind and a missing identifier", () => {
 		expect(
 			v.safeParse(StoredRule, {
@@ -73,6 +81,7 @@ describe("rule rows", () => {
 				id: "r1",
 				enabled: true,
 				kind: "before-start",
+				triggerConfig: {},
 				minutes: 15,
 				action: "core/lock-agenda",
 				config: {},

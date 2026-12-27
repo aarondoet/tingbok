@@ -4,13 +4,16 @@
  */
 import * as v from "valibot";
 import { Temporal } from "#lib/time/temporal.ts";
-import { StoredRule, type TriggerKind } from "./values.ts";
+import { StoredRule } from "./values.ts";
 
 /** One rule as a form row: its offset is shown in whole minutes. */
 export type RuleRowData = {
 	id: string;
 	enabled: boolean;
-	kind: TriggerKind;
+	/** One of core's triggers or the id of a plugin's. */
+	kind: string;
+	/** The config of a plugin's trigger as stored; the editor shows the trigger's own fields for it. */
+	triggerConfig: Record<string, unknown>;
 	minutes: number;
 	action: string;
 	/** The action's config as stored; the editor shows the action's own fields for it. */
@@ -33,6 +36,7 @@ export function ruleRowsOf(raw: unknown): RuleRowData[] {
 				id: rule.id,
 				enabled: rule.enabled,
 				kind: rule.trigger.kind,
+				triggerConfig: rule.trigger.config ?? {},
 				minutes:
 					offset === undefined
 						? 0

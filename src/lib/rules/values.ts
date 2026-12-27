@@ -5,7 +5,7 @@
 import * as v from "valibot";
 import { Temporal } from "#lib/time/temporal.ts";
 
-/** When a rule fires, relative to its protocol. */
+/** Core's triggers: when a rule fires, relative to its protocol. Plugins add their own (`catalogue.ts`). */
 export const TRIGGER_KINDS = [
 	"before-start",
 	"after-start",
@@ -15,11 +15,13 @@ export const TRIGGER_KINDS = [
 ] as const;
 export type TriggerKind = (typeof TRIGGER_KINDS)[number];
 
-/** The kinds measured from the protocol's start; they need a start time. */
-export const START_TRIGGERS: readonly TriggerKind[] = [
-	"before-start",
-	"after-start",
-];
+/** Whether a rule's trigger is one of core's; any other is the id of a plugin's trigger. */
+export function isCoreTrigger(kind: string): kind is TriggerKind {
+	return (TRIGGER_KINDS as readonly string[]).includes(kind);
+}
+
+/** The id of a plugin's trigger: `<namespace>:<plugin>/<name>`. */
+const PLUGIN_TRIGGER = /^[a-z0-9-]+:[a-z0-9-]+\/[a-z0-9-]+$/;
 
 /** The longest offset the editor accepts, in minutes (about 69 days). */
 export const OFFSET_MINUTES_MAX = 100_000;
@@ -29,9 +31,19 @@ export function offsetOfMinutes(minutes: number): string {
 	return Temporal.Duration.from({ minutes }).toString();
 }
 
-/** A stored rule's trigger: the kind and an optional non-negative offset (an ISO duration). */
+/**
+ * A stored rule's trigger: one of core's kinds or the id of a plugin's trigger, an optional non-negative offset (an
+ * ISO duration), and for a plugin's trigger its config, which is checked against the trigger's own schema.
+ */
 export const StoredTrigger = v.object({
-	kind: v.picklist(TRIGGER_KINDS),
+	kind: v.pipe(
+		v.string(),
+		v.check(
+			(kind) => isCoreTrigger(kind) || PLUGIN_TRIGGER.test(kind),
+			"the trigger must be one of core's or a plugin's id",
+		),
+	),
+	config: v.optional(v.record(v.string(), v.unknown())),
 	offset: v.optional(
 		v.pipe(
 			v.string(),

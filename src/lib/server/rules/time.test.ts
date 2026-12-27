@@ -168,6 +168,15 @@ describe("fireInstant", () => {
 		).toBe("2027-03-01T09:05:00Z");
 	});
 
+	it("measures a plugin's trigger from the occasion, and has no instant without one", () => {
+		const trigger = { kind: "example:quorum/reached", offset: "PT5M" };
+		const occurredAt = Temporal.Instant.from("2027-03-01T10:00:00Z");
+		expect(fireInstant(trigger, facts({ occurredAt }))?.toString()).toBe(
+			"2027-03-01T10:05:00Z",
+		);
+		expect(fireInstant(trigger, facts())).toBeUndefined();
+	});
+
 	it("throws on an offset that is not an ISO duration (the stored schema prevents it)", () => {
 		expect(() =>
 			fireInstant({ kind: "before-start", offset: "soon" }, facts()),
