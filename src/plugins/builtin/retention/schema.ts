@@ -17,7 +17,7 @@ import type { PolicyStatus, RunCounts } from "./types.ts";
  *
  * `policy` holds the rules: an age per dataset, optionally for one meeting type and one protocol status.
  * `mark` holds the records that a run found due (`marked`) and the ones an administrator keeps (`exempt`).
- * `hold` holds the protocols under a legal hold. `run` is the run log; at most one run is unfinished, and the
+ * `hold` holds the protocols under a legal hold, one row for the administrators and one per plugin. `run` is the run log; at most one run is unfinished, and the
  * instance that works on it holds a lease, which another instance may take over once it has ended.
  */
 
@@ -59,13 +59,19 @@ export const mark = retentionSchema.table(
 	],
 );
 
-export const hold = retentionSchema.table("hold", {
-	protocolId: text("protocol_id").primaryKey(),
-	reason: text("reason").notNull(),
-	/** The administrator who set it. */
-	createdBy: text("created_by"),
-	createdAt: instantTz("created_at").notNull(),
-});
+export const hold = retentionSchema.table(
+	"hold",
+	{
+		protocolId: text("protocol_id").notNull(),
+		/** The plugin whose hold it is; empty for one of an administrator. */
+		pluginId: text("plugin_id").notNull().default(""),
+		reason: text("reason").notNull(),
+		/** The user who set it. */
+		createdBy: text("created_by"),
+		createdAt: instantTz("created_at").notNull(),
+	},
+	(table) => [primaryKey({ columns: [table.protocolId, table.pluginId] })],
+);
 
 export const run = retentionSchema.table(
 	"run",

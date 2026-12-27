@@ -46,19 +46,17 @@ it("provisions the plugin once when both instances ask at the same time", async 
 
 it("relays each plugin event to the core outbox once, across both instances", async () => {
 	await call(a!.url, "op=emit&id=fixture:multi&name=fixture:multi.ping&n=40");
-	const [onA, onB] = await Promise.all([
-		call<{ relayed: number }>(a!.url, "op=relay"),
-		call<{ relayed: number }>(b!.url, "op=relay"),
-	]);
-	// The relay counts every plugin's events, and the search plugin adds one of its own some seconds after the
-	// start. That each event of this plugin arrived once is what the outbox shows.
-	expect(onA.relayed + onB.relayed).toBeGreaterThanOrEqual(40);
+	// The signal of the commit starts a relay of its own, which may be done before these two or still at work.
+	await Promise.all([call(a!.url, "op=relay"), call(b!.url, "op=relay")]);
+	const left = async () => {
+		const [row] = await database.sql`
+			SELECT count(*)::int AS n FROM "plugin_fixture_multi"."_outbox"`;
+		return row!.n as number;
+	};
+	await until(async () => (await left()) === 0);
 	const [row] = await database.sql`
 		SELECT count(*)::int AS n FROM event_outbox WHERE name = 'fixture:multi.ping'`;
 	expect(row!.n).toBe(40);
-	const [left] = await database.sql`
-		SELECT count(*)::int AS n FROM "plugin_fixture_multi"."_outbox"`;
-	expect(left!.n).toBe(0);
 });
 
 it("delivers a plugin event to its subscriber once across both instances", async () => {

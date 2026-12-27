@@ -12,13 +12,28 @@
 			"setHold": "builtin:retention.manage"
 		},
 		"components": {},
-		"events": {},
+		"events": {
+			"hold.lifted": "event",
+			"hold.set": "event",
+			"records.purged": "event"
+		},
 		"exports": {
 			"client": {},
-			"server": {}
+			"server": {
+				"holdLift": "(protocolId: string) => Promise<{ lifted: boolean; }>",
+				"holdSet": "(input: { protocolId: string; reason: string; }) => Promise<{ held: boolean; }>",
+				"isHeld": "(protocolId: string) => Promise<boolean>"
+			}
 		},
 		"frontmatter": {},
-		"hookPoints": {},
+		"hookPoints": {
+			"record.before-purge": {
+				"modes": [
+					"before"
+				],
+				"name": "record.before-purge"
+			}
+		},
 		"permissions": {
 			"builtin:retention.manage": {
 				"rule": {
@@ -46,5 +61,5 @@
 		"syntax": {}
 	},
 	"id": "builtin:retention",
-	"version": "0.3.0"
+	"version": "0.4.0"
 }

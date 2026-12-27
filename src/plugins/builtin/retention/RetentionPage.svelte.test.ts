@@ -377,6 +377,37 @@ describe("the marks", () => {
 			.toBeVisible();
 	});
 
+	it("say why a plugin keeps one, in the list and in the runs", async () => {
+		const { screen } = await open({
+			marks: { marks: [{ ...MARK, keptBecause: "Tax audit" }], more: false },
+			overview: {
+				...OVERVIEW,
+				runs: [
+					{
+						...RUN,
+						counts: {
+							"core/protocols": {
+								marked: 0,
+								purged: 0,
+								released: 0,
+								failed: 0,
+								kept: 1,
+							},
+						},
+					},
+				],
+			},
+		});
+		await expect
+			.element(screen.getByText("Kept by a plugin: Tax audit"))
+			.toBeVisible();
+		await shows(
+			screen.getByRole("table", { name: "Runs" }),
+			/Protocols: a plugin kept/,
+		); // The sample messages show the text of a plural as it is written.
+		await expectNoAxeViolations(screen.container);
+	});
+
 	it("say why a change was refused, and when a call fails", async () => {
 		const { screen, answers } = await open({
 			setExempt: { refused: "not-found" },
@@ -526,6 +557,28 @@ describe("the legal holds", () => {
 		await lift.click();
 		await confirm.click();
 		await alert(screen, GENERIC);
+	});
+
+	it("name the plugin whose hold it is, and lift that one only", async () => {
+		const { screen, named } = await open({
+			overview: {
+				...OVERVIEW,
+				holds: [HOLD, { ...HOLD, pluginId: "example:archive", reason: "Tax" }],
+			},
+		});
+		const holds = screen.getByRole("table", { name: "Legal holds" });
+		await shows(holds, /example:archive, .*2026/);
+		await screen
+			.getByRole("button", {
+				name: `Lift the hold of example:archive on ${HOLD.title}`,
+			})
+			.click();
+		await screen
+			.getByRole("button", { name: "Lift hold", exact: true })
+			.click();
+		await expect
+			.poll(() => named("liftHold"))
+			.toEqual([{ protocolId: "p-1", pluginId: "example:archive" }]);
 	});
 
 	it("say why setting one was refused", async () => {

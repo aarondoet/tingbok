@@ -1,0 +1,67 @@
+{
+	"type": "diff",
+	"version": "10",
+	"dialect": "postgres",
+	"id": "7e402461-535b-4afe-ab0b-6a8b2f0438ca",
+	"prevIds": ["3287217a-b4a8-4a81-9a5b-5105131c619c"],
+	"footprints": [
+		{
+			"statementType": "add_column",
+			"statementTarget": [
+				"column",
+				"plugin_builtin_retention",
+				"hold",
+				"plugin_id"
+			],
+			"writes": [
+				"s|col|plugin_builtin_retention.hold.plugin_id",
+				"n|col|plugin_builtin_retention.hold.plugin_id",
+				"e|col|plugin_builtin_retention.hold.plugin_id"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_retention.hold",
+				"n|sch|plugin_builtin_retention"
+			]
+		},
+		{
+			"statementType": "alter_pk",
+			"statementTarget": ["table", "plugin_builtin_retention", "hold"],
+			"writes": ["s|pk|plugin_builtin_retention.hold"],
+			"reads": [
+				"n|tbl|plugin_builtin_retention.hold",
+				"n|sch|plugin_builtin_retention",
+				"n|col|plugin_builtin_retention.hold.protocol_id",
+				"n|col|plugin_builtin_retention.hold.plugin_id"
+			],
+			"sharedWrites": [
+				"e|uniqueness|plugin_builtin_retention.hold.protocol_id"
+			],
+			"sqlHash": "31fa4541ac7227f2"
+		}
+	],
+	"deltas": [
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_retention",
+				"table": "hold",
+				"name": "plugin_id",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "''",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "alter",
+			"key": "pks\u0000[\"plugin_builtin_retention\",\"hold\",\"hold_pkey\"]",
+			"set": {
+				"columns": ["protocol_id", "plugin_id"]
+			}
+		}
+	]
+}

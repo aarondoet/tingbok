@@ -6,7 +6,8 @@ import { PUBLIC_URL } from "./session.ts";
 
 /*
  * `builtin:retention` on two instances that are asked for a run at the same moment: one of them works, the other
- * leaves it to the first. Every record is marked once and purged once, and no two runs overlap.
+ * leaves it to the first. Every record is marked once, purged once and reported to other plugins once, and no two
+ * runs overlap.
  */
 const database = await useTestDatabase();
 const [a, b] = await startInstances(2, database, {
@@ -84,6 +85,20 @@ it("marks and purges every record once when two instances run at the same time",
 	const deleted = await database.sql`
 		SELECT count(*)::int AS n FROM audit_log WHERE action = 'core:protocol.deleted'`;
 	expect(deleted[0]!.n).toBe(COUNT);
+
+	// A relay moves the events of the plugin into the outbox of the app shortly after each purge.
+	await until(async () => {
+		const [row] = await database.sql`
+			SELECT count(*)::int AS n FROM plugin_builtin_retention._outbox`;
+		return row!.n === 0;
+	});
+	const events = await database.sql`
+		SELECT payload FROM event_outbox WHERE name = 'builtin:retention/records.purged'`;
+	const reported = events.flatMap(
+		({ payload }) => (payload as { recordIds: string[] }).recordIds,
+	);
+	expect(reported).toHaveLength(COUNT);
+	expect(new Set(reported).size).toBe(COUNT);
 
 	const overlapping = await database.sql`
 		SELECT 1 FROM plugin_builtin_retention.run x

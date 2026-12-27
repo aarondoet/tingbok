@@ -12,6 +12,7 @@ import type {} from "../../../../src/plugins/builtin/meetings/types.js";
 import type {} from "../../../../src/plugins/builtin/motions/types.js";
 import type {} from "../../../../src/plugins/builtin/people/types.js";
 import type {} from "../../../../src/plugins/builtin/printer/types.js";
+import type {} from "../../../../src/plugins/builtin/retention/types.js";
 import type {} from "../../../../src/plugins/builtin/todos/types.js";
 
 /** Minutes from another system; `key` is its name for the meeting. */
@@ -91,6 +92,11 @@ export default defineServer({
 		hooks.after("builtin:meetings/meeting.planned", () => {});
 		hooks.after("builtin:meetings/meeting.moved", () => {});
 		hooks.after("builtin:meetings/meeting.cancelled", () => {});
+		// Old records may go; the plugin only hears what is held and purged.
+		hooks.before("builtin:retention/record.before-purge", () => undefined);
+		hooks.after("builtin:retention/records.purged", () => {});
+		hooks.after("builtin:retention/hold.set", () => {});
+		hooks.after("builtin:retention/hold.lifted", () => {});
 		// Nobody is kept from being merged or forgotten.
 		hooks.collect("builtin:people/person.before-merge", () => undefined);
 		hooks.collect("builtin:people/person.before-forget", () => undefined);
@@ -315,6 +321,17 @@ export default defineServer({
 				)?.at(0),
 			minutesOf: async (protocolId: string) =>
 				(await plugins.get("builtin:meetings")?.approvalOf(protocolId))?.state,
+			/** Keeps a protocol from being deleted while the plugin needs it, and lets it go again. */
+			keep: (protocolId: string) =>
+				asSystem(async () => {
+					const retention = plugins.get("builtin:retention");
+					await retention?.holdSet({ protocolId, reason: "Shown elsewhere." });
+					return retention?.isHeld(protocolId);
+				}),
+			letGo: (protocolId: string) =>
+				asSystem(async () =>
+					plugins.get("builtin:retention")?.holdLift(protocolId),
+				),
 			/** Marks a todo as done, outside of its protocol. */
 			finish: async (todoId: string) =>
 				plugins.get("builtin:todos")?.setStatus(todoId, "resolved"),

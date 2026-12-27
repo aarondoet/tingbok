@@ -13,6 +13,7 @@ import { and, asc, count, desc, eq, gt, inArray, or } from "drizzle-orm";
 import { EXEMPT, type ExemptReason } from "./decisions.ts";
 import { hold, mark, policy, run } from "./schema.ts";
 import {
+	type HoldChanged,
 	type Policy,
 	POLICY_STATUSES,
 	PROTOCOLS,
@@ -25,6 +26,15 @@ const SHOWN_RUNS = 20;
 export const MARKS_PAGE = 50;
 
 type Audit = ServerContext["audit"];
+/** Reports that a hold was set or lifted, in the transaction of the change. */
+type Emit = (tx: PluginDb, event: HoldChanged) => Promise<void>;
+/** What changing a hold writes beside its row. */
+export type HoldPorts = { audit: Audit; emit: Emit };
+
+const changeOf = (protocolId: string, pluginId: string): HoldChanged => ({
+	protocolId,
+	...(pluginId === "" ? {} : { pluginId }),
+});
 
 /** A change that was refused, by a code the page has a text for. */
 export type Refusal =
@@ -267,19 +277,22 @@ export function listHolds(db: PluginDb): Promise<(typeof hold.$inferSelect)[]> {
 	return db
 		.select()
 		.from(hold)
-		.orderBy(desc(hold.createdAt), asc(hold.protocolId));
+		.orderBy(desc(hold.createdAt), asc(hold.protocolId), asc(hold.pluginId));
 }
 
 export async function setHold(
 	tx: PluginDb,
-	audit: Audit,
+	{ audit, emit }: HoldPorts,
 	{
 		protocolId,
+		pluginId = "",
 		reason,
 		at,
 		createdBy,
 	}: {
 		protocolId: string;
+		/** The plugin that sets a hold of its own; absent for an administrator. */
+		pluginId?: string;
 		reason: string;
 		at: Temporal.Instant;
 		/** The user who sets it. */
@@ -288,7 +301,13 @@ export async function setHold(
 ): Promise<Refusal | undefined> {
 	const added = await tx
 		.insert(hold)
-		.values({ protocolId, reason, createdBy: createdBy ?? null, createdAt: at })
+		.values({
+			protocolId,
+			pluginId,
+			reason,
+			createdBy: createdBy ?? null,
+			createdAt: at,
+		})
 		.onConflictDoNothing()
 		.returning({ protocolId: hold.protocolId });
 	if (added.length === 0) return "already-held";
@@ -305,26 +324,31 @@ export async function setHold(
 	await audit.write(tx, {
 		action: "hold.set",
 		subject: protocolId,
-		data: { reason },
+		data: { reason, ...(pluginId === "" ? {} : { plugin: pluginId }) },
 	});
+	await emit(tx, changeOf(protocolId, pluginId));
 	return undefined;
 }
 
 export async function liftHold(
 	tx: PluginDb,
-	audit: Audit,
-	{ protocolId }: { protocolId: string },
+	{ audit, emit }: HoldPorts,
+	{ protocolId, pluginId = "" }: { protocolId: string; pluginId?: string },
 ): Promise<Refusal | undefined> {
 	const [lifted] = await tx
 		.delete(hold)
-		.where(eq(hold.protocolId, protocolId))
+		.where(and(eq(hold.protocolId, protocolId), eq(hold.pluginId, pluginId)))
 		.returning({ reason: hold.reason });
 	if (lifted === undefined) return "not-found";
 	await audit.write(tx, {
 		action: "hold.lifted",
 		subject: protocolId,
-		data: { reason: lifted.reason },
+		data: {
+			reason: lifted.reason,
+			...(pluginId === "" ? {} : { plugin: pluginId }),
+		},
 	});
+	await emit(tx, changeOf(protocolId, pluginId));
 	return undefined;
 }
 
