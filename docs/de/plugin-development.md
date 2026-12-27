@@ -431,6 +431,7 @@ Solange dein Plugin ausgeschaltet ist, warten Regeln mit einem seiner Auslöser 
 - Mit `builtin:people` liest und änderst du Personen, Gruppen und Mitgliedschaften, mit den Rechten dessen, für den dein Code handelt: Lesen braucht `builtin:people.read`, Ändern `builtin:people.manage`. Handler von `builtin:people/person.before-archive`, `person.before-merge` und `person.before-forget` geben einen Grund zurück, um zu widersprechen; ein Admin kann mit eigener Begründung fortfahren, eine Aufbewahrungsregel behält die Person. Die Slots `builtin:people/person.card` (auch für Lesende sichtbar) und `builtin:people/people-group.card` ergänzen die Karten, `person.resolve-extra` ergänzt Abzeichen. `registerField` fügt ein Feld hinzu, siehe unten.
 - `builtin:people` zeigt außerdem, ob eine Person oder Gruppe Erinnerungen möchte (`reminders`).
 - `builtin:mail` versendet mit `sendMail` E-Mails, wenn der Versand laut `isConfigured()` eingerichtet ist. Ein Handler von `builtin:mail/mail.before-queue` sieht jede neue Mail mit dem Plugin, das sie sendet, und ändert Empfänger, Kopien, Antwortadresse, Text und Dateien oder lehnt sie ab. `registerTransport` ergänzt einen Versandweg und `registerRecipientType` eine Art von Empfängern, siehe unten.
+- `builtin:printer` druckt ein Protokoll oder einen Block (`printDocument`) oder ein beliebiges PDF von dir (`printPdf`), für denjenigen, für den dein Code handelt, oder als System für niemanden; `jobStatus` sagt, wie es um den Auftrag steht. Ein Handler von `builtin:printer/job.before-queue` sieht jeden neuen Auftrag mit dem Plugin, das druckt, und ändert Namen, Optionen und Dokument oder lehnt ihn ab. Die Ereignisse `builtin:printer/job.completed` und `job.failed` melden sein Ende. `registerTransport` ergänzt einen Weg zu Druckern, siehe unten.
 
 ### Ein Feld für Personen
 
@@ -487,6 +488,31 @@ mail?.registerRecipientType({
 - Dein Plugin hat seine eigenen Einstellungen, auch die Absenderadresse, und deklariert die Hosts, die es anspricht.
 - Eine Art von Empfängern erscheint in den Einstellungen einer Sitzungsart und in den Regeln für E-Mails. `value` ist die Bezeichnung eines Textes, nach dem dort gefragt wird; lass es weg, wenn du keinen brauchst. Antworte mit Personen (`personId`) oder Adressen.
 - `resolve` läuft, wenn die Mails geschrieben werden. Bei einem Fehler bekommen die anderen Empfänger ihre Mail, und deine werden erneut versucht.
+
+### Ein Weg zu Druckern
+
+Drucker werden über IPP angesprochen. Für jeden anderen Weg, etwa einen Druckdienst im Web, registriere eine Verbindung in deinem Setup und noch einmal, wenn `builtin:printer` später aktiviert wird:
+
+```ts
+ctx.plugins.get("builtin:printer")?.registerTransport({
+	id: "api",
+	label: m.print_service,
+	address: m.printer_number,
+	send: async ({ jobId, address, jobName, options, document }) => {
+		const job = await postToService(/* … */);
+		return { state: "printing", handle: job.id };
+	},
+	status: async ({ handle }) => progressOf(await askService(handle)),
+	test: async (address) => (await printerAt(address))?.state,
+});
+```
+
+- Ein Admin wählt die Verbindung für jeden Drucker. `address` ist die Bezeichnung eines Textes, nach dem die Einstellungen dabei fragen; lass es weg, wenn du keinen brauchst.
+- `send` sagt, was aus dem Auftrag wurde: `printing` mit einem `handle`, der ihn benennt, ein Endzustand (`completed`, `aborted`, `canceled`), `refused` mit einem Grund oder `unreachable` mit einem Grund, wenn nichts an den Drucker ging. Nur bei `unreachable` wird es erneut versucht, insgesamt sechsmal.
+- Wirft `send` einen Fehler, weiß niemand, ob gedruckt wurde. Der Auftrag endet als unbekannt und wird nie von selbst noch einmal gesendet. Fange deshalb ab, was vor dem Senden schiefging, und antworte `unreachable`.
+- `status` wird alle 30 Sekunden gefragt, höchstens einen Tag lang. Ein Dienst, den man nicht fragen kann, antwortet schon in `send` mit `completed`, sobald er den Auftrag übernommen hat.
+- Die Gründe stehen in der Auftragsliste; lass Geheimnisse darin weg.
+- Solange dein Plugin ausgeschaltet ist, werden seine Drucker nicht angeboten, und wartende Aufträge werden erneut versucht und schlagen dann fehl. Sie gehen nie an einen anderen Drucker.
 
 ### Andere dein Plugin ergänzen lassen
 

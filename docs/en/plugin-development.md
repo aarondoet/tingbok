@@ -431,6 +431,7 @@ While your plugin is switched off, rules with one of its triggers or actions wai
 - `builtin:people` lets you read and change people, groups and memberships, for whoever your code acts for: reading needs `builtin:people.read`, changing `builtin:people.manage`. Handlers of `builtin:people/person.before-archive`, `person.before-merge` and `person.before-forget` return a reason to object; an admin can go on with a reason of their own, a retention rule keeps the person. The slots `builtin:people/person.card` (readers see it too) and `builtin:people/people-group.card` add to the cards, and `person.resolve-extra` adds badges. `registerField` adds a field, see below.
 - `builtin:people` also shows whether a person or group wants reminders (`reminders`).
 - `builtin:mail` sends mail with `sendMail`, when `isConfigured()` says that mail is set up. A handler of `builtin:mail/mail.before-queue` sees each new mail with the plugin that sends it, and changes its recipients, copies, answer address, text and files, or refuses it. `registerTransport` adds a way to send mail and `registerRecipientType` a kind of recipients, see below.
+- `builtin:printer` prints a protocol or a block (`printDocument`) or any PDF of yours (`printPdf`), for whoever your code acts for or, as the system, for nobody; `jobStatus` says where the job stands. A handler of `builtin:printer/job.before-queue` sees each new job with the plugin that prints it, and changes its name, options and document or refuses it. The events `builtin:printer/job.completed` and `job.failed` report its end. `registerTransport` adds a way to reach printers, see below.
 
 ### A field on people
 
@@ -487,6 +488,31 @@ mail?.registerRecipientType({
 - Your plugin has its own settings, the sender's address among them, and declares the hosts it talks to.
 - A kind of recipients appears in the settings of a meeting type and in the rules for mail. `value` is the label of a text they ask for; leave it out when you need none. Answer with people (`personId`) or addresses.
 - `resolve` runs when the mails are written. When it throws, the other recipients get their mail and yours are tried again.
+
+### A way to reach printers
+
+Printers are reached with IPP. For any other way, such as a print service on the web, register a transport in your setup, and again when `builtin:printer` is enabled later:
+
+```ts
+ctx.plugins.get("builtin:printer")?.registerTransport({
+	id: "api",
+	label: m.print_service,
+	address: m.printer_number,
+	send: async ({ jobId, address, jobName, options, document }) => {
+		const job = await postToService(/* … */);
+		return { state: "printing", handle: job.id };
+	},
+	status: async ({ handle }) => progressOf(await askService(handle)),
+	test: async (address) => (await printerAt(address))?.state,
+});
+```
+
+- An admin chooses the connection of each printer. `address` is the label of a text the settings ask for with it; leave it out when you need none.
+- `send` says what became of the job: `printing` with a `handle` that names it, a final state (`completed`, `aborted`, `canceled`), `refused` with a reason, or `unreachable` with a reason when nothing left for the printer. Only `unreachable` is tried again, six times in all.
+- When `send` throws, nobody knows whether the job was printed. It ends as unknown and is never sent again by itself, so catch what happened before the job left and answer `unreachable`.
+- `status` is asked every 30 seconds, for a day at most. A service that cannot be asked answers `completed` in `send`, once it has taken over the job.
+- People see the reasons in their job list, so leave secrets out of them.
+- While your plugin is off, its printers are not offered, and waiting jobs are tried again and then fail. They never go to another printer.
 
 ### Letting others add to your plugin
 
