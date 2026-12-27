@@ -1078,7 +1078,7 @@ export default defineServer({
 				),
 				...(belowQuorum.length === 0 ? {} : { belowQuorum }),
 			};
-			return { ...all, motions };
+			return { ...all, data: motions };
 		});
 
 		// `proposers` is this plugin's field: its names are those of people, never of groups.

@@ -48,9 +48,11 @@ const people = [
 
 const context = (proposerGroup: boolean, registered = true) =>
 	({
-		motions: {
-			type: { proposerGroup },
-			...(registered ? { people } : {}),
+		data: {
+			"builtin:motions": {
+				type: { proposerGroup },
+				...(registered ? { people } : {}),
+			},
 		},
 	}) as unknown as RuleContext;
 
@@ -76,7 +78,9 @@ describe("outside the proposer group", () => {
 		expect(
 			outsideProposerGroup(tree(motion("status: accepted")), context(true)),
 		).toEqual([]);
-		expect(outsideProposerGroup(tree(text), {} as RuleContext)).toEqual([]);
+		expect(
+			outsideProposerGroup(tree(text), { data: {} } as unknown as RuleContext),
+		).toEqual([]);
 	});
 });
 
@@ -128,7 +132,11 @@ describe("blocks the rules cannot read", () => {
 describe("votes below the quorum", () => {
 	const quorate = (below: string[] | undefined) =>
 		({
-			motions: { ...(below === undefined ? {} : { belowQuorum: below }) },
+			data: {
+				"builtin:motions": {
+					...(below === undefined ? {} : { belowQuorum: below }),
+				},
+			},
 		}) as unknown as RuleContext;
 
 	it("warns about a vote the server found below the quorum", () => {
@@ -149,7 +157,9 @@ describe("votes below the quorum", () => {
 			},
 		]);
 		expect(belowQuorum(tree(text), quorate(undefined))).toEqual([]);
-		expect(belowQuorum(tree(text), {} as RuleContext)).toEqual([]);
+		expect(
+			belowQuorum(tree(text), { data: {} } as unknown as RuleContext),
+		).toEqual([]);
 	});
 });
 
@@ -161,10 +171,12 @@ describe("the casting vote", () => {
 	];
 	const withCategories = (defaultCategory?: string) =>
 		({
-			motions: {
-				categories,
-				type: defaultCategory === undefined ? {} : { defaultCategory },
-				inheritedCategories: { "M-9": "plain" },
+			data: {
+				"builtin:motions": {
+					categories,
+					type: defaultCategory === undefined ? {} : { defaultCategory },
+					inheritedCategories: { "M-9": "plain" },
+				},
 			},
 		}) as unknown as RuleContext;
 	const messages = (text: string, ctx = withCategories("chair")) =>
@@ -222,7 +234,9 @@ describe("the casting vote", () => {
 			messages(motion("id: M-1\nvotes: 3/2/0\ncasting: for"), withCategories()),
 		).toEqual([]);
 		expect(
-			castingVote(tree(motion("casting: for")), {} as RuleContext),
+			castingVote(tree(motion("casting: for")), {
+				data: {},
+			} as unknown as RuleContext),
 		).toEqual([]);
 	});
 });
@@ -230,10 +244,12 @@ describe("the casting vote", () => {
 describe("votes by weight", () => {
 	it("warns where the category counts no weights, and leaves an unknown category to another rule", () => {
 		const ctx = {
-			motions: {
-				categories: [{ key: "plain" }, { key: "shares", weighted: true }],
-				type: { defaultCategory: "plain" },
-				inheritedCategories: {},
+			data: {
+				"builtin:motions": {
+					categories: [{ key: "plain" }, { key: "shares", weighted: true }],
+					type: { defaultCategory: "plain" },
+					inheritedCategories: {},
+				},
 			},
 		} as unknown as RuleContext;
 		const text = [
@@ -254,7 +270,9 @@ describe("votes by weight", () => {
 				found[0]!.anchor!.offsets!.end,
 			),
 		).toContain("id: M-1");
-		expect(weightedVotes(tree(text), {} as RuleContext)).toEqual([]);
+		expect(
+			weightedVotes(tree(text), { data: {} } as unknown as RuleContext),
+		).toEqual([]);
 	});
 });
 
@@ -274,12 +292,14 @@ describe("the rules inside the lint", () => {
 					attachments: [],
 					...(given
 						? {
-								motions: {
-									categories: [],
-									type: { majorityPlaceholder: false, proposerGroup: true },
-									available: { present: false, members: false },
-									inheritedCategories: {},
-									people,
+								data: {
+									"builtin:motions": {
+										categories: [],
+										type: { majorityPlaceholder: false, proposerGroup: true },
+										available: { present: false, members: false },
+										inheritedCategories: {},
+										people,
+									},
 								},
 							}
 						: {}),

@@ -6,7 +6,6 @@
  * The tree, context and diagnostic types below are the contract's structural minimum. The
  * document format engine refines them in place; plugins only read them.
  */
-import type { MotionLintData } from "./motions.ts";
 import type { GenericSchema } from "valibot";
 import type { I18nKey } from "../i18n/types.ts";
 import type { Temporal } from "../time/index.ts";
@@ -64,6 +63,26 @@ export interface Context {
 
 export type LintContext = Context;
 
+/**
+ * The lint data of plugins, keyed by plugin ID. A plugin gives its own with its answer to the `lint.occurrences`
+ * point, and augments this interface to type it for its rules and for those of others:
+ *
+ * ```ts
+ * declare module "@tingbok/plugin-sdk" {
+ *   interface PluginLintData {
+ *     "acme:budget": { limit: number };
+ *   }
+ * }
+ * ```
+ */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- augmented by plugins
+export interface PluginLintData {}
+
+/** What the enabled plugins gave the lint of one protocol. A plugin that is off, or gave nothing, has no entry. */
+export type LintData = Readonly<
+	Partial<PluginLintData> & Record<string, unknown>
+>;
+
 export interface RuleContext extends LintContext {
 	protocol: {
 		id: string;
@@ -75,8 +94,8 @@ export interface RuleContext extends LintContext {
 	settings: unknown;
 	/** The people directory: handles and names, with the archived ones marked. */
 	readonly directory: readonly DirectoryEntry[];
-	/** The data about motions, while a plugin of the `motion` block runs. */
-	readonly motions?: MotionLintData;
+	/** What the enabled plugins gave for this protocol, by plugin ID: a rule's own plugin, and any other. */
+	readonly data: LintData;
 }
 
 /** A person of the people directory, as the lint rules and the quick fixes see it. */
@@ -96,13 +115,25 @@ export interface EarlierOccurrence {
 	readonly body?: string;
 }
 
-/** What a plugin answers the `lint.occurrences` point with: its namespace and every ID it knows in it. */
-export interface LintOccurrences {
-	readonly namespace: string;
-	readonly occurrences: readonly EarlierOccurrence[];
-	/** The data of the core rules about motions; only the plugin of the `motion` block gives it. */
-	readonly motions?: MotionLintData;
-}
+/**
+ * What a plugin answers the `lint.occurrences` point with: the IDs it knows in its namespace, data for lint
+ * rules, or both.
+ */
+export type LintOccurrences = (
+	| {
+			readonly namespace: string;
+			/** Every ID the plugin knows in the namespace. */
+			readonly occurrences: readonly EarlierOccurrence[];
+	  }
+	| { readonly namespace?: undefined; readonly occurrences?: undefined }
+) & {
+	/**
+	 * What lint rules and quick fixes read as `ctx.data["<plugin id>"]`. It is sent to the browser of whoever
+	 * edits the protocol, so it is plain JSON and holds only what `actor` may see. The plugin that owns the
+	 * `motion` block gives a `MotionLintData`, which the core rules about motions read.
+	 */
+	readonly data?: unknown;
+};
 
 /** An attachment of the protocol: its name, who may read it, and its media type. */
 export interface AttachmentEntry {
@@ -148,6 +179,8 @@ export interface QuickFixVocabulary {
 	readonly forbiddenAncestors: Readonly<Record<string, readonly string[]>>;
 	/** The defined motion categories. */
 	readonly categories: readonly string[];
+	/** The people who can propose a motion, by handle, or by name for those without one. */
+	readonly proposers: readonly string[];
 }
 
 export interface QuickFixContext extends RuleContext {

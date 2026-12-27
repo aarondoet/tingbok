@@ -64,7 +64,7 @@ export function createQuickFixes(options: QuickFixOptions): QuickFixes {
 		registry,
 		meetingType: lint.meetingType,
 		claims: lint.claims,
-		categories: lint.context.motions?.categories.map((entry) => entry.key),
+		data: lint.context.data,
 	});
 	const context = () =>
 		quickFixContextOf({

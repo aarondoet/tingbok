@@ -177,7 +177,9 @@ export function firedPoints(): Set<string> {
 				: node.expression.getText();
 			const point = node.arguments.find(ts.isStringLiteral)?.text;
 			if (point === undefined) return;
-			if (callee === "runBefore") fired.add(`${point} own`);
+			if (callee === "runBefore" || callee === "answers") {
+				fired.add(`${point} own`);
+			}
 			if (callee === "run") fired.add(`${point} ${modeOf(node)}`);
 			// The policy's deny-only check, and the enablement's event (`live.ts` runs it with its transaction).
 			if (callee === "denies") fired.add(`${point} own`);

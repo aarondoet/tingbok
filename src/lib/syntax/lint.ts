@@ -16,7 +16,7 @@
  *
  * Pure and isomorphic: no I/O, no `Date`, no globals.
  */
-import type { MotionLintData } from "@tingbok/plugin-sdk";
+import type { LintData } from "@tingbok/plugin-sdk";
 import type { Context, Diagnostic, ProtocolTree } from "@tingbok/plugin-sdk";
 import * as v from "valibot";
 import type { GenericSchema } from "valibot";
@@ -100,10 +100,11 @@ export interface SameDate {
 
 /** What the rules may read beyond the text: the locale and time zone, and the data of other tasks. */
 export interface LintContext extends Context {
-	readonly directory: readonly DirectoryEntry[];
+	/** Absent while no plugin provides a people directory; then nobody can be assigned. */
+	readonly directory?: readonly DirectoryEntry[] | undefined;
 	readonly attendees: readonly string[];
-	/** The data of the rules about motions; without it none of them runs. */
-	readonly motions?: MotionLintData;
+	/** The data of lint rules, by the plugin that gave it. */
+	readonly data?: LintData;
 	readonly earlierOccurrences: readonly EarlierOccurrence[];
 	/** The other protocols of the same type the reader may read, for the date-ambiguity rule. */
 	readonly sameDate?: readonly SameDate[];
@@ -383,15 +384,13 @@ function checkBlock(run: Run, nodes: readonly Located[], first: boolean): void {
 				(node as unknown as BlockNode).lang,
 			) as Registration;
 			checkBlockNode(run, node as unknown as BlockNode, registration);
-			if (run.options.context.motions !== undefined) {
-				checkMotion(
-					node as unknown as Located,
-					registration,
-					run.options.context.motions,
-					run.frontMatter,
-					reportTo(run),
-				);
-			}
+			checkMotion(
+				node as unknown as Located,
+				registration,
+				run.options.context.data,
+				run.frontMatter,
+				reportTo(run),
+			);
 		}
 	}
 	for (const node of nodes) {
@@ -445,8 +444,8 @@ function pluginRules(
 			span,
 			locale: context.locale,
 			timeZone: context.timeZone,
-			directory: context.directory,
-			...(context.motions === undefined ? {} : { motions: context.motions }),
+			directory: context.directory ?? [],
+			data: context.data ?? {},
 			rules,
 		}),
 	);
@@ -463,7 +462,7 @@ function pluginRules(
  */
 function checkMention(run: Run, node: Located): void {
 	const name = String(node.name).toLowerCase();
-	const matches = run.options.context.directory.filter(
+	const matches = (run.options.context.directory ?? []).filter(
 		(entry) => entry.name.toLowerCase() === name,
 	);
 	if (matches.length === 0) {

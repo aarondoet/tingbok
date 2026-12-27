@@ -411,6 +411,19 @@ describe("collect hooks", () => {
 		).toEqual([claim("core"), claim("B")]);
 	});
 
+	it("says whose answer each is when the host asks for that", async () => {
+		const { engine } = setup();
+		engine.hooksFor(A).collect("mention.resolve", () => undefined);
+		engine.hooksFor(B).collect("mention.resolve", () => claim("B"));
+		expect(
+			await engine.answers("mention.resolve", {
+				name: "ann",
+				protocolId: "p",
+				typeId: "t",
+			}),
+		).toEqual([{ owner: B, value: claim("B") }]);
+	});
+
 	it("returns an empty list when no handler answers", async () => {
 		const { engine } = setup();
 		engine.hooksFor(A).collect("mention.resolve", () => undefined);

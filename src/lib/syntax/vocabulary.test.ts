@@ -80,10 +80,41 @@ describe("vocabularyOf: protocol keys and dates", () => {
 		expect(vocabulary.categories).toEqual([]);
 	});
 
-	it("takes the categories it is given", () => {
-		expect(
-			vocabularyOf({ registry, categories: ["budget"] }).categories,
-		).toEqual(["budget"]);
+	it("takes the categories and proposers from the plugin that owns the motion block", () => {
+		const motions = {
+			categories: [{ key: "budget" }],
+			type: {},
+			available: {},
+			inheritedCategories: {},
+		};
+		const people = [
+			{ handle: "anna", name: "Anna Lee" },
+			{ name: "Ben Ray" },
+			{ handle: "old", name: "Old", archived: true },
+		];
+		const vocabulary = vocabularyOf({
+			registry,
+			data: { "test:motions": { ...motions, people } },
+		});
+		expect(vocabulary.categories).toEqual(["budget"]);
+		expect(vocabulary.proposers).toEqual(["anna", "Ben Ray"]);
+
+		const nobody = vocabularyOf({
+			registry,
+			data: { "test:motions": motions },
+		});
+		expect(nobody.proposers).toEqual([]);
+		const others = vocabularyOf({ registry, data: { "test:todos": motions } });
+		expect(others.categories).toEqual([]);
+	});
+
+	it("has none without a motion block", () => {
+		const vocabulary = vocabularyOf({
+			registry: createSyntaxRegistry([]),
+			data: { "test:motions": {} },
+		});
+		expect(vocabulary.categories).toEqual([]);
+		expect(vocabulary.proposers).toEqual([]);
 	});
 });
 

@@ -18,6 +18,9 @@ const publishProtocol = vi.hoisted(() => vi.fn(async () => {}));
 const liveSyntaxRegistry = vi.hoisted(() => vi.fn(() => "registry"));
 
 const hookRun = vi.hoisted(() => vi.fn(async () => [[{ name: "anna" }]]));
+const hookAnswers = vi.hoisted(() =>
+	vi.fn(async (): Promise<{ owner: string; value: unknown }[]> => []),
+);
 const lintDirectoryFrom = vi.hoisted(() =>
 	vi.fn(async (run: (point: string, payload: object) => Promise<unknown>) => {
 		await run("lint.directory", {});
@@ -28,7 +31,7 @@ const lintDirectoryFrom = vi.hoisted(() =>
 vi.mock("#lib/plugin-runtime/instance.ts", () => ({
 	registrations,
 	verifyApiToken,
-	hookEngine: { core: { run: hookRun } },
+	hookEngine: { core: { run: hookRun }, answers: hookAnswers },
 }));
 vi.mock("#lib/plugin-runtime/directory.ts", () => ({ lintDirectoryFrom }));
 vi.mock("../ratelimit/index.ts", () => ({ rateLimit }));
@@ -82,12 +85,17 @@ describe("the API wired to the instance", () => {
 		expect(await env.directory()).toEqual([{ name: "anna" }]);
 		expect(hookRun).toHaveBeenCalledWith("lint.directory", {});
 		// So are the IDs that the plugins know, as this reader may see them.
-		hookRun.mockResolvedValueOnce([
-			{ namespace: "T", occurrences: [] },
-		] as never);
+		hookAnswers.mockResolvedValueOnce([
+			{ owner: "builtin:todos", value: { namespace: "T", occurrences: [] } },
+		]);
 		expect(
 			await env.items("p1", { kind: "token", id: "key-1" } as never),
-		).toEqual({ knownNamespaces: ["T"], earlierOccurrences: [], sameDate: [] });
+		).toEqual({
+			data: {},
+			knownNamespaces: ["T"],
+			earlierOccurrences: [],
+			sameDate: [],
+		});
 		// The dates of the other protocols of the type are read for this reader, through the policy.
 		expect(sameDateProtocols).toHaveBeenLastCalledWith(
 			"db",
@@ -95,13 +103,12 @@ describe("the API wired to the instance", () => {
 			{ kind: "token", id: "key-1" },
 			"p1",
 		);
-		expect(hookRun).toHaveBeenLastCalledWith("lint.occurrences", {
+		expect(hookAnswers).toHaveBeenLastCalledWith("lint.occurrences", {
 			protocolId: "p1",
 			actor: { kind: "token", id: "key-1" },
 		});
-		hookRun.mockResolvedValueOnce([] as never);
 		await env.items("p1", { kind: "system" } as never);
-		expect(hookRun).toHaveBeenLastCalledWith("lint.occurrences", {
+		expect(hookAnswers).toHaveBeenLastCalledWith("lint.occurrences", {
 			protocolId: "p1",
 			actor: { kind: "system" },
 		});

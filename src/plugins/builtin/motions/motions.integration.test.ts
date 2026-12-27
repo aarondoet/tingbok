@@ -627,7 +627,7 @@ describe("the lint and the mentions", () => {
 			{
 				namespace: string;
 				occurrences: { id: string }[];
-				motions?: MotionLintData;
+				data?: MotionLintData;
 			}[]
 		>;
 
@@ -639,7 +639,7 @@ describe("the lint and the mentions", () => {
 		expect(own.occurrences.map((entry) => entry.id)).toEqual(
 			expect.arrayContaining(["M-1", "M-20"]),
 		);
-		expect(own.motions).toMatchObject({
+		expect(own.data).toMatchObject({
 			categories: expect.arrayContaining([
 				{
 					key: "present",
@@ -663,7 +663,7 @@ describe("the lint and the mentions", () => {
 		});
 		const unknown = await lint("p-never");
 		expect(
-			unknown.find((answer) => answer.namespace === "M")!.motions,
+			unknown.find((answer) => answer.namespace === "M")!.data,
 		).toBeUndefined();
 	});
 
@@ -1073,10 +1073,10 @@ describe("the group that may propose", () => {
 		const answers = (await host.hooks.run(
 			"lint.occurrences" as never,
 			{ protocolId: "p-11", actor: ADMIN } as never,
-		)) as unknown as { namespace: string; motions?: MotionLintData }[];
-		const { motions } = answers.find((answer) => answer.namespace === "M")!;
-		expect(motions!.type.proposerGroup).toBe(true);
-		expect(motions!.people).toContainEqual(
+		)) as unknown as { namespace: string; data?: MotionLintData }[];
+		const { data } = answers.find((answer) => answer.namespace === "M")!;
+		expect(data!.type.proposerGroup).toBe(true);
+		expect(data!.people).toContainEqual(
 			expect.objectContaining({ handle: "anna", inProposerGroup: true }),
 		);
 		await expect(
@@ -1425,8 +1425,8 @@ describe("weights, proxies and the time of a vote", () => {
 			const answers = (await host.hooks.run(
 				"lint.occurrences" as never,
 				{ protocolId, actor } as never,
-			)) as unknown as { namespace: string; motions?: MotionLintData }[];
-			return answers.find((answer) => answer.namespace === "M")!.motions!;
+			)) as unknown as { namespace: string; data?: MotionLintData }[];
+			return answers.find((answer) => answer.namespace === "M")!.data!;
 		};
 		for (const actor of [ADMIN, { kind: "system" }]) {
 			const found = await lintData("p-17", actor);

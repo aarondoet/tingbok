@@ -8,5 +8,7 @@
 	"docs_note": "Eine Notiz des Oberflächenbeispiels.",
 	"note_of": "Notiz zu {$title}",
 	"trigger_note_taken": "Eine Notiz wird gemacht",
-	"trigger_word": "Nur bei Notizen mit diesem Wort"
+	"trigger_word": "Nur bei Notizen mit diesem Wort",
+	"renamed_author": "Diese Person heißt jetzt {$name}",
+	"use_new_name": "Den neuen Namen verwenden"
 }

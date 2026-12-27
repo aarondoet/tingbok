@@ -380,9 +380,10 @@ export interface CoreHookPoints {
 	 */
 	"lint.directory": HookSpec<Record<never, never>, "collect", DirectoryEntry[]>;
 	/**
-	 * The IDs a plugin knows in its namespace, for the lint of one protocol (unknown IDs, a reopened status, a
-	 * very different body). A handler gives `status` and `body` only for occurrences before that protocol
-	 * that `actor` may read.
+	 * What a plugin knows for the lint of one protocol: the IDs of its namespace (unknown IDs, a reopened
+	 * status, a very different body), and `data` for its own lint rules and those of others. A handler
+	 * gives `status` and `body` only for occurrences before that protocol that `actor` may read, and in `data`
+	 * only what `actor` may see.
 	 */
 	"lint.occurrences": HookSpec<
 		{

@@ -3,6 +3,7 @@ import type { Temporal } from "@tingbok/plugin-sdk/time";
 import * as v from "valibot";
 import { NOTE_LANG, NOTE_TAKEN, type NoteViewData } from "./block.js";
 import { m } from "./i18n.gen.js";
+import type { SurfaceLintData } from "./lint.js";
 import manifest from "./manifest.js";
 
 const saveInput = v.object({ note: v.pipe(v.string(), v.minLength(1)) });
@@ -47,6 +48,9 @@ export default defineServer({
 				html: `<p>${m.marker({}, { locale })}</p>`,
 			},
 		]);
+		hooks.collect("lint.occurrences", () => ({
+			data: { renamed: { kim: "lee" } } satisfies SurfaceLintData,
+		}));
 		actions.define("save", {
 			input: saveInput,
 			output: saveOutput,

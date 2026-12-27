@@ -3,6 +3,7 @@
  * (`ctx.hooks.after("builtin:motions/motion.decided", …)`), delivered at least once, and the server exports
  * they read through `ctx.plugins.get("builtin:motions")`.
  */
+import type { MotionLintData } from "@tingbok/plugin-sdk";
 import type { MotionStatus, Votes } from "./block.ts";
 
 /** A motion's decision as its public occurrences add it up; internal occurrences never count. */
@@ -72,6 +73,9 @@ export interface MotionsExports {
 declare module "@tingbok/plugin-sdk" {
 	interface PluginExports {
 		"builtin:motions": MotionsExports;
+	}
+	interface PluginLintData {
+		"builtin:motions": MotionLintData;
 	}
 	interface PluginEvents {
 		"builtin:motions/motion.decided": {

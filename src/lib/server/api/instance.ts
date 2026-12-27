@@ -50,7 +50,7 @@ export function apiEnv(): ApiEnv {
 			),
 		items: async (protocolId, actor) => ({
 			...(await lintOccurrencesFrom(
-				(point, payload) => hookEngine.core.run(point, payload),
+				(point, payload) => hookEngine.answers(point, payload),
 				protocolId,
 				{ kind: actor.kind, ...("id" in actor ? { id: actor.id } : {}) },
 			)),

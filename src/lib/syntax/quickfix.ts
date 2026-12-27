@@ -24,6 +24,7 @@ import { CORE_QUICK_FIXES } from "./core-fixes.ts";
 import type { LintContext, LintOptions } from "./lint.ts";
 import { lintRoot } from "./lint.ts";
 import { parse } from "./parse.ts";
+import { applyPluginFix } from "./plugin-fix.ts";
 import type { PluginRuleContext } from "./plugin-rules.ts";
 import type { SyntaxRegistry } from "./registry.ts";
 
@@ -52,10 +53,8 @@ export function quickFixContextOf(
 		settings: input.rules.settings,
 		now: input.now,
 		draftedAt: input.draftedAt,
-		directory: input.lint.directory,
-		...(input.lint.motions === undefined
-			? {}
-			: { motions: input.lint.motions }),
+		directory: input.lint.directory ?? [],
+		data: input.lint.data ?? {},
 		attendees: input.lint.attendees,
 		earlierOccurrences: input.lint.earlierOccurrences,
 		attachments: input.lint.attachments,
@@ -65,10 +64,10 @@ export function quickFixContextOf(
 
 /**
  * The provider of a rule: a core rule's from the core catalogue, a plugin rule's `quickFixes` from
- * its registration. Rules with no fixes have none.
+ * its registration, which reads the settings of its own plugin. Rules with no fixes have none.
  */
 export function providerFor(
-	registry: Pick<SyntaxRegistry, "registrations">,
+	registry: SyntaxRegistry,
 ): (ruleId: string) => QuickFixProvider | undefined {
 	return (ruleId) => {
 		const parsed = parseRuleId(ruleId);
@@ -78,14 +77,30 @@ export function providerFor(
 		if (parsed.namespace === "core") {
 			return CORE_QUICK_FIXES[parsed.base];
 		}
-		for (const { contribution } of registry.registrations) {
+		for (const { pluginId, contribution } of registry.registrations) {
 			for (const rule of contribution.lintRules ?? []) {
 				if (rule.id === parsed.base) {
 					const { quickFixes } = rule;
 					return quickFixes === undefined
 						? undefined
-						: (diagnostic, tree, ctx) =>
-								quickFixes.call(rule, diagnostic, tree, ctx);
+						: (diagnostic, tree, ctx) => {
+								const own = {
+									...ctx,
+									settings: (ctx.settings as Record<string, unknown>)[pluginId],
+								};
+								return quickFixes
+									.call(rule, diagnostic, tree, own)
+									.map((fix) => ({
+										id: fix.id,
+										label: fix.label,
+										apply: (current: ProtocolTree) =>
+											applyPluginFix(
+												(tree) => fix.apply(tree, own),
+												current,
+												registry,
+											),
+									}));
+							};
 				}
 			}
 		}
