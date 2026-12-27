@@ -153,6 +153,7 @@ registerPermission({
 	label: m.permission_attachment_upload,
 	uses: [
 		"src/lib/remote/attachments.remote.ts",
+		"src/lib/server/attachments/plugin-attachments.ts",
 		"src/routes/(app)/protocols/[slug]/+page.server.ts",
 		"src/routes/(app)/protocols/[slug]/attachments/+server.ts",
 	],

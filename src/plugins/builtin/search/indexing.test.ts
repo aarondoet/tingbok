@@ -1,4 +1,3 @@
-import type { ProtocolReader } from "@tingbok/plugin-sdk";
 import { describe, expect, it } from "vitest";
 import { loadProtocol } from "./indexing.ts";
 
@@ -17,16 +16,16 @@ function readerOf(options: {
 	summary?: unknown;
 	type?: unknown;
 	texts?: Partial<Record<"public" | "internal", string | undefined>>;
-}): ProtocolReader {
-	return {
+}): Parameters<typeof loadProtocol>[0] {
+	const protocols = {
 		get: async () => options.summary,
 		getType: async () => options.type,
 		readText: async (
 			_id: string,
 			{ version }: { version: "public" | "internal" },
 		) => options.texts?.[version],
-		listAttachments: async () => [],
-	} as unknown as ProtocolReader;
+	};
+	return { protocols, attachments: { list: async () => [] } } as never;
 }
 
 describe("loadProtocol", () => {

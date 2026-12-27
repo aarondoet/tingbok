@@ -5,16 +5,18 @@
 
 /**
  * A kind of change to protocols that a plugin makes at system level (`protocolAccess` in its manifest):
- * `edit` their text, `create` protocols and delete planned ones, or change where they are in their `lifecycle`
- * (start, compile, reopen, publish, unpublish).
+ * `edit` their text, `create` protocols and delete planned ones, change where they are in their `lifecycle`
+ * (start, compile, reopen, publish, unpublish), or add and remove their `attachments`.
  */
-export type ProtocolAccessRight = "edit" | "create" | "lifecycle";
+export type ProtocolAccessRight =
+	"edit" | "create" | "lifecycle" | "attachments";
 
 /** Every kind of change, in the order admins see them. */
 export const PROTOCOL_ACCESS_RIGHTS: readonly ProtocolAccessRight[] = [
 	"edit",
 	"create",
 	"lifecycle",
+	"attachments",
 ];
 
 /** An agenda item of a draft: a level-2 heading and what stands below it, up to the next one. */

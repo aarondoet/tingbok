@@ -181,7 +181,7 @@ describe("the admin page's view of a plugin", () => {
 			dependents: [id("fixture:c")],
 			degradedDependents: [],
 			datasetAccess: "read",
-			protocolAccess: ["lifecycle", "edit", "create"],
+			protocolAccess: ["attachments", "lifecycle", "edit", "create"],
 			hasMigrations: false,
 			hasData: true,
 		});
@@ -211,6 +211,7 @@ describe("the admin page's view of a plugin", () => {
 				"It can change the text of protocols by itself, without a user asking for it.",
 				"It can create planned protocols by itself and delete them while they are planned.",
 				"It can start, compile, reopen, publish and unpublish protocols by itself.",
+				"It can add attachments to protocols and remove them by itself.",
 			],
 			hasData: true,
 		});

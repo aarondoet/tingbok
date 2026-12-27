@@ -33,6 +33,7 @@ import type {
 } from "./exports.ts";
 import type { PermissionId } from "./permissions.ts";
 import type { Datasets } from "./datasets.ts";
+import type { Attachments } from "./attachments.ts";
 import type { ProtocolDraft } from "./protocol-writes.ts";
 import type { BlockViewProps, Views } from "./views.ts";
 
@@ -159,9 +160,9 @@ export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 export interface RouteContext extends ActionContext {
 	/** The values of the path's `:parameters`, as the request's URL names them. */
 	params: Readonly<Record<string, string>>;
-	/** The request's headers. */
 	/** The parameters of the URL's query, unchecked. A GET route also gets them as its input. */
 	query: URLSearchParams;
+	/** The request's headers. */
 	headers: Headers;
 }
 
@@ -312,7 +313,6 @@ export interface Audit {
 	): Promise<void>;
 }
 
-/** `ctx.storage`: files, key-prefixed to the plugin. File data never goes into the database. */
 /** One of the plugin's own files, as `ctx.storage.list` lists it. */
 export interface StoredFileInfo {
 	key: string;
@@ -322,15 +322,15 @@ export interface StoredFileInfo {
 	contentType: string;
 }
 
+/** `ctx.storage`: files, key-prefixed to the plugin. File data never goes into the database. */
 export interface Storage {
 	put(
 		key: string,
 		data: Uint8Array,
 		options?: { contentType?: string },
 	): Promise<void>;
+	/** The whole file; `undefined` when there is none. */
 	get(key: string): Promise<Uint8Array | undefined>;
-	delete(key: string): Promise<void>;
-}
 	/**
 	 * The file as a stream, for one that is passed on without holding it in memory, such as the body of a
 	 * `Response`. Read it to its end or cancel it. `undefined` when there is none.
@@ -349,6 +349,8 @@ export interface Storage {
 		after?: string;
 		limit?: number;
 	}): Promise<StoredFileInfo[]>;
+	delete(key: string): Promise<void>;
+}
 
 /** An account as the user directory shows it to a plugin. */
 /** One rate-limit rule: at most `limit` requests per `windowSeconds`, counted under `key`. */
@@ -623,9 +625,6 @@ export interface ProtocolReader {
 		protocolId: string,
 		options: { version: "public" | "internal" },
 	): Promise<SyntaxRoot | undefined>;
-	listAttachments(
-		protocolId: string,
-	): Promise<{ id: string; name: string; access: "public" | "internal" }[]>;
 	getType(
 		typeId: string,
 	): Promise<(TypeSummary & { anonymousRead: boolean }) | undefined>;
@@ -918,6 +917,8 @@ export interface ServerContext<
 	/** The meeting types a plugin may list (`ctx.types.readable`). */
 	types: TypeReader;
 	protocols: ProtocolReader;
+	/** The files of protocols. */
+	attachments: Attachments;
 	/** The zone of a protocol, a meeting type or a user, else the instance's (`ctx.time.getTimezone`). */
 	time: { getTimezone(context?: TimezoneContext): Promise<string> };
 	seo: Seo;

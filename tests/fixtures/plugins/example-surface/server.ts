@@ -16,10 +16,26 @@ type Minutes = {
 	markdown: string;
 };
 
+/** Stands for the signature another service puts on what it sends; a real one is keyed (HMAC). */
+async function digestOf(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
+	const digest = await crypto.subtle.digest("SHA-256", bytes);
+	return Buffer.from(digest).toString("hex");
+}
+
 export default defineServer({
 	manifest,
 	actions: { save: { input: saveInput, output: saveOutput } },
-	setup: ({ actions, asSystem, db, hooks, protocols, views }) => {
+	setup: ({
+		actions,
+		asSystem,
+		attachments,
+		db,
+		hooks,
+		protocols,
+		routes,
+		storage,
+		views,
+	}) => {
 		const saved = hooks.defineHook("saved", saveInput);
 		hooks.before("auth.login", () => {});
 		hooks.before("plugin.disable", () => {});
@@ -37,6 +53,53 @@ export default defineServer({
 			handler: async ({ note }) => {
 				await db.transaction((tx) => hooks.run(saved, { note }, { tx }));
 				return { note };
+			},
+		});
+		routes.add({
+			method: "POST",
+			path: "/files/:protocol",
+			permission: "core:attachment.upload",
+			resource: ({ protocol }) => ({ protocolId: protocol! }),
+			body: "form",
+			maxBytes: 1_000_000,
+			handler: async (form, { params }) => {
+				const file = form.get("file");
+				if (!(file instanceof File)) return new Response(null, { status: 400 });
+				return attachments.add({
+					protocolId: params.protocol!,
+					name: file.name,
+					access: "internal",
+					mime: file.type,
+					body: file.stream(),
+					renameIfTaken: true,
+				});
+			},
+		});
+		routes.add({
+			method: "GET",
+			path: "/files/:protocol/:file",
+			auth: "public",
+			handler: async (_input, { params }) => {
+				const file = await attachments.read(params.protocol!, params.file!);
+				return new Response(file?.body, {
+					status: file === undefined ? 404 : 200,
+					headers: { "content-type": "application/octet-stream" },
+				});
+			},
+		});
+		routes.add({
+			method: "POST",
+			path: "/inbox",
+			auth: "public",
+			body: "raw",
+			maxBytes: 100_000,
+			handler: async (bytes, { headers, query }) => {
+				const signed = headers.get("x-signature") ?? "";
+				if (signed !== `sha256=${await digestOf(bytes)}`) {
+					return new Response(null, { status: 401 });
+				}
+				await storage.put(`inbox/${query.get("id")}`, bytes);
+				return undefined;
 			},
 		});
 		const titleOf = async (protocolId: string) =>
@@ -66,12 +129,23 @@ export default defineServer({
 						originKey: `example:surface/${key}`,
 					});
 					if (created) {
+						await attachments.add({
+							protocolId,
+							name: "minutes.md",
+							access: "internal",
+							mime: "text/markdown",
+							body: new TextEncoder().encode(minutes.markdown),
+						});
 						await protocols.changeStatus({ protocolId, to: "in-progress" });
 						await protocols.changeStatus({ protocolId, to: "draft" });
 						await protocols.publish({ protocolId });
 					}
 					return protocolId;
 				}),
+			/** The messages that wait in the inbox, and the text of one. */
+			inbox: () => storage.list({ prefix: "inbox/" }),
+			messageOf: async (key: string) =>
+				new Response((await storage.read(key))?.body).text(),
 			/** Takes recorded minutes off the public page. */
 			withdraw: (protocolId: string) =>
 				asSystem(() => protocols.unpublish(protocolId)),

@@ -44,6 +44,7 @@ import {
 	liveActingContext,
 	livePermissionsAllows,
 	livePluginFileDeps,
+	livePluginAttachments,
 	livePluginLifecycle,
 	livePluginPdfDeps,
 	livePluginPdfs,
@@ -452,6 +453,21 @@ describe("the plugin servers of this instance", () => {
 		await expect(
 			db().query.protocol.findFirst({ where: { id: row!.id } }),
 		).resolves.toMatchObject({ status: "draft" });
+	});
+
+	it("hands a plugin the attachments of this instance, for what its manifest declares", async () => {
+		const missing = "00000000-0000-4000-8000-000000000000";
+		await expect(captured.ctx!.attachments.list(missing)).resolves.toEqual([]);
+		await expect(
+			captured.ctx!.attachments.remove(missing, missing),
+		).rejects.toThrow('protocolAccess: ["attachments"]');
+		const files = livePluginAttachments({
+			id: ok,
+			manifest: { ...manifestOf(ok), protocolAccess: ["attachments"] },
+		});
+		await expect(files.remove(missing, missing)).rejects.toMatchObject({
+			body: { code: "protocol-not-found" },
+		});
 	});
 
 	it("purges a dataset of this instance for a plugin that declares it, and audits which plugin did", async () => {

@@ -139,6 +139,10 @@
 		"message": "It can start, compile, reopen, publish and unpublish protocols by itself.",
 		"description": "What a plugin changes about protocols by itself, not for a user"
 	},
+	"admin_plugins_protocols_attachments": {
+		"message": "It can add attachments to protocols and remove them by itself.",
+		"description": "What a plugin changes about protocols by itself, not for a user"
+	},
 	"admin_plugins_dependency_required": {
 		"message": "Requires {$dependency} {$range}",
 		"description": "A required dependency with its range"

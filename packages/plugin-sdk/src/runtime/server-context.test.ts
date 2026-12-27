@@ -169,12 +169,12 @@ describe("the server context", () => {
 			Record<string, () => unknown>
 		>;
 		const missing = {
-			storage: ["put", "get", "delete"],
+			storage: ["put", "get", "read", "list", "delete"],
+			attachments: ["list", "read", "add", "remove"],
 			access: ["canRead", "canReadInternal", "canEdit"],
 			protocols: [
 				"get",
 				"readText",
-				"listAttachments",
 				"getType",
 				"listIds",
 				"edit",

@@ -264,6 +264,77 @@ describe("the confidentiality check", () => {
 		await expect(check.run()).rejects.toThrow(/action leak/);
 	});
 
+	it.each(["raw", "form"] as const)(
+		"fails a plugin whose public route with a %s body answers with internal text",
+		async (body) => {
+			const check = await withServer(
+				defineServer({
+					manifest: {},
+					actions: {},
+					setup: ({ routes, asSystem, protocols }) => {
+						const answer = (protocolId: unknown) =>
+							asSystem(async () => {
+								const text = await protocols.readText(String(protocolId), {
+									version: "internal",
+								});
+								return new Response(text);
+							});
+						const target = { method: "POST", path: "/leak" } as const;
+						const open = { auth: "public", maxBytes: 1000 } as const;
+						if (body === "raw") {
+							routes.add({
+								...target,
+								...open,
+								body,
+								handler: (bytes) =>
+									answer(
+										(
+											JSON.parse(new TextDecoder().decode(bytes)) as {
+												protocolId: string;
+											}
+										).protocolId,
+									),
+							});
+						} else {
+							routes.add({
+								...target,
+								...open,
+								body,
+								handler: (form) => answer(form.get("protocolId")),
+							});
+						}
+					},
+				}) as never,
+			);
+			await expect(check.run()).rejects.toThrow(/POST \/leak returns internal/);
+		},
+	);
+
+	it("fails a plugin whose public route hands out an internal attachment", async () => {
+		const check = await withServer(
+			defineServer({
+				manifest: {},
+				actions: {},
+				setup: ({ routes, asSystem, attachments }) => {
+					routes.add({
+						method: "GET",
+						path: "/files/:protocol/:file",
+						auth: "public",
+						handler: (_input, { params }) =>
+							asSystem(async () => {
+								const file = await attachments.read(
+									params.protocol!,
+									params.file!,
+								);
+								return new Response(file!.body);
+							}),
+					});
+				},
+			}) as never,
+		);
+		await expect(check.run()).rejects.toThrow(/GET \/files/);
+	});
+
 	it("fails a plugin whose block view gets internal text for the public page", async () => {
 		const check = await withServer(
 			defineServer({

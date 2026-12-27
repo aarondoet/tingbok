@@ -27,6 +27,7 @@ export type {
 export type * from "./plugin/datasets.ts";
 export type * from "./plugin/views.ts";
 export type * from "./plugin/protocol-writes.ts";
+export type * from "./plugin/attachments.ts";
 export {
 	PROTOCOL_ACCESS_RIGHTS,
 	ProtocolDraftError,

@@ -151,6 +151,7 @@ const PROTOCOL_ACCESS_TEXTS: Record<ProtocolAccessRight, () => string> = {
 	edit: m.admin_plugins_protocols_edit,
 	create: m.admin_plugins_protocols_create,
 	lifecycle: m.admin_plugins_protocols_lifecycle,
+	attachments: m.admin_plugins_protocols_attachments,
 };
 
 /** What a plugin changes about protocols by itself, a sentence for each kind of change. */

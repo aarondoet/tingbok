@@ -538,11 +538,18 @@ function lintChecks(options: ConformanceOptions): ConformanceCheck[] {
 export const INTERNAL_MARKER = "CONFORMANCE-internal-marker-5e1d";
 const PUBLIC_MARKER = "CONFORMANCE-public-marker-0b7a";
 
+/** A form that names a protocol. */
+function formNaming(protocolId: string): FormData {
+	const form = new FormData();
+	form.set("protocolId", protocolId);
+	return form;
+}
+
 /**
  * Drives what a public reader can reach on the plugin, as an anonymous actor: its routes with
  * `auth: "public"`, and its routes and actions that need only `core:protocol.read`. Their handlers run
- * with the id of a protocol whose internal part carries a marker (the plugin's `ctx.protocols` serves
- * it, the internal version to the system actor), and nothing they return may contain the marker.
+ * with the id of a protocol whose internal part and whose internal attachment carry a marker (the plugin's
+ * `ctx.protocols` and `ctx.attachments` serve them to the system actor), and nothing they return may contain it.
  * A handler that rejects the input is fine; one that returns internal text is not.
  */
 async function checkConfidentiality(
@@ -556,6 +563,14 @@ async function checkConfidentiality(
 			publishedAt: "2026-01-06T10:00:00Z",
 			publicText: `## Open\n\n${PUBLIC_MARKER}\n`,
 			internalText: `## Open\n\n${PUBLIC_MARKER}\n\n\`\`\`internal\n${INTERNAL_MARKER}\n\`\`\`\n`,
+			attachments: [
+				{
+					id: protocolId,
+					name: `${INTERNAL_MARKER}.txt`,
+					access: "internal" as const,
+					content: INTERNAL_MARKER,
+				},
+			],
 		},
 	];
 	const host = await createTestHost({
@@ -570,6 +585,9 @@ async function checkConfidentiality(
 		const reachable: {
 			what: string;
 			handler: (i: never, c: never) => unknown;
+			/** The inputs of a route that takes no JSON. */
+			bodies?: unknown[];
+			params?: Record<string, string>;
 		}[] = [];
 		for (const { method, path, route } of surfaces.routes) {
 			const open =
@@ -578,6 +596,14 @@ async function checkConfidentiality(
 				reachable.push({
 					what: `${method} ${path}`,
 					handler: route.handler as never,
+					...(route.body === "raw" && {
+						bodies: [new TextEncoder().encode(JSON.stringify({ protocolId }))],
+					}),
+					...(route.body === "form" && { bodies: [formNaming(protocolId)] }),
+					// Whatever a parameter is called: it names the protocol, or its attachment.
+					params: Object.fromEntries(
+						[...path.matchAll(/:(\w+)/g)].map(([, name]) => [name, protocolId]),
+					),
 				});
 			}
 		}
@@ -603,17 +629,23 @@ async function checkConfidentiality(
 				});
 			}
 		}
-		const ctx = { db: host.db(options.id), actor: { kind: "anonymous" } };
+		const ctx = {
+			db: host.db(options.id),
+			actor: { kind: "anonymous" },
+			query: new URLSearchParams({ protocolId }),
+			headers: new Headers(),
+		};
 		const inputs = [
 			undefined,
 			{},
 			{ protocolId, id: protocolId, protocol: protocolId },
 		];
-		for (const { what, handler } of reachable) {
-			for (const input of inputs) {
+		for (const { what, handler, bodies = inputs, params = {} } of reachable) {
+			for (const input of bodies) {
 				let result: unknown;
 				try {
-					result = await handler(input as never, ctx as never);
+					result = await handler(input as never, { ...ctx, params } as never);
+					if (result instanceof Response) result = await result.text();
 				} catch {
 					continue;
 				}

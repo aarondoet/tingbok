@@ -23,6 +23,7 @@ export {
 	type LogEntry,
 	type RecordedEvent,
 	type RecordedJob,
+	type TestAttachment,
 	type TestDatabaseConfig,
 	type TestHost,
 	type TestHostOptions,
