@@ -1,4 +1,4 @@
-import type { PluginId } from "@tingbok/plugin-sdk";
+import { AccessDenied, type PluginId } from "@tingbok/plugin-sdk";
 import {
 	createTestHost,
 	databaseFromEnv,
@@ -194,6 +194,7 @@ beforeAll(async () => {
 			!(actor.id === "u-ana" && permission === MANAGE) &&
 			!(denyCreate && permission === CREATE),
 		protocols,
+		protocolAccess: { edit: ["u-ben"] },
 	});
 	// Ana's own calendar (private) and the instance's shared office calendar, pulled and pushed.
 	await act(
@@ -389,7 +390,15 @@ describe("the calendar block: live view", () => {
 });
 
 describe("the calendar block: capture", () => {
-	it("captures the list into the body as a system edit, and stamps it", async () => {
+	it("refuses somebody who may not edit the protocol", async () => {
+		const before = { ...blockOf("capture") };
+		await expect(
+			act("captureNow", { protocolId: "capture" }, ANA),
+		).rejects.toThrow(AccessDenied);
+		expect(blockOf("capture")).toEqual(before);
+	});
+
+	it("captures the list into the body as an edit of the caller, and stamps it", async () => {
 		await act("captureNow", { protocolId: "capture" }, BEN);
 		const captured = blockOf("capture");
 		expect(captured.body).toBe("- 2027-03-02 Offsite (Office)");

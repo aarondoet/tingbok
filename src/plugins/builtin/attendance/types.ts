@@ -43,6 +43,10 @@ export interface AttendanceQuorum {
 }
 
 /** The exports of `builtin:attendance` (`HH:mm` times on the protocol's date). */
+/**
+ * Who came to a meeting, for whoever the plugin's code acts for. It is internal: for somebody who may not read the
+ * internal parts of the protocol (or of the type's protocols), it looks as if nothing was recorded or set.
+ */
 export interface AttendanceExports {
 	attendanceAt(protocolId: string, time?: string): Promise<AttendanceEntry[]>;
 	headcount(

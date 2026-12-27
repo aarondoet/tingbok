@@ -68,11 +68,18 @@ function fakeContext() {
 			editFrontMatter: vi.fn(async () => ({ changed: true })),
 		},
 		time: { getTimezone: vi.fn(async () => "Europe/Berlin") },
+		access: { canReadInternal: vi.fn(async () => true) },
+		asSystem: async (fn: () => Promise<unknown>) => fn(),
 		// The dataset has an integration test of its own.
 		datasets: { register: vi.fn() },
 		types: {
-			readableBy: vi.fn(
-				async () => [] as { id: string; name: string; shortName: string }[],
+			readable: vi.fn(
+				async () =>
+					[{ id: "board", name: "Board", shortName: "bd" }] as {
+						id: string;
+						name: string;
+						shortName: string;
+					}[],
 			),
 		},
 		db: {
@@ -246,7 +253,6 @@ describe("the attendance server entry", () => {
 			protocolId: "p-1",
 			key: "attendees",
 			change: expect.any(Function),
-			actor: USER,
 		});
 		const writes = ctx.protocols.editFrontMatter as unknown as {
 			mock: { calls: [{ change: (current: unknown) => unknown }][] };
@@ -559,7 +565,7 @@ describe("the types action", () => {
 	it("lists the meeting types the caller may read, behind the statistics permission", async () => {
 		const fake = fakeContext();
 		const found = [{ id: "t-1", name: "Board", shortName: "bd" }];
-		fake.ctx.types.readableBy.mockResolvedValueOnce(found);
+		fake.ctx.types.readable.mockResolvedValueOnce(found);
 		await setup(fake.ctx);
 		const action = fake.actions.types!;
 		expect(action.permission).toBe("builtin:attendance.statistics");
@@ -568,10 +574,7 @@ describe("the types action", () => {
 		await expect(
 			action.handler({}, { actor: { kind: "user", id: "u-1" } }),
 		).resolves.toEqual(found);
-		expect(fake.ctx.types.readableBy).toHaveBeenCalledWith({
-			kind: "user",
-			id: "u-1",
-		});
+		expect(fake.ctx.types.readable).toHaveBeenCalledOnce();
 	});
 });
 

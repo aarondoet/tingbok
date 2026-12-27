@@ -32,15 +32,22 @@ export function publicDecisionOf(
 	return decision;
 }
 
-/** The decision of a motion, or `undefined` when no motion has this ID. */
+/** The decision of a motion as its readable protocols give it, or `undefined` when none of them is readable. */
 export async function decisionOf(
 	db: PluginDb,
 	motionId: string,
+	canRead: (protocolId: string) => Promise<boolean>,
 ): Promise<MotionDecision | undefined> {
-	const stored = (await load(db, [motionId])).get(motionId);
-	return stored === undefined
+	const occurrences = (await load(db, [motionId])).get(motionId)?.occurrences;
+	const readable = new Set<string>();
+	for (const id of new Set(occurrences?.map((found) => found.protocolId))) {
+		if (await canRead(id)) readable.add(id);
+	}
+	return occurrences === undefined || readable.size === 0
 		? undefined
-		: publicDecisionOf(stored.occurrences);
+		: publicDecisionOf(
+				occurrences.filter((found) => readable.has(found.protocolId)),
+			);
 }
 
 /** A motion as a picker lists it: no text, since a list of motions is not a read of their protocols. */

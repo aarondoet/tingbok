@@ -121,7 +121,7 @@ export function registerDatasets(
 				},
 			}));
 		},
-		async disclose({ data }, { actor, subject }) {
+		async disclose({ data }, { subject }) {
 			const received =
 				data.personId !== null && !!subject.person?.includes(data.personId);
 			const byAnother =
@@ -131,7 +131,7 @@ export function registerDatasets(
 				received &&
 				data.protocolId !== null &&
 				data.access !== "public" &&
-				!(await ports.access.canReadInternal(actor, data.protocolId));
+				!(await ports.access.canReadInternal(data.protocolId));
 			return {
 				data: {
 					...data,

@@ -151,7 +151,6 @@ export async function* duePages(
 				? []
 				: await deps.datasets.purge(dataset.key, {
 						ids: candidates,
-						actor: { kind: "system" },
 						dryRun: true,
 					}),
 		);

@@ -60,9 +60,7 @@ export interface MeetingPorts {
 	protocols: MeetingProtocols;
 	types: {
 		readers(typeId: string): Promise<TypeReaders | undefined>;
-		readableBy(actor: {
-			kind: "system";
-		}): Promise<{ id: string; recurrence?: StoredRecurrence }[]>;
+		readable(): Promise<{ id: string; recurrence?: StoredRecurrence }[]>;
 	};
 	calendar?: MeetingCalendar;
 	typeSettings(typeId: string): Promise<MeetingTypeSettings>;
@@ -75,8 +73,6 @@ export interface MeetingPorts {
 	timeZone(): Promise<string>;
 	now(): Temporal.Instant;
 }
-
-const SYSTEM = { kind: "system" as const };
 
 /** Today in the instance zone. */
 async function todayOf(ports: MeetingPorts): Promise<Temporal.PlainDate> {
@@ -112,13 +108,11 @@ export async function planMeetings(
 					protocolId: plannedId,
 					key: "date",
 					change: () => dateText(date),
-					actor: SYSTEM,
 				});
 				await ports.protocols.editFrontMatter({
 					protocolId: plannedId,
 					key: "location",
 					change: () => found.data.location,
-					actor: SYSTEM,
 				});
 			}
 		} else {
@@ -506,7 +500,7 @@ export async function ensureRecurrences(ports: MeetingPorts): Promise<number> {
 	const today = await todayOf(ports);
 	const horizon = today.add({ days: await ports.recurrenceDaysAhead() });
 	let created = 0;
-	for (const type of await ports.types.readableBy(SYSTEM)) {
+	for (const type of await ports.types.readable()) {
 		if (type.recurrence === undefined) continue;
 		for (const start of recurrenceStarts(type.recurrence, today, horizon)) {
 			const result = await ports.protocols.createPlanned({

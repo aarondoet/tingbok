@@ -3,7 +3,6 @@
  * function takes the caller's `db`, which is the transaction of the action.
  */
 import type {
-	DatasetActor,
 	DatasetInfo,
 	Datasets,
 	PluginDb,
@@ -126,11 +125,7 @@ export function fits(
 export async function savePolicies(
 	tx: PluginDb,
 	audit: Audit,
-	{
-		dataset,
-		policies,
-		actor,
-	}: { dataset: string; policies: readonly Policy[]; actor: DatasetActor },
+	{ dataset, policies }: { dataset: string; policies: readonly Policy[] },
 ): Promise<void> {
 	const before = await tx
 		.select({ typeId: policy.typeId, status: policy.status, days: policy.days })
@@ -149,7 +144,6 @@ export async function savePolicies(
 		action: "policy.changed",
 		subject: dataset,
 		data: { before, after: policies },
-		actor,
 	});
 }
 
@@ -228,13 +222,11 @@ export async function setExempt(
 		recordId,
 		exempt,
 		at,
-		actor,
 	}: {
 		dataset: string;
 		recordId: string;
 		exempt: boolean;
 		at: Temporal.Instant;
-		actor: DatasetActor;
 	},
 ): Promise<Refusal | undefined> {
 	const place = and(eq(mark.dataset, dataset), eq(mark.recordId, recordId));
@@ -254,7 +246,6 @@ export async function setExempt(
 		action: exempt ? "record.exempted" : "record.exemption-lifted",
 		subject: recordId,
 		data: { dataset },
-		actor,
 	});
 	return undefined;
 }
@@ -286,17 +277,18 @@ export async function setHold(
 		protocolId,
 		reason,
 		at,
-		actor,
+		createdBy,
 	}: {
 		protocolId: string;
 		reason: string;
 		at: Temporal.Instant;
-		actor: DatasetActor;
+		/** The user who sets it. */
+		createdBy?: string | undefined;
 	},
 ): Promise<Refusal | undefined> {
 	const added = await tx
 		.insert(hold)
-		.values({ protocolId, reason, createdBy: actor.id ?? null, createdAt: at })
+		.values({ protocolId, reason, createdBy: createdBy ?? null, createdAt: at })
 		.onConflictDoNothing()
 		.returning({ protocolId: hold.protocolId });
 	if (added.length === 0) return "already-held";
@@ -314,7 +306,6 @@ export async function setHold(
 		action: "hold.set",
 		subject: protocolId,
 		data: { reason },
-		actor,
 	});
 	return undefined;
 }
@@ -322,7 +313,7 @@ export async function setHold(
 export async function liftHold(
 	tx: PluginDb,
 	audit: Audit,
-	{ protocolId, actor }: { protocolId: string; actor: DatasetActor },
+	{ protocolId }: { protocolId: string },
 ): Promise<Refusal | undefined> {
 	const [lifted] = await tx
 		.delete(hold)
@@ -333,7 +324,6 @@ export async function liftHold(
 		action: "hold.lifted",
 		subject: protocolId,
 		data: { reason: lifted.reason },
-		actor,
 	});
 	return undefined;
 }

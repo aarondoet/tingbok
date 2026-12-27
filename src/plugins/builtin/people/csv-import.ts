@@ -30,7 +30,7 @@ import {
 	PERSON_KINDS,
 	type PersonKind,
 } from "./schema.ts";
-import type { Actor, PeopleService } from "./service.ts";
+import type { PeopleService } from "./service.ts";
 
 export const CSV_FILES = ["people", "memberships"] as const;
 export type CsvFile = (typeof CSV_FILES)[number];
@@ -530,7 +530,7 @@ export function createCsv({
 	users: Users;
 	audit: (
 		tx: PluginDb,
-		entry: { action: string; data: Record<string, unknown>; actor: Actor },
+		entry: { action: string; data: Record<string, unknown> },
 	) => Promise<void>;
 }) {
 	/** What importing the file would do; writes nothing. */
@@ -553,11 +553,7 @@ export function createCsv({
 		return { ok: true, value: report };
 	}
 
-	async function applyPeople(
-		tx: PluginDb,
-		{ creates, updates }: PeoplePlan,
-		actor: Actor,
-	) {
+	async function applyPeople(tx: PluginDb, { creates, updates }: PeoplePlan) {
 		// Those with a handle of their own come first, before a new member's handle is made from the account.
 		const ordered = [
 			...creates.filter((input) => input.handle),
@@ -567,25 +563,21 @@ export function createCsv({
 			if (input.kind === "member") {
 				const { account, kind, email, ...rest } = input;
 				void [kind, email];
-				await service.createMember(tx, account, rest, actor);
+				await service.createMember(tx, account, rest);
 			} else {
-				await service.createPerson(tx, input, actor);
+				await service.createPerson(tx, input);
 			}
 		}
 		for (const { personId, patch } of updates) {
-			await service.updatePerson(tx, personId, patch, actor);
+			await service.updatePerson(tx, personId, patch);
 		}
 	}
 
-	async function applyMemberships(
-		tx: PluginDb,
-		{ groups }: MembershipPlan,
-		actor: Actor,
-	) {
+	async function applyMemberships(tx: PluginDb, { groups }: MembershipPlan) {
 		for (const { groupId, handle, displayName, members } of groups) {
 			const id =
 				groupId ??
-				(await service.createGroup(tx, { handle, displayName }, actor)).groupId;
+				(await service.createGroup(tx, { handle, displayName })).groupId;
 			await service.setMembers(
 				tx,
 				id,
@@ -594,7 +586,6 @@ export function createCsv({
 					role: role ?? undefined,
 					weight: weight ?? undefined,
 				})),
-				actor,
 			);
 		}
 	}
@@ -607,7 +598,6 @@ export function createCsv({
 		tx: PluginDb,
 		file: CsvFile,
 		text: string,
-		actor: Actor,
 	): Promise<CsvResult> {
 		// raw-sql: a transaction-scoped advisory lock, so that two imports of one list do not both create its people; Drizzle has no helper for it.
 		await tx.execute(
@@ -618,7 +608,7 @@ export function createCsv({
 			const table = parseCsv(text, PEOPLE_COLUMNS);
 			if (!table.ok) return table;
 			const plan = await planPeople(table, await Directory.load(tx), users);
-			await applyPeople(tx, plan, actor);
+			await applyPeople(tx, plan);
 			report = plan.report;
 		} else {
 			const table = parseCsv(text, MEMBERSHIP_COLUMNS);
@@ -631,13 +621,12 @@ export function createCsv({
 				.for("update");
 			const directory = await Directory.load(tx);
 			const plan = await planMemberships(table, directory, tx);
-			await applyMemberships(tx, plan, actor);
+			await applyMemberships(tx, plan);
 			report = plan.report;
 		}
 		await audit(tx, {
 			action: "csv.imported",
 			data: { file, ...countsOf(report) },
-			actor,
 		});
 		return { ok: true, value: report };
 	}
@@ -690,17 +679,12 @@ export function createCsv({
 	}
 
 	/** The file with everything the import reads back, and the audit entry of the export. */
-	async function write(
-		tx: PluginDb,
-		file: CsvFile,
-		actor: Actor,
-	): Promise<string> {
+	async function write(tx: PluginDb, file: CsvFile): Promise<string> {
 		const people = file === "people" ? await exportPeople(tx) : undefined;
 		const memberships = people ? [] : await exportMemberships(tx);
 		await audit(tx, {
 			action: "csv.exported",
 			data: { file, count: (people ?? memberships).length },
-			actor,
 		});
 		return people
 			? writeCsv(PEOPLE_COLUMNS, people)

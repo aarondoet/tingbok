@@ -64,7 +64,6 @@ export type Deps = {
 			action: string;
 			subject?: string;
 			data?: Record<string, unknown>;
-			actor?: { kind: "user" | "token" | "system" | "anonymous"; id?: string };
 		},
 	): Promise<void>;
 	/** Records the event of a final state in the transaction. */
@@ -146,9 +145,6 @@ export async function queueJob(
 					printerId: input.printer.id,
 					protocolId: input.protocolId ?? null,
 				},
-				...(input.requestedBy !== undefined
-					? { actor: { kind: "user" as const, id: input.requestedBy } }
-					: {}),
 			});
 			await deps.queued(tx, jobId);
 		});

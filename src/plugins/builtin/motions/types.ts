@@ -39,17 +39,21 @@ export interface RecordedVote {
 	weightedVotes?: string;
 	/** When the vote took place (`HH:mm`); without it the block keeps no time. */
 	time?: string;
-	/** A user is checked for the permission to edit the protocol; `system` is not. */
-	actor: { kind: "user" | "system"; id?: string };
 }
 
-/** The server-side exports of `builtin:motions`. */
+/**
+ * The server-side exports of `builtin:motions`. They answer for whoever the plugin's code acts for: what that
+ * user may not read looks as if it did not exist.
+ */
 export interface MotionsExports {
-	/** The decision of a motion (`M-<n>`) in published public text, or `undefined` when no motion has this ID. */
+	/**
+	 * The decision of a motion (`M-<n>`) in published public text, or `undefined` when no motion of
+	 * this ID stands in a protocol they may read.
+	 */
 	decisionOf(motionId: string): Promise<MotionDecision | undefined>;
 	/**
 	 * The motions a meeting type raised on or after `from` (`YYYY-MM-DD`), oldest first, at most 200: their IDs
-	 * and the dates of their first occurrences, no text. The caller decides who may see the list.
+	 * and the dates of their first occurrences, no text. Empty for a type whose internal parts they may not read.
 	 */
 	motionsOfType(input: {
 		typeId: string;
@@ -59,7 +63,7 @@ export interface MotionsExports {
 	motionsIn(protocolId: string): Promise<MotionInText[]>;
 	/**
 	 * Writes a vote into the block of its motion, in place of the votes, the weighted votes, the time and the
-	 * casting vote that stand there. The status stays: the category proposes it as for any vote. `found` is false
+	 * casting vote that stand there. A user needs the permission to edit the protocol. The status stays: the category proposes it as for any vote. `found` is false
 	 * when the protocol has no such block. A published protocol is refused, as for every write.
 	 */
 	recordVote(vote: RecordedVote): Promise<{ found: boolean }>;

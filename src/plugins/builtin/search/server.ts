@@ -2,9 +2,10 @@ import {
 	ActionAbort,
 	defineServer,
 	exportsFor,
-	type PluginDb,
 	type PermissionId,
+	type PluginDb,
 	type PluginId,
+	requireSystem,
 } from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import { eq, inArray, isNull, sql } from "drizzle-orm";
@@ -160,13 +161,10 @@ export default defineServer({
 			).map((kind) => ({ ...kind, facets: kind.facets as StoredFacet[] }));
 
 		/** Which entries a reader may find, from the policy: the types it reads, and whether it is anonymous. */
-		const readerOf = async (
-			db: PluginDb,
-			actor: { kind: "user" | "token" | "system" | "anonymous"; id?: string },
-		): Promise<Reader> => {
+		const readerOf = async (db: PluginDb): Promise<Reader> => {
 			const [publicTypes, internalTypes, plugins] = await Promise.all([
-				ctx.types.readableBy(actor, { level: "public" }),
-				ctx.types.readableBy(actor),
+				ctx.types.readable({ level: "public" }),
+				ctx.types.readable(),
 				db
 					.selectDistinct({ pluginId: searchSourceKind.pluginId })
 					.from(searchSourceKind),
@@ -175,7 +173,7 @@ export default defineServer({
 				.map((row) => row.pluginId)
 				.filter((id) => ctx.plugins.version(id as PluginId) !== undefined);
 			return {
-				anonymous: actor.kind === "anonymous",
+				anonymous: ctx.actor().kind === "anonymous",
 				readTypeIds: publicTypes.map((type) => type.id),
 				internalTypeIds: internalTypes.map((type) => type.id),
 				enabledPluginIds: enabled,
@@ -185,7 +183,6 @@ export default defineServer({
 		/** The answer for a reader: the page with its kinds, link rules and labels as the client shows them. */
 		const answer = async (
 			db: PluginDb,
-			actor: { kind: "user" | "token" | "system" | "anonymous"; id?: string },
 			params: QueryParams,
 			reader: Reader,
 		): Promise<ResultsDto> => {
@@ -218,7 +215,6 @@ export default defineServer({
 					links.set(
 						permission,
 						await ctx.permissions.allows({
-							actor,
 							permission: permission as PermissionId,
 						}),
 					);
@@ -451,8 +447,8 @@ export default defineServer({
 			permission: PERMISSION_USE,
 			handler: async (input, { db, actor, clientAddress }) => {
 				await consume(actor, clientAddress);
-				const reader = await readerOf(db, actor);
-				return answer(db, actor, input, reader);
+				const reader = await readerOf(db);
+				return answer(db, input, reader);
 			},
 		});
 		ctx.routes.add({
@@ -463,8 +459,8 @@ export default defineServer({
 			permission: PERMISSION_USE,
 			handler: async (input, { db, actor, clientAddress }) => {
 				await consume(actor, clientAddress);
-				const reader = await readerOf(db, actor);
-				return answer(db, actor, input, reader);
+				const reader = await readerOf(db);
+				return answer(db, input, reader);
 			},
 		});
 		ctx.actions.define("overview", {
@@ -501,13 +497,12 @@ export default defineServer({
 		ctx.actions.define("rebuild", {
 			...declared.rebuild,
 			permission: PERMISSION_MANAGE,
-			handler: async (_input, { db, actor }) => {
+			handler: async (_input, { db }) => {
 				await ctx.jobs.enqueue("rebuild", {}, { key: "rebuild" });
 				await ctx.audit.write(db, {
 					action: "search.rebuild",
 					subject: PLUGIN_ID,
 					data: {},
-					actor,
 				});
 				return { started: true };
 			},
@@ -527,7 +522,7 @@ export default defineServer({
 			...declared.saveTypeSettings,
 			permission: PERMISSION_TYPE,
 			meetingType: "typeId",
-			handler: async ({ typeId, language }, { db, actor }) => {
+			handler: async ({ typeId, language }, { db }) => {
 				// `null` clears the setting.
 				await ctx.settings
 					.type(typeId)
@@ -535,7 +530,6 @@ export default defineServer({
 				await ctx.audit.write(db, {
 					action: "type-settings.saved",
 					subject: typeId,
-					actor,
 				});
 				return { saved: true };
 			},
@@ -549,13 +543,13 @@ export default defineServer({
 				if (!(await globalValues()).anonymousSearch) {
 					return { anonymous: false };
 				}
-				const types = await ctx.types.readableBy(
-					{ kind: "system" },
-					{ level: "public" },
-				);
-				const flags = await Promise.all(
-					types.map((type) => ctx.protocols.getType(type.id)),
-				);
+				// Whether there is anything at all for visitors is the same for everybody.
+				const flags = await ctx.asAnonymous(async () => {
+					const types = await ctx.types.readable({ level: "public" });
+					return Promise.all(
+						types.map((type) => ctx.protocols.getType(type.id)),
+					);
+				});
 				return {
 					anonymous: flags.some((type) => type?.anonymousRead === true),
 				};
@@ -612,12 +606,15 @@ export default defineServer({
 
 		return exportsFor((caller): SearchExports => ({
 			registerSourceKind: async (kind) => {
+				requireSystem(ctx, "registerSourceKind");
 				await ctx.db.transaction((tx) => registerKind(tx, caller, kind, now()));
 			},
 			upsertEntry: async (input, options) => {
+				requireSystem(ctx, "upsertEntry");
 				await upsert(caller, input, options?.syncRun);
 			},
 			removeEntry: async (sourceKey, access) => {
+				requireSystem(ctx, "removeEntry");
 				if (!sourceKey.startsWith(`${caller}/`)) {
 					throw new SearchInputError(
 						`source key ${sourceKey} is not ${caller}'s`,
@@ -626,10 +623,12 @@ export default defineServer({
 				await ctx.db.transaction((tx) => deleteEntries(tx, sourceKey, access));
 			},
 			beginSync: async (kind) => {
+				requireSystem(ctx, "beginSync");
 				await ctx.db.transaction((tx) => ownedKind(tx, caller, kind));
 				return globalThis.crypto.randomUUID();
 			},
 			endSync: async (kind, syncRun) => {
+				requireSystem(ctx, "endSync");
 				await ctx.db.transaction(async (tx) => {
 					await ownedKind(tx, caller, kind);
 					await endKindSync(tx, kind, syncRun);

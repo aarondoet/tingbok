@@ -9,13 +9,13 @@ export interface MeetingsExports {
 	/**
 	 * The online meeting URL of a protocol: the one of the meeting block that planned it, else the one another
 	 * plugin supplies (`builtin:meetings/meeting.url`), else the default of its type. Undefined when there is
-	 * none. The URL is internal: the caller decides who may receive it.
+	 * none, and for whoever may not read the internal parts of the protocol.
 	 */
 	meetingUrlOf(protocolId: string): Promise<string | undefined>;
 	/**
 	 * Records that a resolution by circulation approved the minutes of a published protocol, with an optional
 	 * reference (trimmed, at most 200 characters, else it throws; shown to editors, never on the badge). It replaces
-	 * any other approval and its motion link. `approved` is false when the protocol is not published (or unknown).
+	 * any other approval and its motion link. Refused to whoever may not edit the protocol. `approved` is false when the protocol is not published (or unknown).
 	 */
 	approveByCirculation(
 		protocolId: string,

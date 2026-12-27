@@ -43,11 +43,6 @@ export type ApprovalChange =
 	| { kind: "motion"; motionId: string }
 	| { kind: "none" };
 
-type Actor = {
-	kind: "user" | "token" | "system" | "anonymous";
-	id?: string;
-};
-
 /** What the approval reads from the host. */
 export interface ApprovalPorts {
 	db: PluginDb;
@@ -64,12 +59,9 @@ export interface ApprovalPorts {
 			action: string;
 			subject: string;
 			data: Record<string, unknown>;
-			actor: Actor;
 		},
 	): Promise<void>;
 }
-
-const SYSTEM: Actor = { kind: "system" };
 
 export { APPROVAL_REFERENCE_MAX } from "./approval-limits.ts";
 
@@ -181,7 +173,6 @@ async function write(
 	protocolId: string,
 	before: ApprovalRow | undefined,
 	next: Values,
-	actor: Actor,
 ): Promise<ApprovalState> {
 	const after: ApprovalRow | undefined =
 		next.kind === null && next.motionId === null
@@ -202,7 +193,6 @@ async function write(
 		action: APPROVAL_AUDIT,
 		subject: protocolId,
 		data: { ...state },
-		actor,
 	});
 	const event = eventOf(protocolId, state);
 	if (
@@ -250,15 +240,15 @@ async function hashOf(
 }
 
 /**
- * Sets a protocol's approval, in the caller's transaction (an action's). The caller checks the actor and that the
+ * Sets a protocol's approval, in the caller's transaction (an action's). The caller checks the rights and that the
  * protocol is published.
  */
 export async function setApproval(
 	ports: ApprovalPorts,
 	tx: PluginDb,
-	input: { protocolId: string; change: ApprovalChange; actor: Actor },
+	input: { protocolId: string; change: ApprovalChange },
 ): Promise<ApprovalState> {
-	const { protocolId, change, actor } = input;
+	const { protocolId, change } = input;
 	await lock(tx, protocolId);
 	const before = await readApproval(tx, protocolId);
 	let next: Values;
@@ -287,7 +277,7 @@ export async function setApproval(
 			};
 			break;
 	}
-	return write(ports, tx, protocolId, before, next, actor);
+	return write(ports, tx, protocolId, before, next);
 }
 
 /**
@@ -329,7 +319,7 @@ export async function followMotions(
 				before.motionId!,
 				before,
 			);
-			await write(ports, tx, before.protocolId, before, next, SYSTEM);
+			await write(ports, tx, before.protocolId, before, next);
 		},
 	);
 }
@@ -344,14 +334,7 @@ export async function checkRepublished(
 		const before = await readApproval(tx, protocolId);
 		if (before?.kind == null) return;
 		const stale = (await hashOf(ports, protocolId)) !== before.textHash;
-		await write(
-			ports,
-			tx,
-			protocolId,
-			before,
-			{ ...valuesOf(before), stale },
-			SYSTEM,
-		);
+		await write(ports, tx, protocolId, before, { ...valuesOf(before), stale });
 	});
 }
 
@@ -368,14 +351,10 @@ export async function forgetProtocol(
 		ports,
 		eq(approval.approvingProtocolId, protocolId),
 		async (tx, before) => {
-			await write(
-				ports,
-				tx,
-				before.protocolId,
-				before,
-				{ ...valuesOf(before), approvingProtocolId: null },
-				SYSTEM,
-			);
+			await write(ports, tx, before.protocolId, before, {
+				...valuesOf(before),
+				approvingProtocolId: null,
+			});
 		},
 	);
 }

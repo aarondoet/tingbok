@@ -4,7 +4,6 @@
  * the people its occurrences name as proposers, now or earlier, and its age counts from the day it was raised.
  */
 import {
-	type DatasetActor,
 	type DatasetRef,
 	type Datasets,
 	type PluginDb,
@@ -24,10 +23,9 @@ export type DatasetPorts = {
 	/** The person a handle stands for now; undefined for a plain name and without the people plugin. */
 	personOf(handle: string): Promise<string | undefined>;
 	timeZone(): Promise<string>;
-	/** What the actor may see of a motion, and whether some occurrence is hidden; undefined when they see none. */
+	/** What whoever exports may see of a motion, and whether some occurrence is hidden; undefined when they see none. */
 	seenBy(
 		db: PluginDb,
-		actor: DatasetActor,
 		motionId: string,
 	): Promise<{ state: MotionState; partly: boolean } | undefined>;
 };
@@ -110,8 +108,8 @@ export function registerDatasets(
 		schema: MotionData,
 		bulkExport: false,
 		// The exporting user gets what the motion's page shows them, and of its proposers only the person.
-		async disclose({ id, data }, { db, actor, subject }) {
-			const seen = await ports.seenBy(db, actor, id);
+		async disclose({ id, data }, { db, subject }) {
+			const seen = await ports.seenBy(db, id);
 			if (seen === undefined) {
 				return {
 					data: {

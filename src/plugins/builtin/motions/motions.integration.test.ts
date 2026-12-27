@@ -111,9 +111,9 @@ const fakePrinter = {
 	server: defineServer({
 		manifest: {},
 		actions: {},
-		setup: () =>
+		setup: (ctx) =>
 			({
-				canPrint: async (actor: { id?: string }) => actor.id !== undefined,
+				canPrint: async () => ctx.actor().id !== undefined,
 				printDocument: async (input: unknown) => {
 					printed.push(input);
 					return "job-1";
@@ -223,6 +223,7 @@ const host: TestHost = await createTestHost({
 	database: databaseFromEnv(database.env),
 	settings: { [MOTIONS]: { categories } },
 	protocols,
+	protocolAccess: { edit: ["u-admin"] },
 	types: [
 		{ id: "board", name: "Board", shortName: "BM" },
 		{ id: "club", name: "Club", shortName: "CL" },
@@ -873,14 +874,12 @@ describe("what a plugin that runs votes reads and writes", () => {
 			),
 			...motion("id: M-82; votes: 1/0/0"),
 		);
-		const system = { kind: "system" } as const;
 		const named = { for: ["anna"], against: ["bea"], abstain: [] };
 		await expect(
 			api.recordVote({
 				protocolId: voting.id,
 				motionId: "M-80",
 				votes: named,
-				actor: system,
 			}),
 		).resolves.toEqual({ found: true });
 		expect(voting.blocks!.map((block) => block.data)).toEqual([
@@ -893,7 +892,6 @@ describe("what a plugin that runs votes reads and writes", () => {
 			votes: "4/1/0",
 			weightedVotes: "40/10/0",
 			time: "19:15",
-			actor: system,
 		});
 		expect(voting.blocks![0]!.data).toEqual({
 			id: "M-80",
@@ -907,7 +905,6 @@ describe("what a plugin that runs votes reads and writes", () => {
 				protocolId: voting.id,
 				motionId: "M-81",
 				votes: "1/0/0",
-				actor: system,
 			}),
 		).resolves.toEqual({ found: false });
 	});

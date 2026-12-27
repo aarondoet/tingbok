@@ -293,8 +293,7 @@ async function purgeBatch(
 			),
 		);
 	const left = marked.map(({ recordId }) => recordId);
-	const purge = (some: string[]) =>
-		deps.datasets.purge(dataset, { ids: some, actor: { kind: "system" } });
+	const purge = (some: string[]) => deps.datasets.purge(dataset, { ids: some });
 	try {
 		return { purged: await purge(left), failed: 0 };
 	} catch {

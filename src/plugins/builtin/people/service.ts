@@ -71,12 +71,6 @@ export type Actor = {
 	kind: "user" | "token" | "system" | "anonymous";
 	id?: string;
 };
-const SYSTEM: Actor = { kind: "system" };
-
-/** The actor's id as the `created_by` column keeps it. */
-function who(actor: Actor): string {
-	return actor.id ?? actor.kind;
-}
 
 // ---- Hook points -------------------------------------------------------------------------------
 
@@ -124,7 +118,7 @@ export function definePoints(ctx: Pick<ServerContext, "hooks">) {
 export type Points = ReturnType<typeof definePoints>;
 
 export type Deps = {
-	ctx: Pick<ServerContext, "hooks" | "audit" | "users" | "logger">;
+	ctx: Pick<ServerContext, "actor" | "hooks" | "audit" | "users" | "logger">;
 	points: Points;
 	now: () => Temporal.Instant;
 };
@@ -261,17 +255,23 @@ export function createPeopleService(deps: Deps) {
 
 	const audit = (
 		tx: PluginDb,
-		actor: Actor,
 		action: string,
 		subject: string,
 		data: Record<string, unknown> = {},
+		actor?: Actor,
 	) =>
 		ctx.audit.write(tx, {
 			action,
 			subject,
 			data,
-			actor,
+			...(actor === undefined ? {} : { actor }),
 		});
+
+	/** Whoever the code acts for, as the `created_by` column keeps them. */
+	const creator = (): string => {
+		const { id, kind } = ctx.actor();
+		return id ?? kind;
+	};
 
 	/** Inserts a person; ids come from the plugin's sequence. */
 	async function insertPerson(
@@ -333,7 +333,7 @@ export function createPeopleService(deps: Deps) {
 			{ base: handleBaseOf(user) },
 		);
 		if (!row) return undefined;
-		await audit(tx, SYSTEM, "person.created", row.id, {
+		await audit(tx, "person.created", row.id, {
 			kind: "member",
 			userId: user.userId,
 		});
@@ -375,7 +375,7 @@ export function createPeopleService(deps: Deps) {
 		take("locale", "locale", account.locale);
 		if (fields.length === 0) return;
 		await tx.update(person).set(patch).where(eq(person.id, row.id));
-		await audit(tx, SYSTEM, "person.updated", row.id, { changed: fields });
+		await audit(tx, "person.updated", row.id, { changed: fields });
 		await emit(tx, points.updated, { personId: row.id, changed: fields });
 	}
 
@@ -390,7 +390,7 @@ export function createPeopleService(deps: Deps) {
 			.update(person)
 			.set({ archivedAt: now() })
 			.where(eq(person.id, row.id));
-		await audit(tx, SYSTEM, "person.archived", row.id, { userDeleted: true });
+		await audit(tx, "person.archived", row.id, { userDeleted: true });
 		await emit(tx, points.archived, { personId: row.id });
 	}
 
@@ -458,7 +458,6 @@ export function createPeopleService(deps: Deps) {
 	async function createPerson(
 		tx: PluginDb,
 		input: CreateInput,
-		actor: Actor,
 	): Promise<PersonRef> {
 		const row = await insertPerson(
 			tx,
@@ -469,13 +468,13 @@ export function createPeopleService(deps: Deps) {
 				locale: input.locale ?? null,
 				note: input.note ?? null,
 				reminders: input.reminders ?? true,
-				createdBy: who(actor),
+				createdBy: creator(),
 			},
 			input.handle !== undefined ? { exact: input.handle } : undefined,
 		);
 		// Only an account conflict can leave no row, and a guest has no account.
 		const created = row!;
-		await audit(tx, actor, "person.created", created.id, {
+		await audit(tx, "person.created", created.id, {
 			kind: input.kind,
 			handle: created.handle,
 		});
@@ -491,7 +490,6 @@ export function createPeopleService(deps: Deps) {
 		tx: PluginDb,
 		account: UserRecord,
 		input: Omit<CreateInput, "kind" | "email">,
-		actor: Actor,
 	): Promise<PersonRef> {
 		const { displayName } = input;
 		const locale = input.locale ?? account.locale;
@@ -509,7 +507,7 @@ export function createPeopleService(deps: Deps) {
 					...(displayName === account.name ? [] : ["displayName"]),
 					...(locale === account.locale ? [] : ["locale"]),
 				],
-				createdBy: who(actor),
+				createdBy: creator(),
 			},
 			input.handle !== undefined
 				? { exact: input.handle }
@@ -517,7 +515,7 @@ export function createPeopleService(deps: Deps) {
 		);
 		// The account got its member from a sign-in in the meantime.
 		if (!row) throw new PeopleError("user-linked");
-		await audit(tx, actor, "person.created", row.id, {
+		await audit(tx, "person.created", row.id, {
 			kind: "member",
 			userId: account.id,
 		});
@@ -541,7 +539,6 @@ export function createPeopleService(deps: Deps) {
 		tx: PluginDb,
 		personId: string,
 		patch: PersonPatch,
-		actor: Actor,
 	): Promise<void> {
 		const row = await requireOwn(tx, personId);
 		if (row.forgottenAt) throw new PeopleError("forgotten");
@@ -559,7 +556,7 @@ export function createPeopleService(deps: Deps) {
 			values.detached = [...row.detached, ...detach];
 		}
 		await tx.update(person).set(values).where(eq(person.id, row.id));
-		await audit(tx, actor, "person.updated", row.id, {
+		await audit(tx, "person.updated", row.id, {
 			before: Object.fromEntries(changed.map((key) => [key, row[key]])),
 			after: Object.fromEntries(changed.map((key) => [key, patch[key]])),
 		});
@@ -574,7 +571,6 @@ export function createPeopleService(deps: Deps) {
 		tx: PluginDb,
 		personId: string,
 		options: { overrideReason?: string },
-		actor: Actor,
 	): Promise<void> {
 		const row = await requireOwn(tx, personId);
 		if (row.archivedAt) return;
@@ -592,7 +588,7 @@ export function createPeopleService(deps: Deps) {
 			.update(person)
 			.set({ archivedAt: now() })
 			.where(eq(person.id, row.id));
-		await audit(tx, actor, "person.archived", row.id, {
+		await audit(tx, "person.archived", row.id, {
 			...(denials.length > 0
 				? {
 						overridden: true,
@@ -604,14 +600,14 @@ export function createPeopleService(deps: Deps) {
 		await emit(tx, points.archived, { personId: row.id });
 	}
 
-	async function restorePerson(tx: PluginDb, personId: string, actor: Actor) {
+	async function restorePerson(tx: PluginDb, personId: string) {
 		const row = await requireOwn(tx, personId);
 		if (!row.archivedAt) return;
 		await tx
 			.update(person)
 			.set({ archivedAt: null })
 			.where(eq(person.id, row.id));
-		await audit(tx, actor, "person.restored", row.id);
+		await audit(tx, "person.restored", row.id);
 		await emit(tx, points.restored, { personId: row.id });
 	}
 
@@ -623,7 +619,6 @@ export function createPeopleService(deps: Deps) {
 		tx: PluginDb,
 		fromId: string,
 		intoId: string,
-		actor: Actor,
 	): Promise<PersonRef> {
 		if (fromId === intoId) throw new PeopleError("merge-same");
 		// Both rows are locked in id order, so two merges in opposite directions take turns.
@@ -648,7 +643,7 @@ export function createPeopleService(deps: Deps) {
 			.update(person)
 			.set({ mergedInto: rootId })
 			.where(or(eq(person.id, fromId), eq(person.mergedInto, fromId)));
-		await audit(tx, actor, "person.merged", fromId, { into: rootId });
+		await audit(tx, "person.merged", fromId, { into: rootId });
 		await emit(tx, points.merged, {
 			fromPersonId: fromId,
 			intoPersonId: rootId,
@@ -661,7 +656,6 @@ export function createPeopleService(deps: Deps) {
 		tx: PluginDb,
 		personId: string,
 		userId: string,
-		actor: Actor,
 	): Promise<void> {
 		const row = await requireOwn(tx, personId);
 		if (row.kind === "member" || row.userId !== null) {
@@ -679,7 +673,7 @@ export function createPeopleService(deps: Deps) {
 			.update(person)
 			.set({ kind: "member", userId })
 			.where(eq(person.id, row.id));
-		await audit(tx, actor, "person.linked", row.id, { userId, kind: row.kind });
+		await audit(tx, "person.linked", row.id, { userId, kind: row.kind });
 		await emit(tx, points.updated, {
 			personId: row.id,
 			changed: ["kind", "userId"],
@@ -693,7 +687,8 @@ export function createPeopleService(deps: Deps) {
 	async function forgetPerson(
 		tx: PluginDb,
 		personId: string,
-		actor: Actor,
+		/** Whoever a purge runs for; without one, whoever the code acts for. */
+		actor?: Actor,
 	): Promise<void> {
 		const row = await requireOwn(tx, personId);
 		if (row.forgottenAt) return;
@@ -707,14 +702,20 @@ export function createPeopleService(deps: Deps) {
 				forgottenAt: now(),
 			})
 			.where(eq(person.id, row.id));
-		await audit(tx, actor, "person.forgotten", row.id, {
-			before: {
-				displayName: row.displayName,
-				email: row.email,
-				locale: row.locale,
-				note: row.note,
+		await audit(
+			tx,
+			"person.forgotten",
+			row.id,
+			{
+				before: {
+					displayName: row.displayName,
+					email: row.email,
+					locale: row.locale,
+					note: row.note,
+				},
 			},
-		});
+			actor,
+		);
 		await emit(tx, points.forgotten, { personId: row.id });
 	}
 
@@ -782,7 +783,6 @@ export function createPeopleService(deps: Deps) {
 			description?: string;
 			reminders?: boolean;
 		},
-		actor: Actor,
 	): Promise<{ groupId: string }> {
 		// raw-sql: the id is needed before the insert, to name the owner of the handle claim.
 		const [{ id }] = (await tx.execute(
@@ -795,9 +795,9 @@ export function createPeopleService(deps: Deps) {
 			displayName: input.displayName.trim(),
 			description: input.description ?? null,
 			reminders: input.reminders ?? true,
-			createdBy: who(actor),
+			createdBy: creator(),
 		});
-		await audit(tx, actor, "group.created", id, { handle });
+		await audit(tx, "group.created", id, { handle });
 		await emit(tx, points.groupCreated, { groupId: id });
 		return { groupId: id };
 	}
@@ -810,7 +810,6 @@ export function createPeopleService(deps: Deps) {
 			description?: string | null;
 			reminders?: boolean;
 		},
-		actor: Actor,
 	): Promise<void> {
 		const row = await requireGroup(tx, groupId);
 		const changed = (Object.keys(patch) as (keyof typeof patch)[]).filter(
@@ -821,7 +820,7 @@ export function createPeopleService(deps: Deps) {
 			.update(peopleGroup)
 			.set(Object.fromEntries(changed.map((key) => [key, patch[key]])))
 			.where(eq(peopleGroup.id, groupId));
-		await audit(tx, actor, "group.changed", groupId, {
+		await audit(tx, "group.changed", groupId, {
 			before: Object.fromEntries(changed.map((key) => [key, row[key]])),
 			after: Object.fromEntries(changed.map((key) => [key, patch[key]])),
 		});
@@ -832,7 +831,6 @@ export function createPeopleService(deps: Deps) {
 		tx: PluginDb,
 		groupId: string,
 		archived: boolean,
-		actor: Actor,
 	): Promise<void> {
 		const row = await requireGroup(tx, groupId);
 		if ((row.archivedAt !== null) === archived) return;
@@ -840,12 +838,7 @@ export function createPeopleService(deps: Deps) {
 			.update(peopleGroup)
 			.set({ archivedAt: archived ? now() : null })
 			.where(eq(peopleGroup.id, groupId));
-		await audit(
-			tx,
-			actor,
-			archived ? "group.archived" : "group.restored",
-			groupId,
-		);
+		await audit(tx, archived ? "group.archived" : "group.restored", groupId);
 		await emit(tx, archived ? points.groupArchived : points.groupChanged, {
 			groupId,
 		});
@@ -863,7 +856,6 @@ export function createPeopleService(deps: Deps) {
 			role?: string | undefined;
 			weight?: number | undefined;
 		}[],
-		actor: Actor,
 	): Promise<void> {
 		await requireGroup(tx, groupId);
 		// The members are replaced as a whole, so two writers of one group take turns.
@@ -939,7 +931,7 @@ export function createPeopleService(deps: Deps) {
 					entry.weight == null ? [] : [[id, entry.weight]],
 				),
 			);
-		await audit(tx, actor, "group.members-set", groupId, {
+		await audit(tx, "group.members-set", groupId, {
 			before: Object.fromEntries(
 				[...before].map(([id, row]) => [id, row.role ?? undefined]),
 			),

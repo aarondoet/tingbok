@@ -177,8 +177,8 @@ export default defineServer({
 			if (held.has(protocolId)) throw new HookAbort(m.hold_veto);
 		});
 
-		ctx.availability.define("manage", (actor) =>
-			ctx.permissions.allows({ actor, permission: PERMISSION }),
+		ctx.availability.define("manage", () =>
+			ctx.permissions.allows({ permission: PERMISSION }),
 		);
 
 		// -- Runs -------------------------------------------------------------------------------------
@@ -239,88 +239,93 @@ export default defineServer({
 		});
 
 		// -- The page ---------------------------------------------------------------------------------
+		//
+		// Whoever may manage the retention decides about the records of every plugin and every meeting type, so the
+		// page reads them at system level. It shows names and dates of records, never their content.
 
 		ctx.actions.define("overview", {
 			...declared.overview,
 			permission: PERMISSION,
-			handler: async (_input, { db }) => {
-				const datasets = await listDatasets(db, ctx.datasets);
-				if (datasets.some((dataset) => hasWork(dataset.policies))) {
-					await scheduleDay(nextDay());
-				}
-				const types = await ctx.types.readableBy({ kind: "system" });
-				const holds = await Promise.all(
-					(await listHolds(db)).map(async (entry) => ({
-						protocolId: entry.protocolId,
-						title:
-							(await ctx.protocols.get(entry.protocolId))?.slug ??
-							entry.protocolId,
-						reason: entry.reason,
-						by:
-							entry.createdBy === null
-								? undefined
-								: (await ctx.users.get(entry.createdBy))?.name,
-						at: entry.createdAt.toString(),
-					})),
-				);
-				return {
-					graceDays: await graceDays(),
-					datasets,
-					types: types.map(({ id: typeId, name }) => ({ id: typeId, name })),
-					holds,
-					runs: (await listRuns(db)).map((run) => ({
-						...run,
-						startedAt: run.startedAt.toString(),
-						finishedAt: run.finishedAt?.toString(),
-					})),
-				};
-			},
+			handler: (_input, { db }) =>
+				ctx.asSystem(async () => {
+					const datasets = await listDatasets(db, ctx.datasets);
+					if (datasets.some((dataset) => hasWork(dataset.policies))) {
+						await scheduleDay(nextDay());
+					}
+					const types = await ctx.types.readable();
+					const holds = await Promise.all(
+						(await listHolds(db)).map(async (entry) => ({
+							protocolId: entry.protocolId,
+							title:
+								(await ctx.protocols.get(entry.protocolId))?.slug ??
+								entry.protocolId,
+							reason: entry.reason,
+							by:
+								entry.createdBy === null
+									? undefined
+									: (await ctx.users.get(entry.createdBy))?.name,
+							at: entry.createdAt.toString(),
+						})),
+					);
+					return {
+						graceDays: await graceDays(),
+						datasets,
+						types: types.map(({ id: typeId, name }) => ({ id: typeId, name })),
+						holds,
+						runs: (await listRuns(db)).map((run) => ({
+							...run,
+							startedAt: run.startedAt.toString(),
+							finishedAt: run.finishedAt?.toString(),
+						})),
+					};
+				}),
 		});
 
 		ctx.actions.define("preview", {
 			...declared.preview,
 			permission: PERMISSION,
-			handler: async (input, { db }) => {
-				const none = { due: 0, samples: [] };
-				const dataset = purgeable(ctx.datasets, input.dataset);
-				if (dataset === undefined)
-					return { refused: "unknown-dataset", ...none };
-				if (!fits(dataset, input.policies))
-					return { refused: "invalid-policies", ...none };
-				// The dry run of a deletion asks this plugin's own veto, which needs a second connection of the pool of
-				// two while this action holds the first: so only one preview runs at a time.
-				// raw-sql: an advisory lock has no builder.
-				const [lock] = (await db.execute(
-					sql`SELECT pg_try_advisory_xact_lock(hashtext('builtin:retention/preview')) AS free`, // raw-sql: an advisory lock has no builder.
-				)) as unknown as [{ free: boolean }];
-				if (!lock.free) return { refused: "busy", ...none };
-				let due = 0;
-				const samples: string[] = [];
-				for await (const { ids } of duePages(
-					dueDeps(db),
-					dataset,
-					input.policies,
-				)) {
-					due += ids.length;
-					samples.push(...ids.slice(0, SAMPLES - samples.length));
-				}
-				const titles = await ctx.datasets.titles(dataset.key, samples);
-				return {
-					due,
-					samples: samples.map((sample) => titles.get(sample) ?? sample),
-				};
-			},
+			handler: (input, { db }) =>
+				ctx.asSystem(async () => {
+					const none = { due: 0, samples: [] };
+					const dataset = purgeable(ctx.datasets, input.dataset);
+					if (dataset === undefined)
+						return { refused: "unknown-dataset", ...none };
+					if (!fits(dataset, input.policies))
+						return { refused: "invalid-policies", ...none };
+					// The dry run of a deletion asks this plugin's own veto, which needs a second connection of the pool of
+					// two while this action holds the first: so only one preview runs at a time.
+					// raw-sql: an advisory lock has no builder.
+					const [lock] = (await db.execute(
+						sql`SELECT pg_try_advisory_xact_lock(hashtext('builtin:retention/preview')) AS free`, // raw-sql: an advisory lock has no builder.
+					)) as unknown as [{ free: boolean }];
+					if (!lock.free) return { refused: "busy", ...none };
+					let due = 0;
+					const samples: string[] = [];
+					for await (const { ids } of duePages(
+						dueDeps(db),
+						dataset,
+						input.policies,
+					)) {
+						due += ids.length;
+						samples.push(...ids.slice(0, SAMPLES - samples.length));
+					}
+					const titles = await ctx.datasets.titles(dataset.key, samples);
+					return {
+						due,
+						samples: samples.map((sample) => titles.get(sample) ?? sample),
+					};
+				}),
 		});
 
 		ctx.actions.define("savePolicies", {
 			...declared.savePolicies,
 			permission: PERMISSION,
-			handler: async (input, { db, actor }) => {
+			handler: async (input, { db }) => {
 				const dataset = purgeable(ctx.datasets, input.dataset);
 				if (dataset === undefined) return { refused: "unknown-dataset" };
 				if (!fits(dataset, input.policies))
 					return { refused: "invalid-policies" };
-				await savePolicies(db, ctx.audit, { ...input, actor });
+				await savePolicies(db, ctx.audit, input);
 				if (hasWork(input.policies)) await scheduleDay(nextDay());
 				return {};
 			},
@@ -331,7 +336,7 @@ export default defineServer({
 			permission: PERMISSION,
 			handler: async (input, { db }) => {
 				const { marks, more } = await listMarks(db, input);
-				const title = await titlesOf(ctx.datasets, marks);
+				const title = await ctx.asSystem(() => titlesOf(ctx.datasets, marks));
 				const grace = await graceDays();
 				return {
 					marks: marks.map((entry) => ({
@@ -351,8 +356,8 @@ export default defineServer({
 		ctx.actions.define("setExempt", {
 			...declared.setExempt,
 			permission: PERMISSION,
-			handler: async (input, { db, actor }) => ({
-				refused: await setExempt(db, ctx.audit, { ...input, at: now(), actor }),
+			handler: async (input, { db }) => ({
+				refused: await setExempt(db, ctx.audit, { ...input, at: now() }),
 			}),
 		});
 
@@ -361,12 +366,14 @@ export default defineServer({
 			permission: PERMISSION,
 			handler: async ({ typeId, date }) => {
 				const day = Temporal.PlainDate.from(date);
-				const { protocols } = await ctx.protocols.find({
-					typeId,
-					dateFrom: day,
-					dateTo: day,
-					limit: MAX_PROTOCOLS,
-				});
+				const { protocols } = await ctx.asSystem(() =>
+					ctx.protocols.find({
+						typeId,
+						dateFrom: day,
+						dateTo: day,
+						limit: MAX_PROTOCOLS,
+					}),
+				);
 				return protocols.map(({ id: protocolId, slug }) => ({
 					id: protocolId,
 					slug,
@@ -378,11 +385,18 @@ export default defineServer({
 			...declared.setHold,
 			permission: PERMISSION,
 			handler: async (input, { db, actor }) => {
-				if ((await ctx.protocols.get(input.protocolId)) === undefined) {
+				const found = await ctx.asSystem(() =>
+					ctx.protocols.get(input.protocolId),
+				);
+				if (found === undefined) {
 					return { refused: "unknown-protocol" };
 				}
 				return {
-					refused: await setHold(db, ctx.audit, { ...input, at: now(), actor }),
+					refused: await setHold(db, ctx.audit, {
+						...input,
+						at: now(),
+						createdBy: actor.id,
+					}),
 				};
 			},
 		});
@@ -390,8 +404,8 @@ export default defineServer({
 		ctx.actions.define("liftHold", {
 			...declared.liftHold,
 			permission: PERMISSION,
-			handler: async (input, { db, actor }) => ({
-				refused: await liftHold(db, ctx.audit, { ...input, actor }),
+			handler: async (input, { db }) => ({
+				refused: await liftHold(db, ctx.audit, input),
 			}),
 		});
 
@@ -399,7 +413,7 @@ export default defineServer({
 			...declared.runNow,
 			permission: PERMISSION,
 			handler: async (_input, { db, actor }) => {
-				await ctx.audit.write(db, { action: "run.requested", actor });
+				await ctx.audit.write(db, { action: "run.requested" });
 				await startRun(actor.id === undefined ? {} : { requestedBy: actor.id });
 				return {};
 			},

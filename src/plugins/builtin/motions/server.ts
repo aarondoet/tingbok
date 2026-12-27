@@ -1,6 +1,7 @@
 import {
 	ActionAbort,
 	defineServer,
+	forActor,
 	matchPerson,
 	type MotionLintData,
 	type MotionPersonLint,
@@ -81,11 +82,6 @@ const PERMISSION_ADMIN = "core:plugin.manage";
 /** The kind of a stored decision sheet, before the motion's ID. */
 const SHEET_KIND = "builtin:motions/decision:";
 
-type Actor = {
-	kind: "user" | "token" | "system" | "anonymous";
-	id?: string;
-};
-
 /** A person of the registry with what the plugin asks about them. */
 type Person = MotionPersonLint & { personId: string; forgotten: boolean };
 
@@ -101,8 +97,8 @@ export default defineServer({
 				return found?.type === "person" ? found.personId : undefined;
 			},
 			timeZone: () => ctx.time.getTimezone(),
-			seenBy: async (db, actor, motionId) => {
-				const [seen] = await visible(db, actor, [motionId]);
+			seenBy: async (db, motionId) => {
+				const [seen] = await visible(db, [motionId]);
 				return seen === undefined
 					? undefined
 					: {
@@ -398,16 +394,14 @@ export default defineServer({
 		// -- What a reader sees ---------------------------------------------------------------------
 
 		const rightsFor = async (
-			actor: Actor,
 			protocolIds: Iterable<string>,
 		): Promise<(protocolId: string) => Rights> => {
 			const rights = new Map<string, Rights>();
 			for (const protocolId of new Set(protocolIds)) {
-				const read = await ctx.access.canRead(actor, protocolId);
+				const read = await ctx.access.canRead(protocolId);
 				rights.set(protocolId, {
 					read,
-					internal:
-						read && (await ctx.access.canReadInternal(actor, protocolId)),
+					internal: read && (await ctx.access.canReadInternal(protocolId)),
 				});
 			}
 			// Asked only for the protocols given above.
@@ -422,14 +416,13 @@ export default defineServer({
 			>;
 		};
 
+		/** The motions whoever the code acts for may see, each with what they see of it. */
 		const visible = async (
 			db: typeof ctx.db,
-			actor: Actor,
 			ids?: readonly string[],
 		): Promise<Visible[]> => {
 			const stored = [...(await load(db, ids)).values()];
 			const rights = await rightsFor(
-				actor,
 				stored.flatMap((entry) =>
 					entry.appearances.map((found) => found.protocolId),
 				),
@@ -440,14 +433,13 @@ export default defineServer({
 			});
 		};
 
-		/** The values a motion had before a protocol, as the actor may read them. */
+		/** The values a motion had before a protocol, as whoever the code acts for may read them. */
 		const inheritedFor = async (
 			protocolId: string,
 			startsAt: string,
-			actor: Actor,
 			db: typeof ctx.db = ctx.db,
 		): Promise<Map<string, MotionValues>> => {
-			const entries = await visible(db, actor);
+			const entries = await visible(db);
 			return new Map(
 				entries.flatMap(({ stored, view }) => {
 					const earlier = view.occurrences.filter(
@@ -477,7 +469,8 @@ export default defineServer({
 				let found = types.get(typeId);
 				if (found === undefined) {
 					found = Promise.all([
-						ctx.protocols.getType(typeId),
+						// The type that owns a motion can be another one than the reader's: its name is no secret.
+						ctx.asSystem(() => ctx.protocols.getType(typeId)),
 						settingsOf(typeId),
 					]).then(([type, settings]) => ({
 						name: type?.name ?? "",
@@ -517,11 +510,9 @@ export default defineServer({
 		ctx.actions.define("list", {
 			...declared.list,
 			permission: PERMISSION_READ,
-			handler: async (input, { db, actor }) => {
+			handler: async (input, { db }) => {
 				const present = await presenter();
-				const all = await Promise.all(
-					(await visible(db, actor)).map(present.motion),
-				);
+				const all = await Promise.all((await visible(db)).map(present.motion));
 				const undecided = new Map<string, number>();
 				for (const found of all) {
 					undecided.set(
@@ -571,10 +562,10 @@ export default defineServer({
 		ctx.actions.define("get", {
 			...declared.get,
 			permission: PERMISSION_READ,
-			handler: async (input, { db, actor }) => {
+			handler: async (input, { db }) => {
 				const present = await presenter();
 				const people = present.everyone !== undefined;
-				const [entry] = await visible(db, actor, [input.id]);
+				const [entry] = await visible(db, [input.id]);
 				if (entry === undefined) return { people, places: [] };
 				const { storeDecisionSheets } = await global();
 				const places: PlaceDto[] = [];
@@ -625,7 +616,7 @@ export default defineServer({
 		ctx.actions.define("card", {
 			...declared.card,
 			permission: PERMISSION_READ,
-			handler: async (input, { db, actor }) => {
+			handler: async (input, { db }) => {
 				const summary = await ctx.protocols.get(input.protocolId);
 				const everyone = await registry();
 				const own = fieldValues(input.attributes);
@@ -636,27 +627,24 @@ export default defineServer({
 					proposers: [],
 					majorityPlaceholder: false,
 				};
-				if (
-					summary === undefined ||
-					!(await ctx.access.canRead(actor, input.protocolId))
-				) {
-					return empty;
-				}
+				if (summary === undefined) return empty;
 				const inherited = await inheritedFor(
 					input.protocolId,
 					summary.date.toString(),
-					actor,
 					db,
 				);
 				const state = stateOf([
 					inherited.get(String(input.attributes.id)) ?? {},
 					own,
 				]);
-				const facts = await factsFor(
-					input.protocolId,
-					summary.typeId,
-					everyone,
-					state.time === undefined ? [] : [state.time],
+				// Who came is internal; the card shows only what follows from it for this vote.
+				const facts = await ctx.asSystem(() =>
+					factsFor(
+						input.protocolId,
+						summary.typeId,
+						everyone,
+						state.time === undefined ? [] : [state.time],
+					),
 				);
 				const proposal = proposalOf(
 					{
@@ -679,8 +667,7 @@ export default defineServer({
 				const { proposerGroup } = await settingsOf(summary.typeId);
 				return {
 					...empty,
-					printable:
-						directory !== undefined && (await directory.canPrint(actor)),
+					printable: directory !== undefined && (await directory.canPrint()),
 					locked:
 						summary.status === "publishing" || summary.status === "published",
 					...(state.status === undefined ? {} : { status: state.status }),
@@ -721,7 +708,6 @@ export default defineServer({
 		const editMotion = (
 			protocolId: string,
 			id: string,
-			actor: Actor,
 			change: (
 				data: Readonly<Record<string, unknown>>,
 			) => Readonly<Record<string, unknown>>,
@@ -729,7 +715,6 @@ export default defineServer({
 			ctx.protocols.editBlocks({
 				protocolId,
 				lang: MOTION_LANG,
-				actor,
 				change: ({ data }) =>
 					data.id === id ? { data: change(data) } : undefined,
 			});
@@ -767,7 +752,7 @@ export default defineServer({
 			...declared.record,
 			permission: PERMISSION_EDIT,
 			protocol: "protocolId",
-			handler: async (input, { db, actor }) => {
+			handler: async (input, { db }) => {
 				const proposers =
 					input.proposers === undefined
 						? undefined
@@ -776,34 +761,28 @@ export default defineServer({
 					input.votes !== undefined && input.time === undefined
 						? await currentTime(input.protocolId)
 						: undefined;
-				const written = await editMotion(
-					input.protocolId,
-					input.id,
-					actor,
-					(data) => {
-						const next: Record<string, unknown> = { ...data };
-						if (input.votes !== undefined) next.votes = input.votes;
-						for (const key of ["weightedVotes", "time", "casting"] as const) {
-							const value = input[key];
-							if (value === null) delete next[key];
-							else if (value !== undefined) next[key] = value;
-						}
-						if (now !== undefined && next.time === undefined) next.time = now;
-						if (input.status === "open") delete next.status;
-						else if (input.status !== undefined) next.status = input.status;
-						if (proposers !== undefined) {
-							if (proposers.length === 0) delete next.proposers;
-							else next.proposers = proposers;
-						}
-						return next;
-					},
-				);
+				const written = await editMotion(input.protocolId, input.id, (data) => {
+					const next: Record<string, unknown> = { ...data };
+					if (input.votes !== undefined) next.votes = input.votes;
+					for (const key of ["weightedVotes", "time", "casting"] as const) {
+						const value = input[key];
+						if (value === null) delete next[key];
+						else if (value !== undefined) next[key] = value;
+					}
+					if (now !== undefined && next.time === undefined) next.time = now;
+					if (input.status === "open") delete next.status;
+					else if (input.status !== undefined) next.status = input.status;
+					if (proposers !== undefined) {
+						if (proposers.length === 0) delete next.proposers;
+						else next.proposers = proposers;
+					}
+					return next;
+				});
 				if (written.changed) {
 					await ctx.audit.write(db, {
 						action: "motion.recorded",
 						subject: input.protocolId,
 						data: { motion: input.id },
-						actor,
 					});
 				}
 				return written;
@@ -849,7 +828,6 @@ export default defineServer({
 		 */
 		const applyOutcomes = async (
 			protocolId: string,
-			actor: Actor,
 			wanted: (id: unknown, category: Category, outcome: Proposed) => boolean,
 		) => {
 			const summary = await ctx.protocols.get(protocolId);
@@ -857,22 +835,20 @@ export default defineServer({
 			const tree = await ctx.protocols.readTree(protocolId, {
 				version: "internal",
 			});
-			const facts = await factsFor(
-				protocolId,
-				summary.typeId,
-				await registry(),
-				tree === undefined ? [] : voteTimesOf(tree),
-			);
+			// The outcome of a vote does not depend on what the one who applies it may read.
+			const { facts, inherited } = await ctx.asSystem(async () => ({
+				facts: await factsFor(
+					protocolId,
+					summary.typeId,
+					await registry(),
+					tree === undefined ? [] : voteTimesOf(tree),
+				),
+				inherited: await inheritedFor(protocolId, summary.date.toString()),
+			}));
 			if (facts.categories.length === 0) return { changed: false };
-			const inherited = await inheritedFor(
-				protocolId,
-				summary.date.toString(),
-				{ kind: "system" },
-			);
 			return ctx.protocols.editBlocks({
 				protocolId,
 				lang: MOTION_LANG,
-				actor,
 				change: ({ data }) => {
 					const own = fieldValues(data);
 					if (data.status !== undefined || own.votes === undefined) {
@@ -901,10 +877,9 @@ export default defineServer({
 			...declared.apply,
 			permission: PERMISSION_EDIT,
 			protocol: "protocolId",
-			handler: async (input, { db, actor }) => {
+			handler: async (input, { db }) => {
 				const written = await applyOutcomes(
 					input.protocolId,
-					actor,
 					(id) => id === input.id,
 				);
 				if (written.changed) {
@@ -912,7 +887,6 @@ export default defineServer({
 						action: "motion.outcome-applied",
 						subject: input.protocolId,
 						data: { motion: input.id },
-						actor,
 					});
 				}
 				return written;
@@ -925,7 +899,6 @@ export default defineServer({
 			if (!categories.some((category) => category.autoApply)) return;
 			await applyOutcomes(
 				protocolId,
-				{ kind: "system" },
 				// Below a presumed quorum the outcome is only proposed: someone decides by applying it.
 				(_id, category, outcome) =>
 					category.autoApply && !("belowQuorum" in outcome),
@@ -937,24 +910,21 @@ export default defineServer({
 		ctx.actions.define("printable", {
 			...declared.printable,
 			permission: PERMISSION_READ,
-			handler: async (_input, { actor }) => ({
-				printable: (await printer()?.canPrint(actor)) ?? false,
+			handler: async () => ({
+				printable: (await printer()?.canPrint()) ?? false,
 			}),
 		});
 
 		ctx.actions.define("print", {
 			...declared.print,
 			permission: PERMISSION_READ,
-			handler: async (input, { actor }) => {
+			handler: async (input) => {
 				const found = printer();
 				if (found === undefined) return { queued: false };
-				// The printer checks that the actor may read the protocol and print there.
-				await found.printDocument(
-					{
-						source: { protocolId: input.protocolId, blockRef: input.id },
-					},
-					actor,
-				);
+				// The printer checks that the user may read the protocol and print there.
+				await found.printDocument({
+					source: { protocolId: input.protocolId, blockRef: input.id },
+				});
 				return { queued: true };
 			},
 		});
@@ -966,12 +936,13 @@ export default defineServer({
 		 * occurrences in protocols before the linted one, of types whose internal parts the reader may read.
 		 */
 		ctx.hooks.collect("lint.occurrences", async ({ protocolId, actor }) => {
+			const forReader = forActor(ctx, actor);
 			const readable = new Set(
-				(await ctx.types.readableBy(actor)).map((type) => type.id),
+				(await forReader(() => ctx.types.readable())).map((type) => type.id),
 			);
 			const summary = await ctx.protocols.get(protocolId);
 			const startsAt = summary?.date.toString() ?? "";
-			const entries = await visible(ctx.db, actor);
+			const entries = await forReader(() => visible(ctx.db));
 			const occurrences = entries.flatMap(({ stored, view }) =>
 				view.occurrences
 					.filter(
@@ -1010,14 +981,16 @@ export default defineServer({
 						)
 					: [],
 			);
-			const inherited = await inheritedFor(protocolId, startsAt, actor);
+			const inherited = await forReader(() =>
+				inheritedFor(protocolId, startsAt),
+			);
 			const belowQuorum = await belowQuorumIn(
 				protocolId,
 				summary.typeId,
 				everyone,
 				inherited,
 				// The reader is told only about the motions of the text they may read.
-				(await ctx.access.canReadInternal(actor, protocolId))
+				(await forReader(() => ctx.access.canReadInternal(protocolId)))
 					? "internal"
 					: "public",
 			);
@@ -1179,11 +1152,10 @@ export default defineServer({
 			method: "GET",
 			path: "/sheets/:protocolId/:id",
 			permission: PERMISSION_READ,
-			handler: async (_input, { actor, params }) => {
+			handler: async (_input, { params }) => {
 				const found = await ctx.protocols.readStoredExport({
 					protocolId: params.protocolId!,
 					kind: `${SHEET_KIND}${params.id}`,
-					actor,
 				});
 				if (found === undefined) {
 					return new Response(null, { status: 404 });
@@ -1209,14 +1181,15 @@ export default defineServer({
 		ctx.actions.define("saveCategories", {
 			...declared.saveCategories,
 			permission: PERMISSION_ADMIN,
-			handler: async (input, { db, actor }) => {
+			handler: async (input, { db }) => {
 				const kept = new Set(input.categories.map((category) => category.key));
 				const removed = (await global()).categories.filter(
 					(category) => !kept.has(category.key),
 				);
 				const inUse: { key: string; types: string[] }[] = [];
 				if (removed.length > 0) {
-					const types = await ctx.types.readableBy({ kind: "system" });
+					// Every type that uses the category, also those the admin's groups cannot read.
+					const types = await ctx.asSystem(() => ctx.types.readable());
 					const defaults = await Promise.all(
 						types.map(async (type) => ({
 							name: type.name,
@@ -1235,7 +1208,6 @@ export default defineServer({
 					await ctx.audit.write(db, {
 						action: "categories.saved",
 						data: { categories: input.categories.map((entry) => entry.key) },
-						actor,
 					});
 				}
 				return { inUse };
@@ -1273,7 +1245,7 @@ export default defineServer({
 			...declared.saveTypeSettings,
 			permission: PERMISSION_TYPE,
 			meetingType: "typeId",
-			handler: async (input, { db, actor }) => {
+			handler: async (input, { db }) => {
 				const { categories } = await global();
 				const key = input.defaultCategory;
 				if (key && !categories.some((category) => category.key === key)) {
@@ -1288,7 +1260,6 @@ export default defineServer({
 				await ctx.audit.write(db, {
 					action: "type-settings.saved",
 					subject: input.typeId,
-					actor,
 				});
 				return { unknownCategory: false };
 			},
@@ -1297,8 +1268,12 @@ export default defineServer({
 		// What `builtin:meetings` reads to follow an approval motion and to offer motions in its picker, and what a
 		// plugin that runs votes reads and writes.
 		const exported: MotionsExports = {
-			decisionOf: (motionId) => decisionOf(ctx.db, motionId),
-			motionsOfType: (input) => motionsOfType(ctx.db, input),
+			decisionOf: (motionId) =>
+				decisionOf(ctx.db, motionId, ctx.access.canRead),
+			motionsOfType: async (input) =>
+				(await ctx.types.readable()).some((type) => type.id === input.typeId)
+					? motionsOfType(ctx.db, input)
+					: [],
 			motionsIn: async (protocolId) => {
 				const summary = await ctx.protocols.get(protocolId);
 				const tree = await ctx.protocols.readTree(protocolId, {
@@ -1310,9 +1285,10 @@ export default defineServer({
 						global(),
 						settingsOf(summary.typeId),
 						issuedIds(ctx.db),
-						inheritedFor(protocolId, summary.date.toString(), {
-							kind: "system",
-						}),
+						// Only for the category, which decides how the votes count.
+						ctx.asSystem(() =>
+							inheritedFor(protocolId, summary.date.toString()),
+						),
 					]);
 				const found = new Map<string, MotionInText>();
 				for (const { motionId, values } of occurrencesOf(
@@ -1342,10 +1318,9 @@ export default defineServer({
 				votes,
 				weightedVotes,
 				time,
-				actor,
 			}) => {
 				let found = false;
-				await editMotion(protocolId, motionId, actor, (data) => {
+				await editMotion(protocolId, motionId, (data) => {
 					found = true;
 					const next: Record<string, unknown> = { ...data, votes };
 					// The rest of an earlier vote goes with it.

@@ -108,10 +108,9 @@ export function registerDatasets(
 		schema: TodoData,
 		bulkExport: false,
 		// The exporting user gets what the todo's page shows them, and of its assignees only the person.
-		async disclose({ id, data }, { db, actor, subject }) {
+		async disclose({ id, data }, { db, subject }) {
 			const [seen] = await visibleTodos(
 				ports.access,
-				actor,
 				(await load(db, [id])).values(),
 			);
 			if (seen === undefined) {

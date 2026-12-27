@@ -1,4 +1,4 @@
-import { ActionAbort, defineServer } from "@tingbok/plugin-sdk";
+import { AccessDenied, ActionAbort, defineServer } from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import { sql } from "drizzle-orm";
 import * as v from "valibot";
@@ -391,7 +391,6 @@ export default defineServer({
 		const refusalOf = async (
 			input: v.InferOutput<typeof declared.setApproval.input>,
 			summary: { id: string; typeId: string; date: { toString(): string } },
-			actor: { kind: string; id?: string },
 		) => {
 			const minDate = dateOf(summary.date);
 			if (input.kind === "motion") {
@@ -414,7 +413,7 @@ export default defineServer({
 				other.typeId === summary.typeId &&
 				other.status !== "planned" &&
 				dateOf(other.date) >= minDate &&
-				(await ctx.access.canRead(actor, other.id));
+				(await ctx.access.canRead(other.id));
 			return valid ? undefined : m.approval_error_protocol;
 		};
 
@@ -451,7 +450,7 @@ export default defineServer({
 			...declared.approvalForm,
 			permission: PERMISSION_EDIT,
 			protocol: "protocolId",
-			handler: async ({ protocolId }, { actor, db }) => {
+			handler: async ({ protocolId }, { db }) => {
 				const summary = await ctx.protocols.get(protocolId);
 				// The host checked the protocol exists before the permission.
 				const minDate = dateOf(summary!.date);
@@ -463,7 +462,6 @@ export default defineServer({
 				const protocols = [];
 				for (const other of found.protocols) {
 					if (other.id === protocolId || other.status === "planned") continue;
-					if (!(await ctx.access.canRead(actor, other.id))) continue;
 					protocols.push({
 						protocolId: other.id,
 						date: dateOf(other.date),
@@ -488,12 +486,12 @@ export default defineServer({
 			...declared.setApproval,
 			permission: PERMISSION_EDIT,
 			protocol: "protocolId",
-			handler: async (input, { actor, db }) => {
+			handler: async (input, { db }) => {
 				const summary = await published(input.protocolId);
-				const refusal = await refusalOf(input, summary, actor);
+				const refusal = await refusalOf(input, summary);
 				if (refusal !== undefined) throw new ActionAbort(refusal);
 				const { protocolId, ...change } = input;
-				return setApproval(approvals(db), db, { protocolId, change, actor });
+				return setApproval(approvals(db), db, { protocolId, change });
 			},
 		});
 
@@ -505,8 +503,11 @@ export default defineServer({
 				const { defaultUrl, createAtCompile, ...forCalendar } =
 					await settingsOf(typeId);
 				if (calendar() === undefined) return { defaultUrl, createAtCompile };
-				// The host checked that the type exists before the permission.
-				const { groups } = (await ctx.types.readers(typeId))!;
+				// The host checked that the type exists before the permission, and that the caller manages it: the
+				// groups of its access lists are theirs to see.
+				const { groups } = (await ctx.asSystem(() =>
+					ctx.types.readers(typeId),
+				))!;
 				return {
 					defaultUrl,
 					createAtCompile,
@@ -519,10 +520,7 @@ export default defineServer({
 			...declared.saveTypeSettings,
 			permission: PERMISSION_TYPE,
 			meetingType: "typeId",
-			handler: async (
-				{ typeId, calendar: forCalendar, ...rest },
-				{ db, actor },
-			) => {
+			handler: async ({ typeId, calendar: forCalendar, ...rest }, { db }) => {
 				const url = v.safeParse(
 					typeSettings.entries.defaultUrl,
 					rest.defaultUrl,
@@ -534,7 +532,6 @@ export default defineServer({
 				await ctx.audit.write(db, {
 					action: "type-settings.saved",
 					subject: typeId,
-					actor,
 				});
 				return { invalidUrl: false };
 			},
@@ -542,13 +539,17 @@ export default defineServer({
 
 		// What `builtin:mail` reads for the ICS of an invitation: the online meeting URL of a protocol.
 		const exported: MeetingsExports = {
-			meetingUrlOf: (protocolId: string) => meetingUrlOf(ports(), protocolId),
+			meetingUrlOf: async (protocolId: string) =>
+				(await ctx.access.canReadInternal(protocolId))
+					? meetingUrlOf(ports(), protocolId)
+					: undefined,
 			// What a circulation plugin calls when a resolution by circulation approved the minutes.
 			approveByCirculation: async (protocolId, given) => {
 				// The same check as the action's: a reference that is too long throws.
 				const reference = v.parse(circulationReference, given);
 				const summary = await ctx.protocols.get(protocolId);
 				if (summary?.status !== "published") return { approved: false };
+				if (!(await ctx.access.canEdit(protocolId))) throw new AccessDenied();
 				await ctx.db.transaction((tx) =>
 					setApproval(approvals(tx), tx, {
 						protocolId,
@@ -556,7 +557,6 @@ export default defineServer({
 							kind: "circulation",
 							...(reference === undefined ? {} : { reference }),
 						},
-						actor: { kind: "system" },
 					}),
 				);
 				return { approved: true };
@@ -567,18 +567,15 @@ export default defineServer({
 		ctx.actions.define("upcomingMeetings", {
 			...declared.upcomingMeetings,
 			permission: PERMISSION_READ,
-			handler: async (_input, { actor, db }) => {
-				const types = await ctx.types.readableBy(actor);
+			handler: async (_input, { db }) => {
+				const types = await ctx.types.readable();
 				const meetings = await upcomingMeetingsOf(
 					ports(db),
 					types.map((type) => type.id),
 				);
 				const listed = [];
 				for (const { plannedProtocolId, slug, url, ...rest } of meetings) {
-					const internal = await ctx.access.canReadInternal(
-						actor,
-						plannedProtocolId,
-					);
+					const internal = await ctx.access.canReadInternal(plannedProtocolId);
 					// The address and the online meeting URL go to readers of internal parts only.
 					listed.push(
 						internal
@@ -599,12 +596,13 @@ export default defineServer({
 			...declared.nextMeetings,
 			permission: "core:protocol.read",
 			protocol: "protocolId",
-			handler: async (input, { actor, db }) => {
-				const internal = await ctx.access.canReadInternal(
-					actor,
-					input.protocolId,
+			handler: async (input, { db }) => {
+				const internal = await ctx.access.canReadInternal(input.protocolId);
+				// The text the reader has names the meeting. The planned protocol, which not every reader of that
+				// text may open, only says that the meeting is still to come.
+				const meetings = await ctx.asSystem(() =>
+					nextMeetingsOf(ports(db), input.protocolId),
 				);
-				const meetings = await nextMeetingsOf(ports(db), input.protocolId);
 				return {
 					meetings: meetings.map(({ plannedProtocolId, slug, url, ...rest }) =>
 						internal

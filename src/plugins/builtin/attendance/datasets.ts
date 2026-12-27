@@ -90,7 +90,7 @@ export function registerDatasets(
 		bulkExport: false,
 		// An entry says of a person that they came, or that someone voted for them; when they came and went, their
 		// role and their weight are shown to readers of the internal version only.
-		async disclose({ data }, { actor, subject }) {
+		async disclose({ data }, { subject }) {
 			const isOwn = (id: string) => !!subject.person?.includes(id);
 			const attended = data.personId !== null && isOwn(data.personId);
 			const proxyFor = data.proxyFor.filter(isOwn);
@@ -102,7 +102,7 @@ export function registerDatasets(
 			const withheld =
 				attended &&
 				details &&
-				!(await ports.access.canReadInternal(actor, data.protocolId));
+				!(await ports.access.canReadInternal(data.protocolId));
 			return {
 				data: {
 					...data,

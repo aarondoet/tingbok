@@ -1015,13 +1015,11 @@ describe("a protocol that says little", () => {
 			},
 		});
 		await compile(fleeting);
-		const found = await call<{ todo?: Dto }>(
-			TODOS,
-			"get",
-			{ id: "T-63" },
-			ADMIN,
-		);
-		expect(found.todo?.body).toBe("Brief");
+		// Nobody reads a protocol that is gone, so its todo is seen only once the protocol is back.
+		const get = () => call<{ todo?: Dto }>(TODOS, "get", { id: "T-63" }, ADMIN);
+		expect((await get()).todo).toBeUndefined();
+		protocols.push(fleeting);
+		expect((await get()).todo?.body).toBe("Brief");
 		await fire("protocol.delete", { protocolId: "p-63" });
 	});
 });

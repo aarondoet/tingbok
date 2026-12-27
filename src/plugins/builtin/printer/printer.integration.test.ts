@@ -488,23 +488,26 @@ describe("the printers a user's groups allow, and the library API", () => {
 		await act("savePrinters", withBoardRoom());
 		try {
 			const api = host.exportsOf(PRINTER) as PrinterExports;
-			expect(await api.canPrint(ADA)).toBe(true);
-			expect(await api.canPrint({ kind: "anonymous" })).toBe(false);
-			expect(await api.listPrinters(GRACE)).toEqual([
+			expect(await host.as(ADA, () => api.canPrint())).toBe(true);
+			expect(await host.as({ kind: "anonymous" }, () => api.canPrint())).toBe(
+				false,
+			);
+			expect(await host.as(GRACE, () => api.listPrinters())).toEqual([
 				{ id: "office", name: "Office", isDefault: true },
 			]);
 			await expect(
-				api.printDocument(
-					{ source: { protocolId: "p-1" }, printerId: "board" },
-					GRACE,
+				host.as(GRACE, () =>
+					api.printDocument({
+						source: { protocolId: "p-1" },
+						printerId: "board",
+					}),
 				),
 			).rejects.toThrow("printer-unknown");
-			const jobId = await api.printDocument(
-				{
+			const jobId = await host.as(ADA, () =>
+				api.printDocument({
 					source: { protocolId: "p-1" },
 					options: { copies: 3 },
-				},
-				ADA,
+				}),
 			);
 			expect(await rowOf(jobId)).toMatchObject({
 				protocolId: "p-1",
@@ -520,12 +523,11 @@ describe("the printers a user's groups allow, and the library API", () => {
 		await act("savePrinters", withBoardRoom());
 		try {
 			const api = host.exportsOf(PRINTER) as PrinterExports;
-			const jobId = await api.printDocument(
-				{
+			const jobId = await host.as(ADA, () =>
+				api.printDocument({
 					source: { protocolId: "p-1", version: "public", blockRef: "b1" },
 					printerId: "board",
-				},
-				ADA,
+				}),
 			);
 			expect(await rowOf(jobId)).toMatchObject({
 				protocolId: "p-1",

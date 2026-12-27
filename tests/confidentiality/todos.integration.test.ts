@@ -7,6 +7,7 @@
  * docs); the last test records that.
  */
 import {
+	AccessDenied,
 	type PluginId,
 	syntaxContributions,
 	type SyntaxRoot,
@@ -179,9 +180,14 @@ describe("todos keep internal text from a reader without internal access", () =>
 		["ofProtocol", { protocolId: "p-1" }],
 		["ofProtocol", { protocolId: "p-2" }],
 		["query", { protocolId: "p-3", attributes: {} }],
-		["carryOptions", { protocolId: "p-3" }],
 	])("%s %o", async (name, input) => {
 		expect(leaked(await call(name, input))).toEqual([]);
+	});
+
+	it("refuses to look for todos to carry over, which compares with the internal text", async () => {
+		await expect(call("carryOptions", { protocolId: "p-3" })).rejects.toThrow(
+			AccessDenied,
+		);
 	});
 
 	it("hides a todo as a whole once its latest occurrence is internal", async () => {

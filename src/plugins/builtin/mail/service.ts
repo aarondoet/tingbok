@@ -106,7 +106,6 @@ export interface ProtocolsLike {
 	exportPdf(input: {
 		protocolId: string;
 		version: AccessLevel;
-		actor: { kind: "system" };
 	}): Promise<{ bytes: Uint8Array; filename: string } | undefined>;
 }
 
@@ -790,7 +789,6 @@ export async function fanOutPublication(
 			.exportPdf({
 				protocolId: protocol.id,
 				version: access,
-				actor: { kind: "system" },
 			})
 			.then((pdf) =>
 				pdf === undefined

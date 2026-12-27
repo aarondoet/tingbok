@@ -1,9 +1,11 @@
 import {
+	AccessDenied,
 	ActionAbort,
 	defineServer,
 	exportsFor,
 	HookAbort,
 	type PluginDb,
+	requireSystem,
 	type TimezoneContext,
 } from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
@@ -573,7 +575,6 @@ export default defineServer({
 		// for a second connection while the transaction holds one.
 		const captureBlocks = async (
 			protocolId: string,
-			actor: Actor,
 			refusal: "skip" | "veto" | "fail",
 			db: typeof ctx.db = ctx.db,
 		): Promise<void> => {
@@ -639,7 +640,6 @@ export default defineServer({
 					if (body === undefined || body === block.body) return undefined;
 					return { body, data: { ...block.data, captured: stamp } };
 				},
-				actor,
 			});
 		};
 
@@ -779,8 +779,8 @@ export default defineServer({
 			return actor.id;
 		};
 
-		const isAdmin = (actor: Actor) =>
-			ctx.permissions.allows({ actor, permission: PERMISSION_MANAGE });
+		const isAdmin = () =>
+			ctx.permissions.allows({ permission: PERMISSION_MANAGE });
 
 		ctx.actions.define("calendars", {
 			...declared.calendars,
@@ -872,7 +872,7 @@ export default defineServer({
 					.from(calendar)
 					.where(eq(calendar.id, input.calendarId));
 				const shared = row !== undefined && row.ownerId === null;
-				if (shared && !(await isAdmin(actor))) {
+				if (shared && !(await isAdmin())) {
 					throw new ActionAbort(m.error_calendar_not_found);
 				}
 				const { calendarId, ...flags } = input;
@@ -942,7 +942,7 @@ export default defineServer({
 			...declared.saveTypeSettings,
 			permission: PERMISSION_TYPE,
 			meetingType: "typeId",
-			handler: async ({ typeId, sharedCalendarId }, { db, actor }) => {
+			handler: async ({ typeId, sharedCalendarId }, { db }) => {
 				const stored = (await sharedCalendarOfType(typeId)) ?? "";
 				// An unchanged choice is kept, also when its calendar stopped receiving events meanwhile.
 				if (sharedCalendarId === stored) return {};
@@ -968,7 +968,6 @@ export default defineServer({
 				await ctx.audit.write(db, {
 					action: "type-settings.saved",
 					subject: typeId,
-					actor,
 				});
 				return {};
 			},
@@ -1087,7 +1086,7 @@ export default defineServer({
 		ctx.actions.define("blockEvents", {
 			...declared.blockEvents,
 			permission: PERMISSION_READ,
-			handler: async (input, { actor, db }) => {
+			handler: async (input, { db }) => {
 				const protocol = await ctx.protocols.get(input.protocolId);
 				if (protocol === undefined)
 					throw new ActionAbort(m.error_protocol_not_found);
@@ -1095,7 +1094,7 @@ export default defineServer({
 				if (protocol.status !== "draft") {
 					return { mode: "captured" as const, events: [], addable: [] };
 				}
-				if (!(await ctx.access.canReadInternal(actor, input.protocolId))) {
+				if (!(await ctx.access.canReadInternal(input.protocolId))) {
 					throw new ActionAbort(m.error_forbidden);
 				}
 				const parsed = v.safeParse(blockData, input.attributes);
@@ -1117,7 +1116,6 @@ export default defineServer({
 				});
 				const max = parsed.output.max;
 				const canCreate = await ctx.permissions.allows({
-					actor,
 					permission: PERMISSION_CREATE,
 				});
 				return {
@@ -1138,8 +1136,8 @@ export default defineServer({
 		ctx.actions.define("captureNow", {
 			...declared.captureNow,
 			permission: PERMISSION_READ,
-			handler: async (input, { actor, db }) => {
-				await captureBlocks(input.protocolId, actor, "fail", db);
+			handler: async (input, { db }) => {
+				await captureBlocks(input.protocolId, "fail", db);
 				return {};
 			},
 		});
@@ -1147,10 +1145,10 @@ export default defineServer({
 		// The capture of the calendar blocks. A publish captures first, while the protocol is still a draft, and a
 		// refused calendar vetoes the publish. Each save of a draft by a person captures again, as a system edit.
 		ctx.hooks.before("protocol.before-publish", async ({ protocolId }) => {
-			await captureBlocks(protocolId, { kind: "system" }, "veto");
+			await captureBlocks(protocolId, "veto");
 		});
 		ctx.hooks.after("document.draft-saved", async ({ protocolId }) => {
-			await captureBlocks(protocolId, { kind: "system" }, "skip");
+			await captureBlocks(protocolId, "skip");
 		});
 
 		// -- Feed -----------------------------------------------------------------------------------
@@ -1183,7 +1181,6 @@ export default defineServer({
 				await ctx.audit.write(db, {
 					action: "feed.rotated",
 					subject: userId,
-					actor,
 				});
 				return feedUrlsOf(ctx.config.baseUrl, token);
 			},
@@ -1198,7 +1195,6 @@ export default defineServer({
 				await ctx.audit.write(db, {
 					action: "feed.turned-off",
 					subject: userId,
-					actor,
 				});
 				return {};
 			},
@@ -1278,12 +1274,19 @@ export default defineServer({
 
 		// -- Exports ----------------------------------------------------------------------------------
 
+		// Whose calendars somebody may use: their own. The system asks for anybody.
+		const forUser = (userId: string) => {
+			const { kind, id } = ctx.actor();
+			if (kind !== "system" && id !== userId) throw new AccessDenied();
+		};
+
 		// The exports depend on the caller: a plugin writes events and registers kinds under its own id only.
 		return exportsFor((caller): CalendarExports => ({
 			upsertEvent: async (
 				input: CalendarEventInput,
 				context?: TimezoneContext,
 			) => {
+				requireSystem(ctx, "upsertEvent");
 				await upsertSource(
 					ctx.db,
 					sourceEnvWith(),
@@ -1294,6 +1297,7 @@ export default defineServer({
 				);
 			},
 			removeEvent: async (sourceKey: string) => {
+				requireSystem(ctx, "removeEvent");
 				parseSourceKey(sourceKey, caller);
 				await removeSource(ctx.db, sourceEnvWith(), sourceKey);
 			},
@@ -1301,6 +1305,7 @@ export default defineServer({
 				registry.register(caller, kind);
 			},
 			flaggedSourceKeys: async (sourceKeys) => {
+				requireSystem(ctx, "flaggedSourceKeys");
 				if (sourceKeys.length === 0) return [];
 				const rows = await ctx.db
 					.select({ sourceKey: link.sourceKey })
@@ -1314,15 +1319,25 @@ export default defineServer({
 				return [...new Set(rows.map((row) => row.sourceKey))];
 			},
 			buildICS: (entries) => buildICS(entries),
-			listEvents: async (query) => listEventsFor(ctx.db, listingEnv(), query),
+			listEvents: async (query) => {
+				if (!(await ctx.permissions.allows({ permission: PERMISSION_READ }))) {
+					throw new AccessDenied();
+				}
+				if (query.userId !== undefined) forUser(query.userId);
+				return listEventsFor(ctx.db, listingEnv(), query);
+			},
 			syncNow: async (userId) => {
+				forUser(userId);
 				for (const item of await calendarsFor(ctx.db, userId)) {
 					if (item.pull) await refreshNow(item.id);
 				}
 			},
-			listCalendars: async (userId, options) =>
-				calendarsFor(ctx.db, userId, options),
+			listCalendars: async (userId, options) => {
+				forUser(userId);
+				return calendarsFor(ctx.db, userId, options);
+			},
 			getDefaultCalendar: async (userId) => {
+				forUser(userId);
 				const [found] = await ctx.db
 					.select({ row: calendar, scope: account.scope })
 					.from(calendar)
