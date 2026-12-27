@@ -5,8 +5,9 @@ import { declared } from "./actions.js";
 import { NOTE_LANG, NOTE_TAKEN, type NoteViewData } from "./block.js";
 import { m } from "./i18n.gen.js";
 import type { SurfaceLintData } from "./lint.js";
-import manifest from "./manifest.js";
+import manifest, { greetingSettings } from "./manifest.js";
 import type {} from "../../../../src/plugins/builtin/attendance/types.js";
+import type {} from "../../../../src/plugins/builtin/mail/types.js";
 import type {} from "../../../../src/plugins/builtin/motions/types.js";
 import type {} from "../../../../src/plugins/builtin/people/types.js";
 import type {} from "../../../../src/plugins/builtin/todos/types.js";
@@ -40,12 +41,14 @@ export default defineServer({
 		attachments,
 		db,
 		hooks,
+		languages,
 		live,
 		permissions,
 		plugins,
 		protocols,
 		routes,
 		rules,
+		settings,
 		storage,
 		views,
 	}) => {
@@ -106,8 +109,51 @@ export default defineServer({
 				},
 			});
 		addField();
+		/** Mail can go into the plugin's storage instead of to a server, and to whoever is on its list. */
+		const extendMail = () => {
+			const mail = plugins.get("builtin:mail");
+			mail?.registerTransport({
+				id: "shelf",
+				label: m.shelf,
+				send: ({ deliveryId, ...sent }) =>
+					storage.put(
+						`mails/${deliveryId}`,
+						new TextEncoder().encode(JSON.stringify(sent)),
+					),
+			});
+			mail?.registerRecipientType({
+				id: "list",
+				label: m.mailing_list,
+				value: m.mailing_list_name,
+				resolve: async ({ value }) => [{ address: `${value}@example.org` }],
+			});
+		};
+		extendMail();
+		hooks.before("builtin:mail/mail.before-queue", () => undefined);
 		hooks.after("plugin.enable", ({ pluginId }) => {
 			if (pluginId === "builtin:people") addField();
+			if (pluginId === "builtin:mail") extendMail();
+		});
+		/** The greeting an administrator wrote for a language, or the first one of the instance's languages. */
+		const greetingIn = async (locale: string) => {
+			const { greetings } = v.parse(
+				greetingSettings,
+				await settings.global.get(),
+			);
+			return [locale, ...languages()]
+				.map((language) => greetings[language])
+				.find((text) => text !== undefined);
+		};
+		actions.define("previewGreeting", {
+			...declared.previewGreeting,
+			permission: "core:meeting-type.manage",
+			meetingType: "typeId",
+			handler: async ({ locale, config }) => {
+				const text = await greetingIn(locale);
+				return text === undefined
+					? { notice: m.no_greeting() }
+					: { title: m.greet(), text: `${text} ${String(config.to)}` };
+			},
 		});
 		actions.define("save", {
 			...declared.save,

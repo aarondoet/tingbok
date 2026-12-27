@@ -13,5 +13,12 @@
 	"use_new_name": "Den neuen Namen verwenden",
 	"waiting": ".input {$count :integer}\n.match $count\n0 {{Keine Nachrichten}}\none {{Eine Nachricht}}\n* {{{$count} Nachrichten}}",
 	"kept": "Das Beispiel lässt dieses Todo, wie es ist.",
-	"nickname": "Spitzname"
+	"nickname": "Spitzname",
+	"greet": "Jemanden begrüßen",
+	"no_greeting": "Es gibt noch keine Begrüßung.",
+	"greetings": "Begrüßungen",
+	"greet_to": "Wer begrüßt wird",
+	"shelf": "Die Ablage des Oberflächenbeispiels",
+	"mailing_list": "Eine Liste des Oberflächenbeispiels",
+	"mailing_list_name": "Name der Liste"
 }

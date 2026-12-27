@@ -44,6 +44,7 @@ vi.mock("../../../../tests/fixtures/plugins/example-surface/i18n.gen.js", () =>
 		"marker",
 		"trigger_note_taken",
 		"greet",
+		"no_greeting",
 	]),
 );
 
@@ -1591,6 +1592,41 @@ describe("the testkit's rules", () => {
 		} finally {
 			await without.close();
 		}
+	});
+
+	it("tells a plugin the languages of the instance: English and German unless the test names others", async () => {
+		const surface = await load("example-surface");
+		const id = "example:surface" as PluginId;
+		const previewIn = async (languages?: string[]) => {
+			const host = await createTestHost({
+				database: databaseFromEnv((await database).env),
+				plugins: [surface],
+				...(languages === undefined ? {} : { languages }),
+			});
+			try {
+				await host
+					.settingsOf(id)!
+					.global.set(
+						{ greetings: { de: "Hallo" } },
+						{ actor: { kind: "plugin", id } },
+					);
+				return await host.action(id, "previewGreeting")!.def.handler(
+					{
+						typeId: "t",
+						protocolId: "p",
+						locale: "fr",
+						config: { to: "Ada" },
+					} as never,
+					{ db: host.db(id), actor: { kind: "user", id: "u" } } as never,
+				);
+			} finally {
+				await host.close();
+			}
+		};
+		await expect(previewIn()).resolves.toMatchObject({ text: "Hallo Ada" });
+		await expect(previewIn(["en", "fr"])).resolves.toEqual({
+			notice: "plugin_example_surface_no_greeting",
+		});
 	});
 
 	it("records what the sample plugin tells open pages, and asks it who may listen", async () => {
