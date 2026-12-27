@@ -434,15 +434,22 @@ While your plugin is switched off, rules with one of its triggers or actions wai
 - `builtin:printer` prints a protocol or a block (`printDocument`) or any PDF of yours (`printPdf`), for whoever your code acts for or, as the system, for nobody; `jobStatus` says where the job stands. A handler of `builtin:printer/job.before-queue` sees each new job with the plugin that prints it, and changes its name, options and document or refuses it. The events `builtin:printer/job.completed` and `job.failed` report its end. `registerTransport` adds a way to reach printers, see below.
 - `builtin:meetings` lists the meetings still to come (`upcoming`) and says whether the minutes of a protocol are approved (`approvalOf`), for whoever your code acts for. The events `builtin:meetings/meeting.planned`, `meeting.moved` (with the date and place before) and `meeting.cancelled` report every planned protocol, whether a meeting block, a recurrence or a person planned it. A handler of `builtin:meetings/protocol.before-approve` returns a reason to refuse an approval, whether an editor, another plugin or an accepted motion gives it. `ctx.hooks.resolve("builtin:meetings/meeting.url", …)` supplies the URL of an online meeting. The slots `builtin:meetings/meeting.card` and `builtin:meetings/approval.panel` add to each meeting of the card and the dashboard's list, and to the panel that approves the minutes.
 - `builtin:retention` lets you keep a protocol from being deleted with a legal hold of your own (`holdSet`, `holdLift`), and `isHeld` says whether anyone holds it. Each plugin lifts only its own hold. A handler of `builtin:retention/record.before-purge` throws `HookAbort` with a reason to keep a record that a run is about to purge; a handler that fails keeps it too. The events `builtin:retention/records.purged`, `hold.set` and `hold.lifted` report what happened. Data of your own gets rules when its dataset declares a purge.
+- `builtin:search` searches for whoever your code acts for (`query`), with the kinds, meeting types, dates and facets you name. A user's searches count towards their searches per minute. Put things of your own into the index at system level, in hooks, events and jobs: `registerSourceKind`, then `upsertEntry` and `removeEntry`, and a full sync (`beginSync`, `endSync`) in `ctx.hooks.after("builtin:search/rebuild", …)`. An entry is found by those its `access` and `audience` name, so push the public and the internal text as two entries. `ResultRow` draws a result: `ui.override("builtin:search/ResultRow", …)` draws your own kind and shows the original for all others. `registerExtractor` reads the text of attachments, see below.
 - Official plugins, which are installed separately, describe in their own guides what they offer to other plugins.
+
+### Registering with another plugin
+
+Some exports take something from you, such as a field, a way to send mail or an extractor. Register with `ctx.plugins.extend(id, register)` in your setup. `register` gets the exports of that plugin once on every instance, also while it is switched off, so everything is in place when an admin switches it on. Nothing happens when the plugin is not installed, or its version is outside the range you declare.
+
+Do nothing else in `register`: the plugin may be off. Everything you call at other times, in handlers and jobs, comes from `ctx.plugins.get`.
 
 ### A field on people
 
-Your plugin can add a field to people, such as a phone number. The People page shows and edits it, and it is part of the CSV files, the data set `people` and the export of a person's data. Register it in your setup, and again when `builtin:people` is enabled later:
+Your plugin can add a field to people, such as a phone number. The People page shows and edits it, and it is part of the CSV files, the data set `people` and the export of a person's data. Register it in your setup:
 
 ```ts
-const addField = () =>
-	ctx.plugins.get("builtin:people")?.registerField({
+ctx.plugins.extend("builtin:people", (people) =>
+	people.registerField({
 		id: "phone",
 		label: m.phone,
 		type: "text",
@@ -451,11 +458,8 @@ const addField = () =>
 		check: ({ value }) =>
 			isPhone(value) ? undefined : { reason: m.not_a_phone },
 		write: ({ personId, value }) => savePhone(personId, value),
-	});
-addField();
-ctx.hooks.after("plugin.enable", ({ pluginId }) => {
-	if (pluginId === "builtin:people") addField();
-});
+	}),
+);
 ```
 
 - You store the values in your own tables. The types are `text`, `multiline`, `date` and `choice` (with `options`); the length, the date and the choice are checked before you are asked.
@@ -466,23 +470,24 @@ ctx.hooks.after("plugin.enable", ({ pluginId }) => {
 
 ### A way to send mail, and kinds of recipients
 
-Register both in your setup, and again when `builtin:mail` is enabled later, like a field on people:
+Register both in your setup:
 
 ```ts
-const mail = ctx.plugins.get("builtin:mail");
-mail?.registerTransport({
-	id: "api",
-	label: m.transport,
-	isConfigured: async () => (await apiKey()) !== undefined,
-	send: ({ deliveryId, to, cc, replyTo, subject, text, html, attachments }) =>
-		postToService(/* … */),
-});
-mail?.registerRecipientType({
-	id: "holder",
-	label: m.holders_of_an_office,
-	value: m.name_of_the_office,
-	resolve: async ({ typeId, value }) =>
-		(await holdersOf(typeId, value)).map((personId) => ({ personId })),
+ctx.plugins.extend("builtin:mail", (mail) => {
+	mail.registerTransport({
+		id: "api",
+		label: m.transport,
+		isConfigured: async () => (await apiKey()) !== undefined,
+		send: ({ deliveryId, to, cc, replyTo, subject, text, html, attachments }) =>
+			postToService(/* … */),
+	});
+	mail.registerRecipientType({
+		id: "holder",
+		label: m.holders_of_an_office,
+		value: m.name_of_the_office,
+		resolve: async ({ typeId, value }) =>
+			(await holdersOf(typeId, value)).map((personId) => ({ personId })),
+	});
 });
 ```
 
@@ -494,20 +499,22 @@ mail?.registerRecipientType({
 
 ### A way to reach printers
 
-Printers are reached with IPP. For any other way, such as a print service on the web, register a transport in your setup, and again when `builtin:printer` is enabled later:
+Printers are reached with IPP. For any other way, such as a print service on the web, register a transport in your setup:
 
 ```ts
-ctx.plugins.get("builtin:printer")?.registerTransport({
-	id: "api",
-	label: m.print_service,
-	address: m.printer_number,
-	send: async ({ jobId, address, jobName, options, document }) => {
-		const job = await postToService(/* … */);
-		return { state: "printing", handle: job.id };
-	},
-	status: async ({ handle }) => progressOf(await askService(handle)),
-	test: async (address) => (await printerAt(address))?.state,
-});
+ctx.plugins.extend("builtin:printer", (printer) =>
+	printer.registerTransport({
+		id: "api",
+		label: m.print_service,
+		address: m.printer_number,
+		send: async ({ jobId, address, jobName, options, document }) => {
+			const job = await postToService(/* … */);
+			return { state: "printing", handle: job.id };
+		},
+		status: async ({ handle }) => progressOf(await askService(handle)),
+		test: async (address) => (await printerAt(address))?.state,
+	}),
+);
 ```
 
 - An admin chooses the connection of each printer. `address` is the label of a text the settings ask for with it; leave it out when you need none.
@@ -516,6 +523,26 @@ ctx.plugins.get("builtin:printer")?.registerTransport({
 - `status` is asked every 30 seconds, for a day at most. A service that cannot be asked answers `completed` in `send`, once it has taken over the job.
 - People see the reasons in their job list, so leave secrets out of them.
 - While your plugin is off, its printers are not offered, and waiting jobs are tried again and then fail. They never go to another printer.
+
+### Text from attachments
+
+`builtin:search` finds attachments by their name. An extractor reads the text of some media types, so that they are found by what they say too:
+
+```ts
+ctx.plugins.extend("builtin:search", (search) =>
+	search.registerExtractor({
+		id: "pdf",
+		mimeTypes: ["application/pdf"],
+		extract: async ({ body, signal }) => textOf(await bytesOf(body), signal),
+	}),
+);
+```
+
+- `extract` runs in a job at system level, once for each file and version of your plugin. The result has the access of the file: whoever may not download it does not find it by its text.
+- `mimeTypes` may name a whole kind, such as `image/*`. An extractor that names the type goes before those.
+- The administrators limit the size of the files (25 MB) and the time for each of them (60 seconds). `signal` ends when the time is up. The job shares its instance with everything else, so leave heavy work to a service or a worker thread.
+- A file that fails is found by its name only. It is tried again with a new version of your plugin, or when an administrator rebuilds the index.
+- Of a very long text, the first 250,000 characters count.
 
 ### Letting others add to your plugin
 

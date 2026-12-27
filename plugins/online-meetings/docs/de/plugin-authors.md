@@ -14,16 +14,18 @@ Andere Plugins können nutzen, was dieses anbietet. Gib `tingbok:online-meetings
 
 ## Einen Videodienst ergänzen
 
-`tingbok:online-meetings` hält Sitzungen auf Jitsi und BigBlueButton ab. Für jeden anderen Dienst registriere einen Anbieter in deinem Setup und noch einmal, wenn das Plugin später aktiviert wird:
+`tingbok:online-meetings` hält Sitzungen auf Jitsi und BigBlueButton ab. Für jeden anderen Dienst registriere einen Anbieter in deinem Setup:
 
 ```ts
-ctx.plugins.get("tingbok:online-meetings")?.registerProvider({
-	id: "rooms",
-	label: m.service_name,
-	isReady: async (typeId) => (await accountOf(typeId)) !== undefined,
-	open: async (room) => createRoom(room.id, room.name),
-	joinUrl: async (room, person) => linkFor(room.id, person.name, person.moderator),
-});
+ctx.plugins.extend("tingbok:online-meetings", (meetings) =>
+	meetings.registerProvider({
+		id: "rooms",
+		label: m.service_name,
+		isReady: async (typeId) => (await accountOf(typeId)) !== undefined,
+		open: async (room) => createRoom(room.id, room.name),
+		joinUrl: async (room, person) => linkFor(room.id, person.name, person.moderator),
+	}),
+);
 ```
 
 - Ein Admin wählt den Dienst für jede Sitzungsart. Was deiner über eine Sitzungsart wissen muss, steht in den eigenen Einstellungen deines Plugins; `isReady` sagt, ob sie vollständig sind. Es wird für jede Sitzung einer Liste gefragt: Antworte aus deinen eigenen Daten und warte nie auf einen anderen Server. Ohne `isReady` ist der Dienst immer nutzbar.
