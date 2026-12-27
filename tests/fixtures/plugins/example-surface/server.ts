@@ -8,6 +8,7 @@ import type { SurfaceLintData } from "./lint.js";
 import manifest, { greetingSettings } from "./manifest.js";
 import type {} from "../../../../src/plugins/builtin/attendance/types.js";
 import type {} from "../../../../src/plugins/builtin/mail/types.js";
+import type {} from "../../../../src/plugins/builtin/meetings/types.js";
 import type {} from "../../../../src/plugins/builtin/motions/types.js";
 import type {} from "../../../../src/plugins/builtin/people/types.js";
 import type {} from "../../../../src/plugins/builtin/printer/types.js";
@@ -85,6 +86,11 @@ export default defineServer({
 		hooks.resolve("builtin:attendance/voter.eligible", () => undefined);
 		hooks.after("builtin:attendance/attendance.changed", () => {});
 		hooks.after("builtin:attendance/quorum.changed", () => {});
+		// Minutes are approved without an objection, and what happens to a meeting is only watched.
+		hooks.collect("builtin:meetings/protocol.before-approve", () => undefined);
+		hooks.after("builtin:meetings/meeting.planned", () => {});
+		hooks.after("builtin:meetings/meeting.moved", () => {});
+		hooks.after("builtin:meetings/meeting.cancelled", () => {});
 		// Nobody is kept from being merged or forgotten.
 		hooks.collect("builtin:people/person.before-merge", () => undefined);
 		hooks.collect("builtin:people/person.before-forget", () => undefined);
@@ -302,6 +308,13 @@ export default defineServer({
 				const jobId = await printer?.printPdf({ document, name });
 				return jobId && (await printer!.jobStatus(jobId));
 			},
+			/** The next meeting of a type that the calling code's user may know of, and whether minutes are approved. */
+			nextMeeting: async (typeId: string) =>
+				(
+					await plugins.get("builtin:meetings")?.upcoming({ typeId, limit: 1 })
+				)?.at(0),
+			minutesOf: async (protocolId: string) =>
+				(await plugins.get("builtin:meetings")?.approvalOf(protocolId))?.state,
 			/** Marks a todo as done, outside of its protocol. */
 			finish: async (todoId: string) =>
 				plugins.get("builtin:todos")?.setStatus(todoId, "resolved"),
