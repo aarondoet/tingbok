@@ -3,8 +3,10 @@ import * as v from "valibot";
 import {
 	type ApiSnapshot,
 	apiChanges,
+	canonicalType,
 	checkApiVersion,
 	formatSnapshot,
+	isCurrentSnapshot,
 	type Json,
 	leaves,
 	parseSnapshot,
@@ -436,5 +438,39 @@ describe("snapshot text and version messages, further cases", () => {
 		expect(checkApiVersion(base, head).message).toBe(
 			"builtin:test: the public API changed (2 changes: events.a added, events.b added) and needs at least 1.3.0; found 1.2.0",
 		);
+	});
+});
+
+describe("the order of a union's members", () => {
+	const written =
+		'(status: "open" | "done", at?: (string | null)[]) => { by: B | A<"y" | "x">; }';
+	const same =
+		'(status: "done" | "open", at?: (null | string)[]) => { by: A<"x" | "y"> | B; }';
+
+	it("is the same in the canonical form, and nothing else is changed", () => {
+		expect(canonicalType(written)).toBe(same);
+		expect(canonicalType(same)).toBe(same);
+		expect(canonicalType("Promise<{ a: string; }>")).toBe(
+			"Promise<{ a: string; }>",
+		);
+	});
+
+	const exporting = (type: string) =>
+		snapshot("1.2.0", { exports: { server: { set: type }, client: {} } });
+
+	it("is no change of the API", () => {
+		expect(checkApiVersion(exporting(written), exporting(same)).ok).toBe(true);
+		expect(
+			checkApiVersion(exporting(written), exporting("() => void")).required,
+		).toBe("major");
+	});
+
+	it("does not make a committed snapshot out of date", () => {
+		const text = formatSnapshot(exporting(written));
+		expect(isCurrentSnapshot(text, exporting(written))).toBe(true);
+		expect(isCurrentSnapshot(text, exporting(same))).toBe(true);
+		expect(isCurrentSnapshot(text, exporting("() => void"))).toBe(false);
+		expect(isCurrentSnapshot(undefined, exporting(same))).toBe(false);
+		expect(isCurrentSnapshot("{", exporting(same))).toBe(false);
 	});
 });

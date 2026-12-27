@@ -8,6 +8,7 @@
  * changes is a removal or a change and needs a major bump; a new leaf is an addition and needs a
  * minor bump. A fix changes no leaf, so it needs a patch bump, which the check does not require.
  */
+import ts from "typescript";
 import * as v from "valibot";
 import { bumpVersion, compareVersions } from "../plugin/version.ts";
 
@@ -132,6 +133,62 @@ export function apiChanges(
 	return changes;
 }
 
+/**
+ * A printed type with the members of each union in alphabetical order. The compiler prints them in the order
+ * in which it first met them anywhere in the program, so the same type can be printed in several ways.
+ */
+export function canonicalType(text: string): string {
+	const prefix = "type T = ";
+	const source = ts.createSourceFile(
+		"type.ts",
+		prefix + text,
+		ts.ScriptTarget.Latest,
+		true,
+	);
+	const render = (node: ts.Node): string => {
+		if (ts.isUnionTypeNode(node)) {
+			return node.types.map(render).sort().join(" | ");
+		}
+		let out = "";
+		let at = node.getStart(source);
+		ts.forEachChild(node, (child) => {
+			out += source.text.slice(at, child.getStart(source)) + render(child);
+			at = child.end;
+		});
+		return out + source.text.slice(at, node.end);
+	};
+	return render(source).slice(prefix.length);
+}
+
+/** An API whose exports have their types written in one way, for a comparison. */
+export function canonicalApi(api: Record<string, Json>): Record<string, Json> {
+	const typed = (value: Json): Json => {
+		if (Array.isArray(value)) return value.map(typed);
+		return value !== null && typeof value === "object"
+			? Object.fromEntries(
+					Object.entries(value).map(([key, member]) => [key, typed(member)]),
+				)
+			: canonicalType(String(value));
+	};
+	return "exports" in api ? { ...api, exports: typed(api.exports!) } : api;
+}
+
+/** Whether a snapshot file's text says the same as a snapshot. */
+export function isCurrentSnapshot(
+	text: string | undefined,
+	snapshot: ApiSnapshot,
+): boolean {
+	if (text === undefined) return false;
+	if (text === formatSnapshot(snapshot)) return true;
+	const canonical = (one: ApiSnapshot) =>
+		formatSnapshot({ ...one, api: canonicalApi(one.api) });
+	try {
+		return canonical(parseSnapshot(text)) === canonical(snapshot);
+	} catch {
+		return false;
+	}
+}
+
 /** The bump the changes need: a removal or change is major, an addition minor, nothing none. */
 export function requiredBump(changes: readonly ApiChange[]): Bump {
 	if (changes.some((change) => change.kind !== "added")) return "major";
@@ -189,7 +246,7 @@ export function checkApiVersion(
 			message: `${head.id}: new plugin, version ${head.version}`,
 		};
 	}
-	const changes = apiChanges(base.api, head.api);
+	const changes = apiChanges(canonicalApi(base.api), canonicalApi(head.api));
 	const required = requiredBump(changes);
 	const minimum = minimumVersion(base.version, required);
 	const warnings = undeprecatedChanges(base, changes);
