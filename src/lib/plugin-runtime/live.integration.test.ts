@@ -27,6 +27,7 @@ import {
 	stopPermissions,
 } from "../server/permissions/index.ts";
 import { startStorage } from "../server/storage/index.ts";
+import { setAuth } from "../server/auth/index.ts";
 import { FRONT_MATTER_TOPIC } from "../server/front-matter/schemas.ts";
 import { CORE_SOURCE } from "@tingbok/plugin-sdk/runtime";
 import { closePluginPools, pluginSchemas } from "./db.ts";
@@ -40,6 +41,7 @@ import {
 	pluginRunning,
 	ensurePluginActivation,
 	handleActivation,
+	liveActingContext,
 	livePermissionsAllows,
 	livePluginFileDeps,
 	livePluginPdfDeps,
@@ -643,6 +645,32 @@ describe("the services a plugin's files and PDF export use", () => {
 		await expect(allows({ permission, groups: ["board"] })).resolves.toBe(
 			false,
 		);
+	});
+
+	it("lets a plugin act for a user with their current groups, and as a visitor once their access has ended", async () => {
+		const held = new Set(["board"]);
+		setAuth({
+			groups: {
+				current: async (id: string) =>
+					id === "ada"
+						? { kind: "groups", groups: held }
+						: { kind: "ended", reason: "expired" },
+			},
+		} as never);
+		try {
+			const ctx = liveActingContext();
+			const seen = async () => ctx.current();
+			await expect(ctx.asUser("ada", seen)).resolves.toEqual({
+				kind: "user",
+				id: "ada",
+				groups: held,
+			});
+			await expect(ctx.asUser("gone", seen)).resolves.toEqual({
+				kind: "anonymous",
+			});
+		} finally {
+			setAuth(undefined);
+		}
 	});
 
 	it("exports no PDF, and reads no stored export, of a protocol that does not exist", async () => {

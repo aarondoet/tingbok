@@ -1,4 +1,4 @@
-import { syntaxContributions } from "@tingbok/plugin-sdk";
+import { AccessDenied, syntaxContributions } from "@tingbok/plugin-sdk";
 import type { PluginId } from "@tingbok/plugin-sdk";
 import {
 	createTestHost,
@@ -725,5 +725,33 @@ describe("the search sync without the search plugin", () => {
 		const queued = host.enqueued.length;
 		await host.runJob(ID, "sync-search", {});
 		expect(host.enqueued.length).toBe(queued);
+	});
+});
+
+describe("the registry for another plugin", () => {
+	it("tells somebody without the people permissions nothing, and creates nobody for them", async () => {
+		const api = exportsOf();
+		const [person] = await api.listPeople();
+		const ref = { personId: person!.personId };
+		await host.as({ kind: "anonymous" }, async () => {
+			await expect(api.getPerson(ref)).resolves.toBeUndefined();
+			await expect(api.resolveHandle("jane")).resolves.toBeUndefined();
+			await expect(api.listPeople()).resolves.toEqual([]);
+			await expect(api.membersOf("G-1")).resolves.toEqual([]);
+			await expect(api.memberWeights("G-1")).resolves.toEqual([]);
+			await expect(api.expand(["jane"])).resolves.toEqual([]);
+			await expect(api.recipientsOf([ref])).resolves.toEqual({
+				recipients: [],
+				omitted: [ref],
+			});
+			await expect(api.userIdOf(ref.personId)).resolves.toBeUndefined();
+			await expect(api.personOfUser("u-jane")).resolves.toBeUndefined();
+			await expect(
+				api.createGuest({ displayName: "Nobody's guest" } as never),
+			).rejects.toThrow(AccessDenied);
+		});
+		expect(await api.listPeople()).not.toContainEqual(
+			expect.objectContaining({ displayName: "Nobody's guest" }),
+		);
 	});
 });

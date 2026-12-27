@@ -75,6 +75,13 @@ describe("createTestHost over PostgreSQL", () => {
 		expect(action?.def.permission).toBe("example:hello.greet");
 	});
 
+	it("runs an action at system level when the test names no actor", async () => {
+		const action = host.action("example:hello" as PluginId, "greet")!;
+		await expect(
+			action.def.handler({ name: "Ada" } as never, {} as never),
+		).resolves.toEqual({ text: expect.stringContaining("Ada!") });
+	});
+
 	it("gives a consumer the exports of an installed dependency in range", () => {
 		expect(host.exportsOf("example:lib" as PluginId)).toMatchObject({
 			greet: expect.any(Function),
@@ -333,6 +340,9 @@ describe("the testkit's protocol reader", () => {
 				groups: [],
 			});
 			await expect(ctx.types.readers("zz")).resolves.toBeUndefined();
+			await expect(
+				host.as({ kind: "user", id: "ada" }, () => ctx.types.readers("t1")),
+			).rejects.toThrow("only the system reads the groups");
 		} finally {
 			await host.close();
 		}
@@ -470,6 +480,11 @@ describe("the testkit's protocol reader", () => {
 			// A protocol without a slug is named by its ID.
 			given[1]!.storedExports = { "example:hello/sheet": "%PDF" };
 			expect(await stored("a", "example:hello/sheet")).toBe("a.pdf");
+			await expect(
+				host.as({ kind: "anonymous" }, () =>
+					stored("a", "example:hello/sheet"),
+				),
+			).rejects.toThrow(AccessDenied);
 			expect(await ctx.users.get("u1")).toBeUndefined();
 			expect(host.surfaces("example:hello" as PluginId)).toEqual({
 				actions: [],
@@ -568,6 +583,10 @@ describe("the testkit's user directory", () => {
 			expect(
 				(await ctx.users.list({ after: "u1", limit: 5 })).map((u) => u.id),
 			).toEqual(["u2"]);
+			// A plugin can act for these accounts; anybody else has the rights of a visitor.
+			const actorFor = (id: string) => ctx.asUser(id, async () => ctx.actor());
+			expect(await actorFor("u1")).toEqual({ kind: "user", id: "u1" });
+			expect(await actorFor("nobody")).toEqual({ kind: "anonymous" });
 		} finally {
 			await host.close();
 		}

@@ -1,4 +1,9 @@
-import { ActionAbort, type PluginDb, type PluginId } from "@tingbok/plugin-sdk";
+import {
+	AccessDenied,
+	ActionAbort,
+	type PluginDb,
+	type PluginId,
+} from "@tingbok/plugin-sdk";
 import * as v from "valibot";
 import { describe, expect, it, vi } from "vitest";
 import { useLocale } from "../../../tests/helpers/i18n.ts";
@@ -188,6 +193,18 @@ describe("calling an action", () => {
 			status: 409,
 			body: { code: "action-refused", message: "The calendar is full." },
 		});
+	});
+
+	it("answers a handler that may not do something for its caller as a missing permission", async () => {
+		const { run } = fixture({
+			handler: () => {
+				throw new AccessDenied();
+			},
+		});
+		await expect(run({ id: "a" })).rejects.toMatchObject({ status: 403 });
+		await expect(run({ id: "a" }, { kind: "anonymous" })).rejects.toMatchObject(
+			{ status: 401 },
+		);
 	});
 
 	it("lets any other failure of a handler through unchanged", async () => {

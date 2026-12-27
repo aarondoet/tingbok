@@ -35,10 +35,10 @@ export default defineServer({
 
 		/** The room of a protocol, when the caller may enter it at some time and people meet there. */
 		const meetingFor = async (protocolId: string) => {
-			// Like the URL of any meeting, the room is for the readers of the internal parts.
-			if (!(await ctx.access.canReadInternal(protocolId))) return;
 			const protocol = await ctx.protocols.get(protocolId);
 			if (protocol === undefined) return;
+			// Like the URL of any meeting, the room is for the readers of the internal parts.
+			if (!(await ctx.access.canReadInternal(protocolId))) return;
 			const settings = await settingsOf(protocol.typeId);
 			const provider = providerOf(settings, ctx.http);
 			if (provider === undefined) return;

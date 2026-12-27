@@ -21,6 +21,7 @@ import { parse } from "../../../lib/syntax/parse.ts";
 import { createSyntaxRegistry } from "../../../lib/syntax/registry.ts";
 import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
+import { withoutAtLastLookup } from "../../../../tests/helpers/protocol-race.ts";
 import { issueIds } from "../../../../tests/helpers/issued-ids.ts";
 import { MOTION_SEQUENCE } from "./schema.ts";
 import { issueId } from "./service.ts";
@@ -814,6 +815,11 @@ describe("the exports", () => {
 			date: "2028-01-03",
 		});
 		await expect(api.decisionOf("M-62")).resolves.toEqual({});
+		// A protocol deleted while its motion is read is left out of the places.
+		expect((await get("M-62")).places).toHaveLength(1);
+		expect(
+			(await withoutAtLastLookup(protocols, "p-62", () => get("M-62"))).places,
+		).toEqual([]);
 		await expect(api.decisionOf("M-9999")).resolves.toBeUndefined();
 		await expect(
 			api.motionsOfType({ typeId: "board", from: "2028-01-01" }),
@@ -824,6 +830,13 @@ describe("the exports", () => {
 		await expect(
 			api.motionsOfType({ typeId: "board", from: "2028-01-04" }),
 		).resolves.toEqual([]);
+		// A caller learns nothing about a type or a motion they may not read.
+		await expect(
+			api.motionsOfType({ typeId: "hidden", from: "2028-01-01" }),
+		).resolves.toEqual([]);
+		await expect(
+			host.as(NOBODY, () => api.decisionOf("M-60")),
+		).resolves.toBeUndefined();
 	});
 });
 

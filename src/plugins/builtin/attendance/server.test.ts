@@ -817,3 +817,20 @@ describe("weights, proxies and the quorum", () => {
 		});
 	});
 });
+
+describe("the exports for a caller without rights", () => {
+	it("tells nothing about who came, nor about a type the caller may not read", async () => {
+		const { ctx } = fakeContext();
+		ctx.access.canReadInternal = vi.fn(async () => false);
+		ctx.types.readable = vi.fn(async () => []);
+		const exported = (await setup(ctx)) as AttendanceExports;
+		const nobody = { members: 0, guests: 0, total: 0 };
+		await expect(exported.headcount("p-1")).resolves.toEqual(nobody);
+		await expect(exported.headcountNow("p-1")).resolves.toEqual(nobody);
+		await expect(exported.votersNow("p-1", "18:00")).resolves.toEqual([]);
+		await expect(exported.expectedWeight("board")).resolves.toBeUndefined();
+		await expect(exported.quorumOf("board")).resolves.toBeUndefined();
+		await expect(exported.expectedMembers("board")).resolves.toBeUndefined();
+		expect(ctx.protocols.readTree).not.toHaveBeenCalled();
+	});
+});

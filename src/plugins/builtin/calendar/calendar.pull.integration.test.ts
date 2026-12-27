@@ -1,4 +1,4 @@
-import type { PluginId } from "@tingbok/plugin-sdk";
+import { AccessDenied, type PluginId } from "@tingbok/plugin-sdk";
 import {
 	createTestHost,
 	databaseFromEnv,
@@ -290,6 +290,20 @@ describe("the pull into the mirror", () => {
 			.filter((title) => title.startsWith("Standup"));
 		expect(titles.filter((title) => title === "Standup")).toHaveLength(3);
 		expect(titles.filter((title) => title === "Standup moved")).toHaveLength(1);
+	});
+
+	it("refuses a caller who may not read calendars", async () => {
+		await expect(
+			host.as({ kind: "anonymous" }, () =>
+				api().listEvents({ calendarIds: [], ...RANGE }),
+			),
+		).rejects.toThrow(AccessDenied);
+		// Nor may a caller ask for somebody else's.
+		await expect(
+			host.as({ kind: "user", id: "u-ben" }, () =>
+				api().listEvents({ userId: "u-ana", calendarIds: [workId], ...RANGE }),
+			),
+		).rejects.toThrow(AccessDenied);
 	});
 
 	it("refuses another user's calendar, a missing one, and a read with no user for a private one", async () => {

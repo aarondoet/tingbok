@@ -208,6 +208,19 @@ describe("editing the blocks of a plugin's type", () => {
 		expect(await sourceOf(id)).toContain("range: P1D");
 	});
 
+	it("writes the body alone and keeps the front matter with its comment", async () => {
+		const id = await newProtocol();
+		await writeSource(id, "```upcoming\nrange: P30D # a month\n```\n");
+		await expect(
+			editBlocksIn(writeDeps, id, "upcoming", () => ({ body: "- One" }), {
+				kind: "system",
+			}),
+		).resolves.toEqual({ changed: true });
+		const text = await sourceOf(id);
+		expect(text).toContain("range: P30D # a month");
+		expect(text).toContain("- One");
+	});
+
 	it("never passes a block of another plugin, nor a block in an internal part", async () => {
 		const id = await newProtocol();
 		await writeSource(

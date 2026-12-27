@@ -1,4 +1,9 @@
-import { ActionAbort, definePlugin, type PluginId } from "@tingbok/plugin-sdk";
+import {
+	AccessDenied,
+	ActionAbort,
+	definePlugin,
+	type PluginId,
+} from "@tingbok/plugin-sdk";
 import {
 	createTestHost,
 	databaseFromEnv,
@@ -712,6 +717,19 @@ describe("the circulation export", () => {
 			stale: false,
 		});
 		expect((await audit()).at(-1)).toMatchObject({ actor_kind: null });
+	});
+});
+
+describe("the circulation export for a user", () => {
+	it("refuses somebody who may not edit the protocol, and changes nothing", async () => {
+		const api = host.exportsOf(MEETINGS) as MeetingsExports;
+		const before = (await form()).approval;
+		await expect(
+			host.as({ kind: "user", id: "reader" }, () =>
+				api.approveByCirculation(MINUTES.id, "Mine"),
+			),
+		).rejects.toThrow(AccessDenied);
+		expect((await form()).approval).toEqual(before);
 	});
 });
 

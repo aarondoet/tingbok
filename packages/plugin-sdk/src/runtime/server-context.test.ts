@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PluginId } from "@tingbok/plugin-sdk";
+import { AccessDenied } from "../plugin/errors.ts";
 import { actingContext, type ActorRef, createActing } from "./acting.ts";
 import {
 	buildServerContext,
@@ -309,5 +310,26 @@ describe("the rate limit service", () => {
 		expect(() =>
 			ctx.rateLimit.consume({ key: "k", limit: 1, windowSeconds: 60 }),
 		).toThrow(PluginServiceUnavailable);
+	});
+});
+
+describe("the audit of a plugin", () => {
+	it("names whoever the code acts for, and lets only the system name somebody else", async () => {
+		const ctx = buildServerContext(services());
+		const execute = vi.fn(async () => undefined);
+		const write = (actor?: { kind: "user"; id: string }) =>
+			ctx.audit.write({ execute } as never, {
+				action: "thing.done",
+				...(actor === undefined ? {} : { actor }),
+			});
+		const ada = { kind: "user", id: "ada" } as const;
+		const bob = { kind: "user", id: "bob" } as const;
+		await write(ada);
+		expect(execute).toHaveBeenCalledTimes(1);
+		await acting.run(ada, async () => {
+			await write();
+			await expect(write(bob)).rejects.toThrow(AccessDenied);
+		});
+		expect(execute).toHaveBeenCalledTimes(2);
 	});
 });

@@ -446,9 +446,9 @@ function fakeProtocolReader(
 			agenda: readonly string[];
 		}
 	>();
-	const plannedText = (id: string): string | undefined => {
-		const found = planned.get(id);
-		if (found === undefined) return undefined;
+	/** The text of a planned protocol; asked only for one that exists. */
+	const plannedText = (id: string): string => {
+		const found = planned.get(id)!;
 		const keys = Object.entries(found.frontMatter).map(
 			([key, value]) => `${key}: ${JSON.stringify(value)}`,
 		);

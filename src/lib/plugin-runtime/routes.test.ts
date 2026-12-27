@@ -1,4 +1,4 @@
-import type { PluginId } from "@tingbok/plugin-sdk";
+import { AccessDenied, type PluginId } from "@tingbok/plugin-sdk";
 import * as v from "valibot";
 import { describe, expect, it, vi } from "vitest";
 import type { KeyCheck } from "../server/api-keys/service.ts";
@@ -167,6 +167,25 @@ describe("plugin routes", () => {
 		const { call, seen } = fixture();
 		await call("GET", "/public/1", { locals: SIGNED_IN });
 		expect(seen.actor).toEqual({ kind: "user", id: "u1" });
+	});
+
+	it("answers a handler that may not do something for its caller with 401 or 403", async () => {
+		const { call, handler } = fixture();
+		handler.mockRejectedValue(new AccessDenied());
+		const visitor = await call("GET", "/public/1");
+		expect(visitor!.status).toBe(401);
+		expect(await visitor!.json()).toEqual({ code: "unauthenticated" });
+		const user = await call("GET", "/public/1", { locals: SIGNED_IN });
+		expect(user!.status).toBe(403);
+		expect(await user!.json()).toEqual({ code: "forbidden" });
+	});
+
+	it("lets any other failure of a handler through unchanged", async () => {
+		const { call, handler } = fixture();
+		handler.mockRejectedValue(new Error("database unavailable"));
+		await expect(call("GET", "/public/1")).rejects.toThrow(
+			"database unavailable",
+		);
 	});
 
 	it("checks the route's permission against the signed-in user", async () => {

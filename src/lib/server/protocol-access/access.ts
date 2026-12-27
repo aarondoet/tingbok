@@ -449,7 +449,6 @@ export function protocolReader(
 			return text === undefined ? undefined : parseTree(text);
 		},
 		async readAgenda(protocolId) {
-			if (!(await readable(protocolId))) return undefined;
 			// The public text has a placeholder instead of an internal item, so the items come from the whole
 			// text. Their titles are the public ones.
 			const text = await readProtocolText(
@@ -460,7 +459,7 @@ export function protocolReader(
 					version: "internal",
 				},
 			);
-			if (text === undefined) return undefined;
+			if (text === undefined || !(await readable(protocolId))) return undefined;
 			return agendaOf(parseTree(text) as never).map(
 				({ position, anchor, title, internal }) => ({
 					position,
