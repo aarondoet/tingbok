@@ -3,13 +3,16 @@ import { m } from "./i18n.gen.js";
 import DueField from "./DueField.svelte";
 import Header from "./Header.svelte";
 import Marker from "./Marker.svelte";
+import Notes from "./Notes.svelte";
 import Row from "./Row.svelte";
 import Tool from "./Tool.svelte";
 import UserEntry from "./UserEntry.svelte";
 import Widget from "./Widget.svelte";
+import type {} from "./types.ts";
 
 export default defineClient(({ ui }) => {
 	ui.navItem({ label: m.title, href: "/", icon: "star" });
+	ui.route("/", Notes, { title: m.title });
 	ui.slot("nav.main", Marker);
 	ui.slot("nav.user", UserEntry);
 	ui.slot("docs.sidebar", Marker);
