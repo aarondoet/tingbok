@@ -75,6 +75,7 @@ export async function setupRegistrations(
 		},
 		asSystem: acting.asSystem,
 		enqueue: async () => undefined,
+		recordEvent: async () => undefined,
 		cancelQueued: async () => 0,
 	});
 	const registrar = registrations.registrar(id, declared);

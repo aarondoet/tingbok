@@ -6,13 +6,16 @@
 import type { Temporal } from "#lib/time/temporal.ts";
 import type { Transaction } from "../db/client.ts";
 
-/** `cache`: invalidations; `collab`: collaboration rooms; `plugin`: plugin enable and disable. */
-export type BusChannel = "cache" | "collab" | "plugin";
+/**
+ * `cache`: invalidations; `collab`: collaboration rooms; `plugin`: plugin enable and disable; `plugin-events`:
+ * a plugin's event waits for the relay. */
+export type BusChannel = "cache" | "collab" | "plugin" | "plugin-events";
 
 export const BUS_CHANNELS: readonly BusChannel[] = [
 	"cache",
 	"collab",
 	"plugin",
+	"plugin-events",
 ];
 
 /** The most bytes (UTF-8) a payload may have; the strictest transport limit minus the envelope. */

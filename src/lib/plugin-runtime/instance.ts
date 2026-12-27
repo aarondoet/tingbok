@@ -19,7 +19,6 @@ import {
 	type HookEngine,
 	pointModesFrom,
 } from "@tingbok/plugin-sdk/runtime";
-import { emitInPluginOutbox } from "@tingbok/plugin-sdk/runtime/database";
 import { bundled } from "./bundled.ts";
 import type { Transaction } from "../server/db/client.ts";
 import { DELIVER_RETRY_LIMIT } from "../server/outbox/core.ts";
@@ -28,6 +27,7 @@ import { subscribeWebhooks } from "../server/webhooks/index.ts";
 import { acting } from "./acting.ts";
 import type { PluginTransaction } from "./actions.ts";
 import { pluginDb } from "./db.ts";
+import { recordPluginEvent } from "./events.ts";
 import { cancelPluginJob, enqueuePluginJob } from "./queue.ts";
 import {
 	createDatasetRunner,
@@ -79,7 +79,7 @@ export const hookEngine: HookEngine<Transaction> =
 		emit: (tx, event) =>
 			event.name.startsWith("core:")
 				? emit(tx, event)
-				: emitInPluginOutbox(tx as never, event),
+				: recordPluginEvent(tx as never, event),
 		log: logger,
 		retryLimit: DELIVER_RETRY_LIMIT,
 		onDeadLetter: recordDeadLetter,
@@ -115,6 +115,7 @@ export function connectTimezoneHook(
  */
 export const registrations: Registrations = createRegistrations({
 	isActive: (plugin) => activeOrder.includes(plugin),
+	recordEvent: recordPluginEvent,
 	subscribeEvent: subscribeWebhooks,
 	asSystem: acting.asSystem,
 	enqueue: enqueuePluginJob,

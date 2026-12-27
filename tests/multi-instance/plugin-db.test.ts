@@ -90,3 +90,34 @@ it("delivers a plugin event to its subscriber once across both instances", async
 		.toSorted((x, y) => x - y);
 	expect(indexes).toEqual(Array.from({ length: 20 }, (_, index) => index));
 });
+
+it("delivers a plugin event within seconds of its commit, and once, without waiting for the relay's schedule", async () => {
+	const name = "builtin:printer/test.fast";
+	await call(a!.url, `op=observe&id=builtin:printer&name=${name}`);
+	await call(b!.url, `op=observe&id=builtin:printer&name=${name}`);
+	const observedOn = async () =>
+		(
+			await Promise.all(
+				[a!, b!].map(({ url }) =>
+					call<{ events: { i: number }[] }>(url, `op=observed&name=${name}`),
+				),
+			)
+		).flatMap(({ events }) => events);
+	const record = (url: string) =>
+		call(url, `op=record&id=builtin:printer&name=${name}&n=10`);
+
+	// Twice, so that no more than one of them can be the work of the schedule, which runs every minute.
+	for (const round of [1, 2]) {
+		const started = performance.now();
+		await Promise.all([record(a!.url), record(b!.url)]);
+		await until(async () => (await observedOn()).length >= round * 20, 15_000);
+		expect(performance.now() - started).toBeLessThan(15_000);
+	}
+	// Give a duplicate delivery the chance to show up.
+	await new Promise((resolve) => setTimeout(resolve, 1500));
+	expect(await observedOn()).toHaveLength(40);
+	// One event of the outbox per recorded event: both instances asked for the relay, and it moved each once.
+	const [row] = await database.sql`
+		SELECT count(*)::int AS n FROM event_outbox WHERE name = ${name}`;
+	expect(row!.n).toBe(40);
+}, 60_000);

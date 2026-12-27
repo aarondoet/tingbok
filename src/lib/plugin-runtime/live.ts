@@ -93,6 +93,7 @@ import { toPlainText } from "#lib/syntax/plain-text.ts";
 import { auth } from "../server/auth/index.ts";
 import { acting, userActor } from "./acting.ts";
 import { actionActorOf } from "./actions.ts";
+import { startPluginRelay } from "./events.ts";
 import {
 	activePluginIds,
 	hookEngine,
@@ -233,6 +234,7 @@ export async function startPluginActivation(): Promise<Activation> {
 	return activation.refresh();
 }
 
+	startPluginRelay();
 /**
  * First boot: enables the built-in plugins in build order (`plugins.config.ts`) on a database whose
  * enablement was never stored, once across the instances. Third-party plugins are never enabled here:

@@ -19,6 +19,7 @@ import { useLocale } from "../../../tests/helpers/i18n.ts";
 import { useTestDatabase } from "../../../tests/helpers/postgres.ts";
 import { callRemote } from "../../../tests/helpers/remote-functions.ts";
 import { Temporal } from "#lib/time/temporal.ts";
+import { startBus, stopBus } from "../server/bus/index.ts";
 import { db, startDatabase, stopDatabase } from "../server/db/index.ts";
 import { migrateDatabase } from "../server/db/migrate.ts";
 import {
@@ -57,9 +58,12 @@ const config = configFor(database);
 current.config = config;
 await migrateDatabase(config.db);
 await startDatabase(config, { log: { info: () => {}, fatal: () => {} } });
+// An event of a plugin tells the other instances over the bus.
+await startBus(config);
 startPermissions(config);
 afterAll(async () => {
 	stopPermissions();
+	await stopBus();
 	await closePluginPools();
 	await stopDatabase();
 });

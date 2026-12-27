@@ -122,6 +122,7 @@ describe("the setup of the bundled servers", () => {
 	) {
 		const registrations: Registrations = createRegistrations({
 			isActive: () => true,
+			recordEvent: async () => undefined,
 			subscribeEvent: () => undefined,
 			asSystem: (fn) => fn(),
 			enqueue: vi.fn() as never,

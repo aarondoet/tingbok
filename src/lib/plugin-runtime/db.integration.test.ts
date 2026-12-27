@@ -310,11 +310,15 @@ describe("the plugin's login", () => {
 
 describe("events", () => {
 	it("records an event of a plugin's own hook point in its outbox, from the plugin's transaction, and relays it", async () => {
-		const id = await pluginDb(config, "fixture:items").transaction((tx) =>
+		await pluginDb(config, "fixture:items").transaction((tx) =>
 			emitInPluginOutbox(tx, {
 				name: "fixture:items.thing.created",
 				payload: { n: 2 },
 			}),
+		);
+		const id = await pendingId(
+			"plugin_fixture_items",
+			"fixture:items.thing.created",
 		);
 		expect(await relayPluginEvents(core.db, record)).toBeGreaterThanOrEqual(1);
 		expect(await eventsNamed("fixture:items.thing.created")).toEqual([{ id }]);

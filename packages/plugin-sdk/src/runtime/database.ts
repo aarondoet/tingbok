@@ -6,7 +6,7 @@
  *
  * Node only (the password is derived with HKDF): import it through `@tingbok/plugin-sdk/runtime/database`.
  */
-import { createHash, hkdfSync, randomUUID } from "node:crypto";
+import { createHash, hkdfSync } from "node:crypto";
 import { sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
@@ -27,21 +27,19 @@ export const OUTBOX_NAME_CHECK =
 	"^[a-z][a-z0-9-]*:[a-z][a-z0-9.-]*(/[a-z][a-z0-9.-]*)?$";
 
 /**
- * Records an event of a plugin's own hook point (`<ns>:<name>.<point>`) in the plugin's `_outbox`, in the
- * plugin's transaction: its role may insert there and nowhere in core. The relay moves it into the core
- * outbox under the id given here. Returns that id.
+ * Records an event of a plugin, of its own hook point (`<ns>:<name>.<point>`) or one it defines
+ * (`<ns>:<name>/<event>`), in the plugin's `_outbox`, in the plugin's transaction: its role may insert there and
+ * nowhere in core. The table gives the event an id that sorts by time, and the relay keeps it.
  */
 export async function emitInPluginOutbox(
 	tx: { execute: (query: ReturnType<typeof sql>) => PromiseLike<unknown> },
 	event: { name: string; payload: unknown },
-): Promise<string> {
-	const owner = event.name.slice(0, event.name.indexOf(".")) as PluginId;
-	const id = randomUUID();
+): Promise<void> {
+	const owner = event.name.slice(0, event.name.search(/[./]/)) as PluginId;
 	// raw-sql: writes the plugin's own _outbox, a host-managed table that Drizzle does not know; the name check is the table's.
 	await tx.execute(
-		sql`INSERT INTO ${ident(pluginSchemaName(owner))}.${ident(OUTBOX_TABLE)} (id, name, payload) VALUES (${id}::uuid, ${event.name}, ${JSON.stringify(event.payload)}::text::jsonb)`,
+		sql`INSERT INTO ${ident(pluginSchemaName(owner))}.${ident(OUTBOX_TABLE)} (name, payload) VALUES (${event.name}, ${JSON.stringify(event.payload)}::text::jsonb)`,
 	);
-	return id;
 }
 
 /** A plugin's database could not be set up or migrated, or purged. The plugin stays disabled. */

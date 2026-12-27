@@ -56,6 +56,7 @@ function fixture(
 ) {
 	const registrations = createRegistrations({
 		isActive: (plugin) => plugin === TODOS,
+		recordEvent: async () => undefined,
 		subscribeEvent: vi.fn(),
 		asSystem: (fn) => fn(),
 		enqueue: vi.fn(async () => null),

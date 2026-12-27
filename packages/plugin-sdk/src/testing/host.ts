@@ -68,6 +68,7 @@ import {
 	pluginPassword,
 	OUTBOX_TABLE,
 	pluginSchemaName,
+	emitInPluginOutbox,
 	PluginDatabaseError,
 	provisionPluginSchema,
 	type PluginDb,
@@ -1494,6 +1495,7 @@ export async function createTestHost(
 			invalid: keyReference("ui_dataset_record_invalid"),
 			duplicate: keyReference("ui_dataset_record_duplicate"),
 		},
+		recordEvent: emitInPluginOutbox,
 	});
 	const purges: RecordedPurge[] = [];
 	const protocolState: FakeProtocolState = {

@@ -172,7 +172,7 @@ export type HookEngineDeps<Tx> = {
 		deliver: (payload: unknown, attempt: number) => Promise<void>,
 	): void;
 	/** Records an event in the caller's transaction. */
-	emit: (tx: Tx, event: { name: string; payload: unknown }) => Promise<string>;
+	emit: (tx: Tx, event: { name: string; payload: unknown }) => Promise<unknown>;
 	/** The modes a plugin's point declares in its manifest, or undefined when it declares none. */
 	pluginPointModes?: (point: PointKey) => readonly HookMode[] | undefined;
 	/**
