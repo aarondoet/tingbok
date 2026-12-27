@@ -205,6 +205,35 @@ describe("previewBlocks", () => {
 		});
 	});
 
+	it("gives an internal part its own blocks, and other blocks none", () => {
+		const text =
+			"````internal\nBefore\n\n```todo\nBuy nails\n```\n````\n\n```todo\nx\n```\n";
+		const registry = createSyntaxRegistry([
+			{
+				pluginId: "builtin:todos",
+				contribution: {
+					lang: "todo",
+					body: "markdown",
+					schema: v.looseObject({}),
+					nesting: { inside: { allow: ["core/internal"] } },
+				},
+			},
+		]);
+		const [internal, todo] = previewBlocks(text, registry.parseOptions);
+		expect(internal).toMatchObject({
+			lang: "internal",
+			children: [
+				{ kind: "html" },
+				{ kind: "block", lang: "todo", body: "Buy nails" },
+			],
+		});
+		expect(todo).not.toHaveProperty("children");
+		// The public version has a placeholder without content.
+		expect(
+			previewBlocks(redactInternal(text), registry.parseOptions)[0],
+		).toMatchObject({ lang: "internal", children: [] });
+	});
+
 	it("shows the public version as the redacted text (View as public)", () => {
 		const text =
 			"## Plan\n\nPublic line\n\n## Secret {internal}\n\nTOP-SECRET-LINE\n";

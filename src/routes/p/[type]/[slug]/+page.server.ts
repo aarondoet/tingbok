@@ -9,6 +9,8 @@ import { protocolAccessDeps } from "#lib/server/protocol-access/index.ts";
 import { publicPath } from "#lib/protocols/public-path.ts";
 import { loadPublicProtocol } from "#lib/server/protocols/public.ts";
 import { protocolBadges } from "#lib/server/protocols/badges.ts";
+import { loadBlockViews } from "#lib/server/protocols/block-views.ts";
+import { liveBlockViewDeps } from "#lib/plugin-runtime/block-views.ts";
 import { hookEngine } from "#lib/plugin-runtime/instance.ts";
 import { config } from "#lib/server/startup.ts";
 import {
@@ -52,6 +54,12 @@ export const load: PageServerLoad = async ({ locals, params, setHeaders }) => {
 	if (found.type !== params.type)
 		redirect(308, publicPath(found.type, found.slug));
 	const { meta, ...rest } = found;
+	// What the plugins show of their blocks, as the anonymous actor sees it.
+	const views = await loadBlockViews(liveBlockViewDeps(), rest.outline, {
+		protocolId: meta.id,
+		version: "public",
+		actor: { kind: "anonymous" },
+	});
 	// The badges as the anonymous actor sees them: the page is the same for everyone (ADR 0070).
 	const badges = await protocolBadges(
 		{
@@ -66,7 +74,7 @@ export const load: PageServerLoad = async ({ locals, params, setHeaders }) => {
 			page: "public",
 		},
 	);
-	const page = { ...rest, badges };
+	const page = { ...rest, id: meta.id, badges };
 	const { value: settings, version: settingsVersion } = await seoSettings();
 	const seo = await publicProtocolSeo(
 		{
@@ -87,7 +95,7 @@ export const load: PageServerLoad = async ({ locals, params, setHeaders }) => {
 		vary: "Cookie, Accept-Language",
 		"x-robots-tag": robotsValue(seo.indexing),
 		etag: publicPageEtag({
-			body: { ...page, seo: seo.head },
+			body: { ...page, views, seo: seo.head },
 			indexing: seo.indexing.index ? "index" : "noindex",
 			settingsVersion,
 			locale: locals.i18n.locale,

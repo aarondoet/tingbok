@@ -57,6 +57,12 @@ export interface NavEntry {
 	when?: SlotCondition;
 }
 
+/** What a plugin shows the blocks of a type with. */
+export interface BlockRenderer {
+	plugin: PluginId;
+	component: AnyComponent;
+}
+
 export interface EditorExtensionEntry {
 	plugin: PluginId;
 	extension: EditorExtension;
@@ -117,7 +123,12 @@ type Registration =
 			public: boolean;
 			title?: I18nKey;
 	  }
-	| { kind: "renderer"; lang: string; component: AnyComponent }
+	| {
+			kind: "renderer";
+			lang: string;
+			component: AnyComponent;
+			view?: AnyComponent;
+	  }
 	| { kind: "editor"; extension: EditorExtension }
 	| {
 			kind: "field";
@@ -176,7 +187,8 @@ export class ClientRuntime implements ClientAccess {
 	readonly #overrides = new Map<string, OverrideLayer[]>();
 	readonly #nav: NavEntry[] = [];
 	readonly #routes: RouteEntry[] = [];
-	readonly #renderers = new Map<string, AnyComponent[]>();
+	readonly #renderers = new Map<string, BlockRenderer[]>();
+	readonly #views = new Map<string, BlockRenderer[]>();
 	readonly #editors: EditorExtensionEntry[] = [];
 	/** By `lang` and field. */
 	readonly #fields = new Map<string, Map<string, FieldWidgetEntry>>();
@@ -271,9 +283,14 @@ export class ClientRuntime implements ClientAccess {
 		return this.#nav;
 	}
 
-	/** The renderer of a block type for a language: the last registered wins. */
-	renderer(lang: string): AnyComponent | undefined {
+	/** What shows a block type in the editors' preview: the last registered wins. */
+	renderer(lang: string): BlockRenderer | undefined {
 		return this.#renderers.get(lang)?.at(-1);
+	}
+
+	/** What shows a block type where a protocol is read: the last registered view wins. */
+	view(lang: string): BlockRenderer | undefined {
+		return this.#views.get(lang)?.at(-1);
 	}
 
 	editorExtensions(): readonly EditorExtensionEntry[] {
@@ -458,7 +475,16 @@ export class ClientRuntime implements ClientAccess {
 					});
 					break;
 				case "renderer":
-					addTo(this.#renderers, registration.lang, registration.component);
+					addTo(this.#renderers, registration.lang, {
+						plugin: plugin.id,
+						component: registration.component,
+					});
+					if (registration.view) {
+						addTo(this.#views, registration.lang, {
+							plugin: plugin.id,
+							component: registration.view,
+						});
+					}
 					break;
 				case "editor":
 					this.#editors.push({
@@ -552,8 +578,13 @@ export class ClientRuntime implements ClientAccess {
 					staged.push({ kind: "field", lang, field, component });
 				},
 			},
-			render: (lang, component) => {
-				staged.push({ kind: "renderer", lang, component });
+			render: (lang, component, options) => {
+				staged.push({
+					kind: "renderer",
+					lang,
+					component,
+					view: options?.view,
+				});
 			},
 		};
 	}

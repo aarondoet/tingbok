@@ -201,7 +201,11 @@
 			{#if data.openEditors}
 				<NoScriptNotice />
 				<noscript>
-					<OutlineView items={data.outline} />
+					<OutlineView
+						items={data.outline}
+						protocolId={data.id}
+						version={data.showPublic ? "public" : "internal"}
+					/>
 				</noscript>
 				<ProtocolEditors
 					protocolId={data.id}
@@ -237,7 +241,9 @@
 				{:else}
 					<OutlineView
 						items={data.outline}
-						protocol={{ id: data.id, canEdit: data.canEdit }}
+						protocolId={data.id}
+						version={data.showPublic ? "public" : "internal"}
+						actions={{ canEdit: data.canEdit }}
 					/>
 				{/if}
 				<!-- Below the read-only view: what plugins add to a protocol that is not edited here (such as the approval of published minutes). -->

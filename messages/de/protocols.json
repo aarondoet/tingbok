@@ -31,6 +31,8 @@
 	"protocols_error_date": "Gib ein gültiges Datum als JJJJ-MM-TT ein.",
 	"protocol_view_public_link": "Öffentliche Fassung anzeigen",
 	"protocol_view_internal_link": "Interne Fassung anzeigen",
+	"protocol_view_internal_part": "Interner Teil",
+	"protocol_view_internal_part_titled": "Interner Teil: {$title}",
 	"protocol_view_version_public": "Du liest die öffentliche Fassung.",
 	"protocol_view_version_internal": "Du liest die interne Fassung.",
 	"protocol_view_empty": "Dieses Protokoll hat noch keinen Text.",

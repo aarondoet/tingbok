@@ -31,6 +31,8 @@
 	"protocols_error_date": "Enter a real date as YYYY-MM-DD.",
 	"protocol_view_public_link": "View the public version",
 	"protocol_view_internal_link": "View the internal version",
+	"protocol_view_internal_part": "Internal part",
+	"protocol_view_internal_part_titled": "Internal part: {$title}",
 	"protocol_view_version_public": "You are reading the public version.",
 	"protocol_view_version_internal": "You are reading the internal version.",
 	"protocol_view_empty": "This protocol has no text yet.",

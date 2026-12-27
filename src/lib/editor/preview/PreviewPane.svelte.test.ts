@@ -216,7 +216,10 @@ describe("PreviewPane", () => {
 			folds: createFoldStore(ytext, blockRegistry),
 			publicFolds: createPublicFolds(),
 			publicView: false,
-			renderer: (lang: string) => (lang === "todo" ? RendererProbe : undefined),
+			renderer: (lang: string) =>
+				lang === "todo"
+					? { plugin: "test:todos" as const, component: RendererProbe }
+					: undefined,
 		});
 		expect(screen.container.querySelector("[data-probe]")?.textContent).toBe(
 			"todo|done|Call the venue|```todo\n---\nstatus: done\n---\nCall the venue\n```",
