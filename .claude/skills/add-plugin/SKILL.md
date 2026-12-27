@@ -68,7 +68,7 @@ Files in the folder:
 - **read and write exports** (returned from `setup`, typed in `types.ts`) for what its pages can show and do;
 - **an event** (`after` point) for each change that others may react to;
 - **a veto** (`collect` point whose handlers return a reason) before each important action, such as deciding, sending or deleting;
-- **slots** on its own pages and cards, once the SDK has plugin-owned slots (B15).
+- **slots and replaceable components** on its own pages and cards: `Slot` and `Replaceable` from `@tingbok/plugin-sdk/client`, declared in the manifest's `slots` and `components` and typed through `PluginSlots` and `PluginComponents` (ADR 0082).
 
 Declare each point in the manifest's `hookPoints` and fire it: a declared point that nothing fires is reported by `npm run plugin:versions` and fails `tests/tooling/plugin-surface.test.ts`.
 

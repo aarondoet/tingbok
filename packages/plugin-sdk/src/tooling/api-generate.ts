@@ -10,7 +10,7 @@
 import ts from "typescript";
 import type { ActionDeclarations, ServerContext } from "../plugin/context.ts";
 import type { PluginId } from "../plugin/id.ts";
-import type { PluginManifest } from "../plugin/manifest.ts";
+import type { PluginManifest, SurfaceDef } from "../plugin/manifest.ts";
 import {
 	actingContext,
 	type ActorRef,
@@ -309,7 +309,7 @@ export type SnapshotInput = {
 	program: ts.Program;
 };
 
-/** The public-API snapshot of a plugin: exports, actions, events, permissions, hook points, syntax, settings. */
+/** The public-API snapshot of a plugin: exports, actions, events, permissions, hook points, slots, components, syntax, settings. */
 export async function generateApiSnapshot(
 	input: SnapshotInput,
 ): Promise<ApiSnapshot> {
@@ -326,6 +326,10 @@ export async function generateApiSnapshot(
 		point.name,
 		withoutMembers(point, ["deprecated"]),
 	]);
+	const offered = (list: readonly SurfaceDef[] = []) =>
+		Object.fromEntries(
+			list.map((def) => [def.name, withoutMembers(def, ["deprecated"])]),
+		);
 	const ruleActions = (manifest.ruleActions ?? []).map((action) => [
 		action.id,
 		withoutMembers(action, ["id", "label"]),
@@ -345,9 +349,11 @@ export async function generateApiSnapshot(
 					(name) => `exports.client.${name}`,
 				)
 			: []),
-		...(manifest.hookPoints ?? [])
-			.filter((point) => point.deprecated === true)
-			.map((point) => `hookPoints.${point.name}`),
+		...(["hookPoints", "slots", "components"] as const).flatMap((part) =>
+			(manifest[part] ?? [])
+				.filter((def) => def.deprecated === true)
+				.map((def) => `${part}.${def.name}`),
+		),
 		...(manifest.permissions ?? [])
 			.filter((permission) => permission.deprecated === true)
 			.map((permission) => `permissions.${permission.id}`),
@@ -369,6 +375,8 @@ export async function generateApiSnapshot(
 			permissions: Object.fromEntries(permissions),
 			frontmatter: section(manifest.frontmatter),
 			hookPoints: Object.fromEntries(hookPoints),
+			slots: offered(manifest.slots),
+			components: offered(manifest.components),
 			ruleActions: Object.fromEntries(ruleActions),
 			syntax: section(manifest.syntax),
 			settings: section(manifest.settings),

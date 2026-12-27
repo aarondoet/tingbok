@@ -112,20 +112,25 @@ export function readMembers(file: string, name: string): Set<string> {
 	return read;
 }
 
+/** Whether a name belongs to the app; the ones of a plugin are `<plugin id>/<name>`. */
+const ofHost = (name: string) => !name.includes("/");
+
 /** The slots the host's markup renders (`<Slot name=…>`); a computed end is written `*`. */
 export function renderedSlots(): Set<string> {
 	const names = markup.matchAll(/<Slot\s+name=(?:"([^"]+)"|\{`([^`]+)`\})/g);
 	return new Set(
-		[...names].map(([, plain, template]) =>
-			(plain ?? template!).replace(/\$\{[^}]+\}/, "*"),
-		),
+		[...names]
+			.map(([, plain, template]) =>
+				(plain ?? template!).replace(/\$\{[^}]+\}/, "*"),
+			)
+			.filter(ofHost),
 	);
 }
 
 /** The components the host's markup offers for replacement (`<Replaceable key=…>`). */
 export function replaceableComponents(): Set<string> {
 	const keys = markup.matchAll(/<Replaceable\s+key="([^"]+)"/g);
-	return new Set([...keys].map(([, key]) => key!));
+	return new Set([...keys].map(([, key]) => key!).filter(ofHost));
 }
 
 /** Whether the host uses a member of the client runtime (`runtime.<member>`) outside the runtime itself. */

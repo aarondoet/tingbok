@@ -23,6 +23,21 @@ export interface PluginDependencies {
 	recommended?: Record<PluginId, string>;
 }
 
+/** A slot or a replaceable component that a plugin offers to others. */
+export interface SurfaceDef {
+	/**
+	 * The name inside the plugin; others use `<ns>:<name>/<name>`. A slot is written like a hook point
+	 * (`entry.actions`), a component like a component (`EntryRow`).
+	 */
+	name: string;
+	description?: I18nKey;
+	/**
+	 * Marks it deprecated in this release, before it is removed or changed (from 1.0 on). Recorded in the API
+	 * snapshot outside `api`, so marking it needs no version bump.
+	 */
+	deprecated?: boolean;
+}
+
 export interface PluginManifest<
 	S extends SettingsSchemas = SettingsSchemas,
 	Env extends PluginEnvSchemas = PluginEnvSchemas,
@@ -41,6 +56,10 @@ export interface PluginManifest<
 	permissions?: PermissionDef[];
 	/** Hook points this plugin exposes. */
 	hookPoints?: HookPointDef[];
+	/** Slots on this plugin's pages and cards that others add components to (see `PluginSlots`). */
+	slots?: SurfaceDef[];
+	/** Components of this plugin that others may replace (see `PluginComponents`). */
+	components?: SurfaceDef[];
 	/**
 	 * Rule actions this plugin runs for a meeting type's rules. The editor lists them and builds each action's
 	 * config form from its schema; the host hands the run to the plugin through the `rule.action` hook.
@@ -102,6 +121,7 @@ const DEPENDENCY_KINDS = ["required", "optional", "recommended"] as const;
 const RULE_ACTION_TAIL = /^[a-z0-9][a-z0-9-]*$/;
 const PERMISSION_TAIL = /^[a-z0-9][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*)*$/;
 const HOOK_POINT_NAME = /^[a-z0-9][a-z0-9.-]*$/;
+const COMPONENT_NAME = /^[A-Z][A-Za-z0-9]*$/;
 
 function isMessage(value: unknown): value is I18nKey {
 	return (
@@ -232,25 +252,46 @@ export function manifestIssues(manifest: PluginManifest): ManifestIssue[] {
 		seenPermissions.add(permission.id);
 	});
 
-	const seenPoints = new Set<string>();
-	manifest.hookPoints?.forEach((point, index) => {
-		const path = `hookPoints[${index}].name`;
-		if (!HOOK_POINT_NAME.test(point.name)) {
-			add({
-				code: "invalid-hook-point",
-				path,
-				message: `"${point.name}" is not a hook point name: lowercase letters, digits, dots and hyphens`,
-			});
-		}
-		if (seenPoints.has(point.name)) {
-			add({
-				code: "duplicate",
-				path,
-				message: `"${point.name}" is declared twice`,
-			});
-		}
-		seenPoints.add(point.name);
-	});
+	const names = (
+		field: "hookPoints" | "slots" | "components",
+		pattern: RegExp,
+		code: ManifestIssue["code"],
+		rule: string,
+	) => {
+		const seen = new Set<string>();
+		manifest[field]?.forEach(({ name }, index) => {
+			const path = `${field}[${index}].name`;
+			if (!pattern.test(name)) {
+				add({ code, path, message: `"${name}" is not ${rule}` });
+			}
+			if (seen.has(name)) {
+				add({
+					code: "duplicate",
+					path,
+					message: `"${name}" is declared twice`,
+				});
+			}
+			seen.add(name);
+		});
+	};
+	names(
+		"hookPoints",
+		HOOK_POINT_NAME,
+		"invalid-hook-point",
+		"a hook point name: lowercase letters, digits, dots and hyphens",
+	);
+	names(
+		"slots",
+		HOOK_POINT_NAME,
+		"invalid-slot",
+		"a slot name: lowercase letters, digits, dots and hyphens",
+	);
+	names(
+		"components",
+		COMPONENT_NAME,
+		"invalid-component",
+		"a component name: letters and digits, starting with a capital",
+	);
 
 	const seenRuleActions = new Set<string>();
 	manifest.ruleActions?.forEach((action, index) => {

@@ -20,8 +20,7 @@
 	import AgendaLockBanner from "#lib/protocols/AgendaLockBanner.svelte";
 	import ProtocolHeader from "#lib/protocols/ProtocolHeader.svelte";
 	import { statusLabel } from "#lib/protocols/status.ts";
-	import Replaceable from "#lib/plugin-runtime/client/Replaceable.svelte";
-	import Slot from "#lib/plugin-runtime/client/Slot.svelte";
+	import { Replaceable, Slot } from "@tingbok/plugin-sdk/client";
 	import ProtocolSidebar from "#lib/protocols/ProtocolSidebar.svelte";
 	import ProtocolToolbar from "#lib/protocols/ProtocolToolbar.svelte";
 	import { page } from "$app/state";

@@ -5,15 +5,26 @@
 import { defineClient, type PluginManifest } from "@tingbok/plugin-sdk";
 import { createRawSnippet } from "svelte";
 import { render } from "svelte/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
 import Provide from "../../../../tests/helpers/plugin-client/Provide.svelte";
 import Text from "../../../../tests/helpers/plugin-client/Text.svelte";
 import Wrap from "../../../../tests/helpers/plugin-client/Wrap.svelte";
+import surface from "../../../../tests/fixtures/plugins/example-surface/manifest.ts";
+import Notes from "../../../../tests/fixtures/plugins/example-surface/Notes.svelte";
 import PluginPage from "./PluginPage.svelte";
-import PluginScope from "./PluginScope.svelte";
-import Replaceable from "./Replaceable.svelte";
-import Slot from "./Slot.svelte";
+import { PluginScope, Replaceable, Slot } from "@tingbok/plugin-sdk/client";
 import { ClientRuntime, type LoadedClientPlugin } from "./runtime.ts";
+
+vi.mock("../../../../tests/fixtures/plugins/example-surface/i18n.gen.js", () =>
+	sampleMessages("plugin_example_surface_", [
+		"title",
+		"description",
+		"permission_use",
+		"marker",
+		"starred",
+	]),
+);
 
 const plugin = (
 	id: string,
@@ -108,5 +119,30 @@ describe("server rendering of the runtime components", () => {
 		expect(render(PluginPage, { props: { segments: [] } }).body).not.toContain(
 			"data-text",
 		);
+	});
+
+	it("renders a page of a plugin with what another plugin adds to it and replaces", () => {
+		const owner = {
+			...plugin("example:surface", (ctx) => ctx.ui.route("/", Notes)),
+			manifest: surface,
+		};
+		const segments = ["example", "surface"];
+		const pageOf = (plugins: LoadedClientPlugin[]) =>
+			render(Provide, {
+				props: {
+					runtime: new ClientRuntime(plugins),
+					target: PluginPage,
+					props: { segments },
+				},
+			}).body;
+		expect(pageOf([owner])).not.toContain("data-text");
+		const body = pageOf([
+			owner,
+			plugin("acme:notes", (ctx) => {
+				ctx.ui.slot("example:surface/note.actions", Text);
+				ctx.ui.override("example:surface/Note", Wrap);
+			}),
+		]);
+		expect(body.match(/data-text/g)).toHaveLength(1);
 	});
 });

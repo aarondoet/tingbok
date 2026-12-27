@@ -919,11 +919,32 @@ export interface SlotProps {
 	"public.header": NoSlotProps;
 }
 
-export type SlotName = keyof SlotProps;
+/**
+ * The slots of plugins and what each hands to its components, keyed `<ns>:<name>/<slot>`. A plugin declares its
+ * slots in `manifest.slots`, renders them with `Slot`, and augments this interface to type them for others:
+ *
+ * ```ts
+ * declare module "@tingbok/plugin-sdk" {
+ *   interface PluginSlots {
+ *     "acme:budget/entry.actions": { entryId: string };
+ *   }
+ * }
+ * ```
+ */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- augmented by plugins
+export interface PluginSlots {}
+
+/** The slots of the app alone. */
+export type HostSlotName = keyof SlotProps;
+
+/** The slots of the app and of the plugins. */
+export type AllSlotProps = SlotProps & PluginSlots;
+
+export type SlotName = keyof AllSlotProps;
 
 /** A component that takes some or none of the props a slot hands it. */
 export type SlotComponent<Name extends SlotName> =
-	Component<SlotProps[Name]> | Component<Record<string, never>>;
+	Component<AllSlotProps[Name]> | Component<Record<string, never>>;
 
 /** What the settings form hands to the component of a custom widget. */
 export interface SettingWidgetProps {
@@ -1018,11 +1039,32 @@ export interface ReplaceableProps {
 	ProtocolRow: ProtocolRowProps;
 }
 
-export type ReplaceableComponent = keyof ReplaceableProps;
+/**
+ * The components of plugins that `override` may replace, and the props of each, keyed `<ns>:<name>/<Component>`. A
+ * plugin declares them in `manifest.components`, renders them with `Replaceable`, and augments this interface:
+ *
+ * ```ts
+ * declare module "@tingbok/plugin-sdk" {
+ *   interface PluginComponents {
+ *     "acme:budget/EntryRow": { entryId: string; amount: string };
+ *   }
+ * }
+ * ```
+ */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- augmented by plugins
+export interface PluginComponents {}
+
+/** The replaceable components of the app alone. */
+export type HostComponentName = keyof ReplaceableProps;
+
+/** The replaceable components of the app and of the plugins. */
+export type AllReplaceableProps = ReplaceableProps & PluginComponents;
+
+export type ReplaceableComponent = keyof AllReplaceableProps;
 
 /** What an override gets: the props of the component it replaces, and that component as `Original`. */
 export type OverrideProps<Key extends ReplaceableComponent> =
-	ReplaceableProps[Key] & { Original: Component<ReplaceableProps[Key]> };
+	AllReplaceableProps[Key] & { Original: Component<AllReplaceableProps[Key]> };
 
 export interface RouteOptions {
 	/** Mounts the page under `/p/x/<ns>/<name>/…` for anonymous readers. */
@@ -1033,14 +1075,18 @@ export interface RouteOptions {
 
 /** `ctx.ui`: UI extension points. */
 export interface UiExtensions {
-	/** Adds a component to a slot of the host; `SlotProps` lists the slots and what each hands over. */
+	/**
+	 * Adds a component to a slot: `SlotProps` lists the ones of the app and what each hands over, and
+	 * `PluginSlots` the ones of the installed plugins. A slot of a plugin that is disabled, or whose version is
+	 * outside the range you declare, renders nothing.
+	 */
 	slot<Name extends SlotName>(
 		name: Name,
 		component: SlotComponent<Name>,
 		options?: SlotOptions,
 	): void;
 	/**
-	 * Replaces a host component. Render `Original` with the props you were given to add to it, instead of
+	 * Replaces a component of the app (`ReplaceableProps`) or of another plugin (`PluginComponents`). Render `Original` with the props you were given to add to it, instead of
 	 * replacing it: overrides of several plugins then work together.
 	 */
 	override<Key extends ReplaceableComponent>(

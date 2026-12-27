@@ -7,6 +7,8 @@ export type ManifestErrorCode =
 	| "invalid-range"
 	| "invalid-permission"
 	| "invalid-hook-point"
+	| "invalid-slot"
+	| "invalid-component"
 	| "invalid-rule-action"
 	| "invalid-field"
 	| "invalid-env"

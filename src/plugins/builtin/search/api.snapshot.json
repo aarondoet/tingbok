@@ -8,6 +8,7 @@
 			"saveTypeSettings": "core:meeting-type.manage",
 			"typeSettings": "core:meeting-type.manage"
 		},
+		"components": {},
 		"events": {},
 		"exports": {
 			"client": {},
@@ -96,6 +97,7 @@
 				"schema": "object"
 			}
 		},
+		"slots": {},
 		"syntax": {}
 	},
 	"id": "builtin:search",

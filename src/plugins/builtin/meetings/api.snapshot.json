@@ -8,6 +8,7 @@
 			"typeSettings": "core:meeting-type.manage",
 			"upcomingMeetings": "builtin:meetings.read"
 		},
+		"components": {},
 		"events": {
 			"protocol.approval-changed": "event"
 		},
@@ -98,6 +99,7 @@
 				"schema": "object"
 			}
 		},
+		"slots": {},
 		"syntax": {
 			"bare": "yaml",
 			"body": "markdown",

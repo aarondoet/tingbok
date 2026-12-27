@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
 	import type { Component } from "svelte";
-	import type { PluginId } from "@tingbok/plugin-sdk";
+	import type { PluginId } from "../plugin/id.ts";
 	import PluginScope from "./PluginScope.svelte";
 
 	type Props = {

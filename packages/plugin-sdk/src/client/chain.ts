@@ -1,6 +1,6 @@
 /*
  * The chain of overrides of a replaceable component: each override receives the layer below it as
- * `Original`, and the host's component is the innermost. A `Layer` component does the rendering;
+ * `Original`, and the component itself is the innermost. A `Layer` component does the rendering;
  * this module only builds the component values, so a replaceable component can `$derived` them.
  */
 import type { Component } from "svelte";

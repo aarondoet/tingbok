@@ -8,17 +8,26 @@ import { manifests } from "virtual:plugins/manifests";
 import type { PluginId } from "@tingbok/plugin-sdk";
 import { callPluginAction } from "#lib/remote/plugin-actions.remote.ts";
 import type { Availability } from "./availability.svelte.ts";
-import { ClientRuntime, type LoadedClientPlugin } from "./runtime.ts";
+import {
+	ClientRuntime,
+	type LoadedClientPlugin,
+	type RuntimeReports,
+} from "./runtime.ts";
 
 /**
- * The development warning for a read of a plugin the reader does not declare (the server warns the same way).
- * A production build neither calls it nor keeps the text: the runtime gets no reporter there.
+ * The development warnings about a plugin's use of others (the server warns of undeclared reads the same way).
+ * A production build neither calls them nor keeps the texts: the runtime gets no reports there.
  */
-function warnUndeclared(consumer: PluginId, plugin: PluginId): void {
-	console.warn(
-		`${consumer} reads ${plugin}, which it does not declare as a dependency`,
-	);
-}
+const warnings: RuntimeReports = {
+	undeclaredRead: (consumer, plugin) =>
+		console.warn(
+			`${consumer} reads ${plugin}, which it does not declare as a dependency`,
+		),
+	undeclaredName: (owner, kind, name) =>
+		console.warn(
+			`The ${kind} ${name} is used, but the manifest of ${owner} does not declare it`,
+		),
+};
 
 /** The runtime of the enabled plugins `active` (in dependency order); an id that is not bundled is skipped. */
 export function runtimeFor(
@@ -41,7 +50,7 @@ export function runtimeFor(
 		plugins,
 		(plugin, name, input) => callPluginAction({ plugin, name, input }),
 		availability,
-		import.meta.env.DEV ? warnUndeclared : undefined,
+		import.meta.env.DEV ? warnings : undefined,
 	);
 }
 

@@ -14,7 +14,7 @@
 	import type { AdminSectionId } from "#lib/admin-sections.ts";
 	import type { DocsGroup } from "#lib/docs/library.ts";
 	import { m } from "#lib/i18n/generated/messages.js";
-	import Slot from "#lib/plugin-runtime/client/Slot.svelte";
+	import { Slot } from "@tingbok/plugin-sdk/client";
 	import { documentTitle, SITE_NAME } from "#lib/site.ts";
 	import AppShell from "./AppShell.svelte";
 	import LanguagePicker from "./LanguagePicker.svelte";

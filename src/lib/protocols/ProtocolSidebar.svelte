@@ -7,8 +7,7 @@
 <script lang="ts">
 	import { getContext } from "svelte";
 	import type { ProtocolSidebarSlotProps } from "@tingbok/plugin-sdk";
-	import { RUNTIME_CONTEXT } from "@tingbok/plugin-sdk/client";
-	import Slot from "#lib/plugin-runtime/client/Slot.svelte";
+	import { RUNTIME_CONTEXT, Slot } from "@tingbok/plugin-sdk/client";
 	import type { ClientRuntime } from "#lib/plugin-runtime/client/runtime.ts";
 	import { m } from "#lib/i18n/generated/messages.js";
 

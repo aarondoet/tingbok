@@ -33,6 +33,7 @@ import {
 	type SetupEntry,
 } from "../packages/plugin-sdk/src/tooling/api-generate.ts";
 import { unfiredHookPoints } from "../packages/plugin-sdk/src/tooling/hook-points.ts";
+import { unrenderedParts } from "../packages/plugin-sdk/src/tooling/surface.ts";
 import type { PluginManifest } from "../packages/plugin-sdk/src/plugin/manifest.ts";
 import { satisfiesRange } from "../packages/plugin-sdk/src/plugin/version.ts";
 import { writePluginI18n } from "../packages/plugin-sdk/src/tooling/i18n.ts";
@@ -271,6 +272,9 @@ export async function runPluginChecks({
 			messages.push(
 				`warning: the hook point ${name} is declared, but nothing fires it`,
 			);
+		}
+		for (const part of unrenderedParts(manifest, folder.dir)) {
+			messages.push(`warning: the ${part} is declared, but nothing renders it`);
 		}
 		if (external) {
 			const { sdkVersion } = external;

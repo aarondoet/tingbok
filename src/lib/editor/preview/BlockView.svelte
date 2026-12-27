@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
 	import type { Component } from "svelte";
-	import Slot from "#lib/plugin-runtime/client/Slot.svelte";
+	import { Slot } from "@tingbok/plugin-sdk/client";
 	import type { PreviewBlock } from "./render.ts";
 	import DefaultBlock from "./DefaultBlock.svelte";
 

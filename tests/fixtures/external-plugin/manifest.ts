@@ -10,4 +10,5 @@ export default definePlugin({
 	permissions: [
 		{ id: "external:sample.greet", scope: "global", label: m.permission_greet },
 	],
+	slots: [{ name: "sample.end" }],
 });

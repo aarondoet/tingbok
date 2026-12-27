@@ -11,6 +11,7 @@
 			"vote": "core:protocol.read",
 			"write": "core:protocol.edit"
 		},
+		"components": {},
 		"events": {
 			"ballot.cancelled": "event",
 			"ballot.closed": "event",
@@ -33,6 +34,7 @@
 		"permissions": {},
 		"ruleActions": {},
 		"settings": {},
+		"slots": {},
 		"syntax": {}
 	},
 	"id": "tingbok:ballots",

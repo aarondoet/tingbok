@@ -28,4 +28,6 @@ export default definePlugin({
 		],
 	},
 	hookPoints: [{ name: "saved", modes: ["after"] }],
+	slots: [{ name: "note.actions" }],
+	components: [{ name: "Note" }],
 });

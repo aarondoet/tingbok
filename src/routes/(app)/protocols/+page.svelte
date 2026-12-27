@@ -20,7 +20,7 @@
 		TableRow,
 	} from "@tingbok/plugin-sdk/ui";
 	import { SvelteURLSearchParams } from "svelte/reactivity";
-	import Replaceable from "#lib/plugin-runtime/client/Replaceable.svelte";
+	import { Replaceable } from "@tingbok/plugin-sdk/client";
 	import ProtocolRow from "#lib/protocols/ProtocolRow.svelte";
 	import { statusLabel } from "#lib/protocols/status.ts";
 	import { m } from "#lib/i18n/generated/messages.js";

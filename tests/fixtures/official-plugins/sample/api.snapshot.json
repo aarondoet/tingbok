@@ -3,6 +3,7 @@
 		"actions": {
 			"greet": "tingbok:sample.greet"
 		},
+		"components": {},
 		"events": {},
 		"exports": {
 			"client": {},
@@ -17,6 +18,7 @@
 		},
 		"ruleActions": {},
 		"settings": {},
+		"slots": {},
 		"syntax": {}
 	},
 	"id": "tingbok:sample",

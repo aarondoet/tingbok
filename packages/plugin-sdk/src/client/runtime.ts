@@ -4,11 +4,31 @@
  * component is rendering under `SCOPE_CONTEXT` (absent for host components). The keys are
  * registered with `Symbol.for`, so every copy of the SDK in one bundle finds the same keys.
  */
+import type { Component } from "svelte";
+import type { SlotCondition } from "../plugin/context.ts";
 import type { PluginAccess, PluginClientExports } from "../plugin/exports.ts";
 import type { PluginId } from "../plugin/id.ts";
 
 export const RUNTIME_CONTEXT = Symbol.for("tingbok.plugin-sdk.client-runtime");
 export const SCOPE_CONTEXT = Symbol.for("tingbok.plugin-sdk.plugin-scope");
+
+// Slot content and replaceable components take the props they are given, so their props are untyped here.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- any props
+export type AnyComponent = Component<any>;
+
+/** A component that a plugin added to a slot. */
+export interface SlotEntry {
+	plugin: PluginId;
+	order: number;
+	component: AnyComponent;
+	when?: SlotCondition;
+}
+
+/** One replacement of a replaceable component; the last one of the plugin order wins. */
+export interface OverrideLayer {
+	plugin: PluginId;
+	component: AnyComponent;
+}
 
 /**
  * Version-aware access to the client exports of the enabled plugins, for a component of `consumer`
@@ -17,6 +37,10 @@ export const SCOPE_CONTEXT = Symbol.for("tingbok.plugin-sdk.plugin-scope");
  */
 export interface ClientAccess {
 	access(consumer: PluginId | undefined): PluginAccess<PluginClientExports>;
+	/** The components added to a slot of the app or of a plugin, in their order. */
+	slots(name: string): readonly SlotEntry[];
+	/** The overrides of a replaceable component, in plugin order: the last one is the outermost. */
+	overrides(key: string): readonly OverrideLayer[];
 	/** Runs an action of a plugin on the server (the host's `callPluginAction`); absent outside a host. */
 	callAction?(plugin: PluginId, name: string, input: unknown): Promise<unknown>;
 }

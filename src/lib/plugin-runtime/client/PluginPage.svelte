@@ -5,7 +5,7 @@
 <script lang="ts">
 	import { getContext } from "svelte";
 	import { RUNTIME_CONTEXT } from "@tingbok/plugin-sdk/client";
-	import PluginScope from "./PluginScope.svelte";
+	import { PluginScope } from "@tingbok/plugin-sdk/client";
 	import type { ClientRuntime } from "./runtime.ts";
 
 	const { segments, pageData }: { segments: string[]; pageData?: unknown } =

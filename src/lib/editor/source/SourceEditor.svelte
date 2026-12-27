@@ -17,9 +17,8 @@
 	import type { FoldStore } from "../fold.svelte.ts";
 	import type { AgendaLock } from "../agenda-lock.ts";
 	import { type AuthorSpan, authorLegend } from "./authorship.ts";
-	import { RUNTIME_CONTEXT } from "@tingbok/plugin-sdk/client";
+	import { RUNTIME_CONTEXT, Slot } from "@tingbok/plugin-sdk/client";
 	import type { ClientRuntime } from "#lib/plugin-runtime/client/runtime.ts";
-	import Slot from "#lib/plugin-runtime/client/Slot.svelte";
 	import { addEach, loadSourceExtensions, logFailure } from "../extensions.ts";
 	import SourceTool from "./SourceTool.svelte";
 	import {

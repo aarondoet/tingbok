@@ -195,6 +195,29 @@ describe("manifest validation", () => {
 		]);
 	});
 
+	it("checks the names of slots and components, and duplicates", () => {
+		expect(
+			codes({
+				...base(),
+				slots: [
+					{ name: "EntryActions" },
+					{ name: "entry.actions" },
+					{ name: "entry.actions" },
+				],
+				components: [
+					{ name: "entry-row" },
+					{ name: "EntryRow" },
+					{ name: "EntryRow" },
+				],
+			}),
+		).toEqual([
+			["invalid-slot", "slots[0].name"],
+			["duplicate", "slots[2].name"],
+			["invalid-component", "components[0].name"],
+			["duplicate", "components[2].name"],
+		]);
+	});
+
 	it("checks rule actions: the namespace, labels, schemas and duplicates", () => {
 		const action = (patch: Record<string, unknown> = {}) => ({
 			id: "myorg:budget/approve",

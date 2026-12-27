@@ -27,9 +27,8 @@
 		Ul,
 	} from "@tingbok/plugin-sdk/ui";
 	import HelpLink from "#lib/docs/HelpLink.svelte";
-	import { RUNTIME_CONTEXT } from "@tingbok/plugin-sdk/client";
+	import { RUNTIME_CONTEXT, Slot } from "@tingbok/plugin-sdk/client";
 	import { getContext, onMount } from "svelte";
-	import Slot from "#lib/plugin-runtime/client/Slot.svelte";
 	import type { ClientRuntime } from "#lib/plugin-runtime/client/runtime.ts";
 	import { failureText } from "#lib/errors.ts";
 	import { m } from "#lib/i18n/generated/messages.js";

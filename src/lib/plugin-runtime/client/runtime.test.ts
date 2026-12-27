@@ -5,11 +5,8 @@ import {
 } from "@tingbok/plugin-sdk";
 import { describe, expect, it } from "vitest";
 import { Availability } from "./availability.svelte.ts";
-import {
-	type AnyComponent,
-	type LoadedClientPlugin,
-	ClientRuntime,
-} from "./runtime.ts";
+import type { AnyComponent } from "@tingbok/plugin-sdk/client";
+import { type LoadedClientPlugin, ClientRuntime } from "./runtime.ts";
 
 /** A component stand-in: the runtime only stores components, it never renders them here. */
 const page = (name: string) => ({ name }) as unknown as AnyComponent;
@@ -490,7 +487,7 @@ describe("reads of undeclared plugins", () => {
 			[exporter, reader, stranger],
 			undefined,
 			undefined,
-			(consumer, id) => reads.push([consumer, id]),
+			{ undeclaredRead: (consumer, id) => reads.push([consumer, id]) },
 		);
 		const access = runtime.access("builtin:stranger");
 		expect(access.get("builtin:calendar")).toBeDefined();
@@ -504,7 +501,7 @@ describe("reads of undeclared plugins", () => {
 			[exporter, reader],
 			undefined,
 			undefined,
-			(_consumer, id) => reads.push(id),
+			{ undeclaredRead: (_consumer, id) => reads.push(id) },
 		);
 		runtime.access("builtin:reader").get("builtin:calendar");
 		runtime.access("builtin:reader").get("builtin:reader");
@@ -517,5 +514,77 @@ describe("reads of undeclared plugins", () => {
 		expect(runtime.access("builtin:stranger").get("builtin:calendar")).toEqual({
 			Picker: "picker",
 		});
+	});
+});
+
+describe("slots and components of plugins", () => {
+	const Added = (() => {}) as never;
+	const owner = (version = "1.2.0"): LoadedClientPlugin => ({
+		...plugin("acme:budget", version),
+		manifest: {
+			id: "acme:budget",
+			version,
+			slots: [{ name: "entry.actions" }],
+			components: [{ name: "EntryRow" }],
+		} as unknown as PluginManifest,
+	});
+	const adder = (range?: string) =>
+		plugin(
+			"acme:charts",
+			"1.0.0",
+			({ ui }) => {
+				ui.slot("acme:budget/entry.actions" as never, Added);
+				ui.override("acme:budget/EntryRow" as never, Added);
+			},
+			range === undefined ? undefined : { optional: { "acme:budget": range } },
+		);
+	const added = (plugins: LoadedClientPlugin[]) => {
+		const runtime = new ClientRuntime(plugins);
+		return [
+			runtime.slots("acme:budget/entry.actions").length,
+			runtime.overrides("acme:budget/EntryRow").length,
+		];
+	};
+
+	it("takes what others add, also from a plugin that starts first", () => {
+		expect(added([owner(), adder("^1.0.0")])).toEqual([1, 1]);
+		expect(added([adder(), owner()])).toEqual([1, 1]);
+	});
+
+	it("leaves out what was written for another version, and what belongs to a disabled plugin", () => {
+		expect(added([owner("2.0.0"), adder("^1.0.0")])).toEqual([0, 0]);
+		expect(added([adder("^1.0.0")])).toEqual([0, 0]);
+	});
+
+	it("reports each name the owner does not declare once, whoever uses it", () => {
+		const reported: unknown[] = [];
+		const runtime = new ClientRuntime(
+			[
+				owner(),
+				plugin("acme:charts", "1.0.0", ({ ui }) => {
+					ui.slot("acme:budget/entry.action" as never, Added);
+					ui.slot("acme:budget/entry.actions" as never, Added);
+					ui.slot("acme:missing/entry" as never, Added);
+					ui.slot("nav.main", Added);
+					ui.override("acme:budget/Row" as never, Added);
+				}),
+			],
+			undefined,
+			undefined,
+			{ undeclaredName: (...args) => reported.push(args) },
+		);
+		runtime.slots("acme:budget/entry.action");
+		runtime.slots("acme:budget/entry.end");
+		runtime.overrides("ProtocolRow");
+		expect(reported).toEqual([
+			["acme:budget", "slot", "entry.action"],
+			["acme:budget", "component", "Row"],
+			["acme:budget", "slot", "entry.end"],
+		]);
+	});
+
+	it("works without reports", () => {
+		const runtime = new ClientRuntime([owner()]);
+		expect(runtime.slots("acme:budget/entry.end")).toEqual([]);
 	});
 });

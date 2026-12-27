@@ -5,8 +5,8 @@
 <script lang="ts">
 	import type { Snippet } from "svelte";
 	import { setContext } from "svelte";
-	import type { PluginId } from "@tingbok/plugin-sdk";
-	import { SCOPE_CONTEXT } from "@tingbok/plugin-sdk/client";
+	import type { PluginId } from "../plugin/id.ts";
+	import { SCOPE_CONTEXT } from "./runtime.ts";
 
 	const { plugin, children }: { plugin: PluginId; children: Snippet } =
 		$props();

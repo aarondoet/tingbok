@@ -10,11 +10,12 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import ts from "typescript";
 import { describe, expect, it, vi } from "vitest";
-import type { EditorExtension } from "@tingbok/plugin-sdk";
+import type { EditorExtension, PluginId } from "@tingbok/plugin-sdk";
 import { plugins as builtins } from "../../plugins.config.ts";
 import { CORE_MODES } from "../../packages/plugin-sdk/src/runtime/hooks.ts";
 import { SNAPSHOT_COMPILER_OPTIONS } from "../../packages/plugin-sdk/src/tooling/api-generate.ts";
 import { unfiredHookPoints } from "../../packages/plugin-sdk/src/tooling/hook-points.ts";
+import { unrenderedParts } from "../../packages/plugin-sdk/src/tooling/surface.ts";
 import { testedPlugins } from "../../scripts/official/folders.ts";
 import { sampleMessages } from "../helpers/plugin-samples.ts";
 import {
@@ -32,9 +33,9 @@ const ROOT = resolve(import.meta.dirname, "../..");
 const FIXTURE = "tests/fixtures/plugins/example-surface";
 
 const GAPS = {
-	/** `SlotName`s that no page renders. */
+	/** Slots of the app that no page renders. */
 	slots: [] as string[],
-	/** `ReplaceableComponent`s that no page offers for replacement. */
+	/** Components of the app that no page offers for replacement. */
 	overrides: [] as string[],
 	/** `UiExtensions` methods whose registrations nothing reads. */
 	ui: [] as string[],
@@ -46,12 +47,35 @@ const GAPS = {
 	points: [] as string[],
 	/** Hook points a plugin declares and never fires. */
 	pluginPoints: [] as string[],
+	/** Slots and components a plugin declares and never renders. */
+	pluginParts: [] as string[],
 };
+
+/**
+ * The committed API snapshots of this repository's plugins, which list what each declares. The check
+ * `plugin-versions` keeps them current.
+ */
+const snapshots = () =>
+	[...builtins, ...testedPlugins(ROOT)]
+		.map((folder) => join(ROOT, folder))
+		.filter((folder) => existsSync(join(folder, "api.snapshot.json")))
+		.map((folder) => {
+			const { id, api } = JSON.parse(
+				readFileSync(join(folder, "api.snapshot.json"), "utf8"),
+			) as {
+				id: string;
+				api: Record<
+					"hookPoints" | "slots" | "components",
+					Record<string, unknown>
+				>;
+			};
+			return { id, folder, api };
+		});
 
 /** What reads the registrations of each `UiExtensions` method. */
 const UI_CONSUMERS: Record<string, () => boolean> = {
-	slot: () => usesRuntime("slots"),
-	override: () => usesRuntime("overrides"),
+	slot: () => renderedSlots().size > 0,
+	override: () => replaceableComponents().size > 0,
 	route: () => usesRuntime("match"),
 	navItem: () => usesRuntime("navigation"),
 	settingsPanel: () =>
@@ -66,7 +90,7 @@ const UI_CONSUMERS: Record<string, () => boolean> = {
 describe("the parts of the contract a host page consumes", () => {
 	it("renders every slot", () => {
 		const rendered = renderedSlots();
-		const names = unionMembers("plugin/context.ts", "SlotName");
+		const names = unionMembers("plugin/context.ts", "HostSlotName");
 		expect(names.filter((name) => !rendered.has(name))).toEqual(GAPS.slots);
 		// A rendered name outside the type is one no plugin can register for.
 		expect([...rendered].filter((name) => !names.includes(name))).toEqual([]);
@@ -74,7 +98,7 @@ describe("the parts of the contract a host page consumes", () => {
 
 	it("offers every replaceable component for replacement", () => {
 		const offered = replaceableComponents();
-		const names = unionMembers("plugin/context.ts", "ReplaceableComponent");
+		const names = unionMembers("plugin/context.ts", "HostComponentName");
 		expect(names.filter((name) => !offered.has(name))).toEqual(GAPS.overrides);
 	});
 
@@ -130,16 +154,12 @@ describe("hook points", () => {
 	});
 
 	it("fires every point a plugin of this repository declares", () => {
-		// The committed snapshots list the declared points; the check `plugin-versions` keeps them current.
-		const declared = [...builtins, ...testedPlugins(ROOT)]
-			.map((folder) => join(ROOT, folder))
-			.filter((folder) => existsSync(join(folder, "api.snapshot.json")))
-			.map((folder) => {
-				const { id, api } = JSON.parse(
-					readFileSync(join(folder, "api.snapshot.json"), "utf8"),
-				) as { id: string; api: { hookPoints?: Record<string, unknown> } };
-				return { id, folder, points: Object.keys(api.hookPoints ?? {}) };
-			})
+		const declared = snapshots()
+			.map(({ id, folder, api }) => ({
+				id,
+				folder,
+				points: Object.keys(api.hookPoints),
+			}))
 			.filter(({ points }) => points.length > 0);
 		const program = ts.createProgram(
 			declared.map(({ folder }) => join(folder, "server.ts")),
@@ -156,6 +176,39 @@ describe("hook points", () => {
 	}, 120_000);
 });
 
+describe("the slots and components of plugins", () => {
+	const named = (names: Record<string, unknown>) =>
+		Object.keys(names).map((name) => ({ name }));
+
+	it("renders every one that a plugin of this repository declares", () => {
+		expect(
+			snapshots().flatMap(({ id, folder, api }) =>
+				unrenderedParts(
+					{
+						id: id as PluginId,
+						slots: named(api.slots),
+						components: named(api.components),
+					},
+					folder,
+				).map((part) => `${id}: ${part}`),
+			),
+		).toEqual(GAPS.pluginParts);
+	});
+
+	it("renders those of the fixture plugin, which shows how", () => {
+		expect(
+			unrenderedParts(
+				{
+					id: "example:surface",
+					slots: [{ name: "note.actions" }],
+					components: [{ name: "Note" }],
+				},
+				join(ROOT, FIXTURE),
+			),
+		).toEqual([]);
+	});
+});
+
 describe("the fixture plugin", () => {
 	it("adds something to every slot the host renders and replaces every replaceable component", async () => {
 		const texts = JSON.parse(
@@ -169,6 +222,7 @@ describe("the fixture plugin", () => {
 		vi.doMock("../fixtures/plugins/example-surface/Header.svelte", component);
 		vi.doMock("../fixtures/plugins/example-surface/Row.svelte", component);
 		vi.doMock("../fixtures/plugins/example-surface/Marker.svelte", component);
+		vi.doMock("../fixtures/plugins/example-surface/Notes.svelte", component);
 		vi.doMock("../fixtures/plugins/example-surface/Tool.svelte", component);
 		vi.doMock(
 			"../fixtures/plugins/example-surface/UserEntry.svelte",
@@ -191,6 +245,7 @@ describe("the fixture plugin", () => {
 				dashboardWidget: () => slot("dashboard.widget"),
 				settingWidget: (name: string) => slot(`settings.widget:${name}`),
 				navItem: () => {},
+				route: () => {},
 				editor: {
 					extension: (extension: EditorExtension) => extensions.push(extension),
 					fieldWidget: (lang: string, field: string) =>

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import ts from "typescript";
 import * as v from "valibot";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PluginManifest } from "../plugin/manifest.ts";
 import {
 	exportDeprecations,
@@ -14,6 +14,9 @@ import {
 	setupRegistrations,
 	settingsDeprecations,
 } from "./api-generate.ts";
+
+// Most of these tests start the TypeScript compiler, which takes seconds on a busy machine.
+vi.setConfig({ testTimeout: 30_000 });
 
 const message = Object.assign(() => "", { key: "m.title" });
 
@@ -302,7 +305,7 @@ declare module "${sdk}/exports.ts" {
 export default defineServer({ manifest: {}, actions: {}, setup: () => {} });`,
 		});
 		expect(exportMembers(program, paths[0]!)).toEqual({});
-	}, 30_000);
+	});
 
 	it("records a value that is not an object as one member", () => {
 		const { paths, program } = programOf({
@@ -449,6 +452,8 @@ describe("generateApiSnapshot", () => {
 			permissions: {},
 			frontmatter: {},
 			hookPoints: {},
+			slots: {},
+			components: {},
 			ruleActions: {},
 			syntax: {},
 			settings: {},
@@ -507,6 +512,8 @@ describe("deprecated manifest parts", () => {
 			{ name: "sent", modes: ["after"], deprecated: true },
 			{ name: "kept", modes: ["before"] },
 		],
+		slots: [{ name: "entry.actions", deprecated: true }, { name: "entry.end" }],
+		components: [{ name: "EntryRow" }],
 		permissions: [
 			{ id: `${ID}.save`, scope: "global", label: message, deprecated: true },
 			{ id: `${ID}.open`, scope: "global", label: message },
@@ -533,7 +540,13 @@ describe("deprecated manifest parts", () => {
 			"hookPoints.sent",
 			`permissions.${ID}.save`,
 			"settings.global.entries.old",
+			"slots.entry.actions",
 		]);
+		expect(snapshot.api.slots).toEqual({
+			"entry.actions": { name: "entry.actions" },
+			"entry.end": { name: "entry.end" },
+		});
+		expect(snapshot.api.components).toEqual({ EntryRow: { name: "EntryRow" } });
 		expect(JSON.stringify(snapshot.api)).not.toContain('"deprecated"');
 		expect(snapshot.api.hookPoints).toHaveProperty("sent");
 		expect(snapshot.api.settings).toHaveProperty("global");
