@@ -50,6 +50,7 @@ describe("a motion where a protocol is read", () => {
 				id: "M-4",
 				linked: true,
 				status: "accepted",
+				rationale: "Two thirds were not needed.",
 				votes: "2/1/0",
 				weightedVotes: "3/1/0",
 				category: { key: "simple", label: "Simple majority", isDefault: false },
@@ -61,6 +62,7 @@ describe("a motion where a protocol is read", () => {
 			const text = screen.container.textContent!;
 			for (const part of [
 				"Accepted",
+				"Two thirds were not needed.",
 				"Buy a shed",
 				"Anna",
 				"Stranger",

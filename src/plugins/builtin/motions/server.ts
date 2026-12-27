@@ -17,7 +17,12 @@ import {
 	type ProposerDto,
 	status,
 } from "./actions.ts";
-import { DECISION_ALIAS, MOTION_ID, MOTION_LANG } from "./block.ts";
+import {
+	DECISION_ALIAS,
+	MOTION_ID,
+	MOTION_LANG,
+	type MotionStatus,
+} from "./block.ts";
 import {
 	type Category,
 	effectiveCategory,
@@ -25,6 +30,7 @@ import {
 	populationsOf,
 } from "./category.ts";
 import { registerDatasets } from "./datasets.ts";
+import { createJudge, decidedData, type DecisionWay } from "./judge.ts";
 import { m } from "./i18n.gen.js";
 import { motion as motionTable } from "./schema.ts";
 import manifest, { globalSettings, typeSettings } from "./manifest.ts";
@@ -44,7 +50,7 @@ import {
 	namedCategory,
 	type ProposalFacts,
 	proposalOf,
-	type Proposed,
+	type Judged,
 } from "./proposal.ts";
 import {
 	loadMotionRows,
@@ -68,7 +74,13 @@ import {
 } from "./service.ts";
 import { sheetHead, sheetPage } from "./sheet.ts";
 import { decisionOf, motionsOfType } from "./decision.ts";
-import type { MotionInText, MotionsExports } from "./types.ts";
+import type {
+	DecisionDenial,
+	MotionInfo,
+	MotionInText,
+	MotionQuery,
+	MotionsExports,
+} from "./types.ts";
 import { comparePlaces, type MotionView, type Rights, viewOf } from "./view.ts";
 
 /** Signed-in users see the motions of what they may read. */
@@ -86,6 +98,12 @@ const SHEET_KIND = "builtin:motions/decision:";
 
 /** A person of the registry with what the plugin asks about them. */
 type Person = MotionPersonLint & { personId: string; forgotten: boolean };
+
+type Dated = { id: string; createdOn: string };
+/** The order of lists: the newest first, then by number. */
+const newestFirst = (a: Dated, b: Dated) =>
+	b.createdOn.localeCompare(a.createdOn) ||
+	b.id.localeCompare(a.id, "en", { numeric: true });
 
 export default defineServer({
 	manifest,
@@ -220,8 +238,8 @@ export default defineServer({
 						: {}),
 				});
 			}
-			// A time written after the facts were read counts the whole meeting.
-			return (time) => byTime.get(time ?? "") ?? byTime.get("")!;
+			// Whoever judges a vote named its time in `times`.
+			return (time) => byTime.get(time ?? "")!;
 		};
 
 		/** What judges the motions of one protocol, at the given vote times. */
@@ -244,6 +262,31 @@ export default defineServer({
 					everyone !== undefined &&
 					matchPerson(everyone, name)?.kind === "guest",
 			};
+		};
+
+		const judge = createJudge(ctx);
+		/** The account the code acts for, for the plugins asked about a decision. */
+		const byUser = (): { userId?: string } => {
+			const actor = ctx.actor();
+			return actor.kind === "user" ? { userId: actor.id! } : {};
+		};
+		/** Refuses a decision that another plugin objects to. */
+		const requireDecidable = async (
+			protocolId: string,
+			motionId: string,
+			status: MotionStatus,
+			by: DecisionWay,
+		) => {
+			const summary = await ctx.protocols.get(protocolId);
+			const denial = await judge.refusalOf({
+				protocolId,
+				typeId: summary?.typeId ?? "",
+				motionId,
+				status,
+				by,
+				...byUser(),
+			});
+			if (denial !== undefined) throw new ActionAbort(denial.reason);
 		};
 
 		// -- The projection -------------------------------------------------------------------------
@@ -495,6 +538,9 @@ export default defineServer({
 					typeId: stored.motion.typeId,
 					typeName: (await typeOf(stored.motion.typeId)).name,
 					...(state.status === undefined ? {} : { status: state.status }),
+					...(state.rationale === undefined
+						? {}
+						: { rationale: state.rationale }),
 					...(state.votes === undefined ? {} : { votes: state.votes }),
 					...(category === undefined ? {} : { category }),
 					proposers: proposersOf(state.proposers, everyone),
@@ -550,13 +596,7 @@ export default defineServer({
 					})),
 					types: types.sort((a, b) => a.name.localeCompare(b.name)),
 					// The newest first, then by number.
-					motions: all
-						.filter(matches)
-						.sort(
-							(a, b) =>
-								b.createdOn.localeCompare(a.createdOn) ||
-								b.id.localeCompare(a.id, "en", { numeric: true }),
-						),
+					motions: all.filter(matches).sort(newestFirst),
 				};
 			},
 		});
@@ -648,20 +688,21 @@ export default defineServer({
 						state.time === undefined ? [] : [state.time],
 					),
 				);
-				const proposal = proposalOf(
-					{
-						...(state.votes === undefined ? {} : { votes: state.votes }),
-						...(state.weightedVotes === undefined
-							? {}
-							: { weightedVotes: state.weightedVotes }),
-						...(state.time === undefined ? {} : { time: state.time }),
-						...(state.casting === undefined ? {} : { casting: state.casting }),
-						...(state.category === undefined
-							? {}
-							: { category: state.category }),
-					},
-					facts,
-				);
+				const proposal = proposalOf(state, facts);
+				const id = String(input.attributes.id);
+				// Only what is still undecided is judged.
+				const outcome =
+					state.status === undefined
+						? await judge.outcomeOf(
+								{
+									protocolId: input.protocolId,
+									typeId: summary.typeId,
+									...(MOTION_ID.test(id) ? { motionId: id } : {}),
+								},
+								state,
+								proposal,
+							)
+						: proposal.outcome;
 				const category = facts.categories.find(
 					(entry) => entry.key === proposal.category?.key,
 				);
@@ -673,6 +714,9 @@ export default defineServer({
 					locked:
 						summary.status === "publishing" || summary.status === "published",
 					...(state.status === undefined ? {} : { status: state.status }),
+					...(state.rationale === undefined
+						? {}
+						: { rationale: state.rationale }),
 					...(state.votes === undefined ? {} : { votes: state.votes }),
 					...(proposal.category === undefined
 						? {}
@@ -693,9 +737,7 @@ export default defineServer({
 								weighted: isWeighted(category.rule),
 								castingVote: category.rule.tie === "chair",
 							}),
-					...(proposal.outcome === undefined
-						? {}
-						: { outcome: proposal.outcome }),
+					...(outcome === undefined ? {} : { outcome }),
 					majorityPlaceholder:
 						category?.allowMajorityPlaceholder === true &&
 						facts.type.allowMajorityPlaceholder,
@@ -734,6 +776,9 @@ export default defineServer({
 				return {
 					...(MOTION_ID.test(id) ? { id, linked } : {}),
 					...(state.status === undefined ? {} : { status: state.status }),
+					...(state.rationale === undefined
+						? {}
+						: { rationale: state.rationale }),
 					...(state.votes === undefined ? {} : { votes: state.votes }),
 					...(state.weightedVotes === undefined
 						? {}
@@ -798,6 +843,14 @@ export default defineServer({
 			permission: PERMISSION_EDIT,
 			protocol: "protocolId",
 			handler: async (input, { db }) => {
+				if (input.status !== undefined && input.status !== "open") {
+					await requireDecidable(
+						input.protocolId,
+						input.id,
+						input.status,
+						"user",
+					);
+				}
 				const proposers =
 					input.proposers === undefined
 						? undefined
@@ -807,16 +860,23 @@ export default defineServer({
 						? await currentTime(input.protocolId)
 						: undefined;
 				const written = await editMotion(input.protocolId, input.id, (data) => {
-					const next: Record<string, unknown> = { ...data };
+					const next: Record<string, unknown> =
+						input.status === undefined
+							? { ...data }
+							: decidedData(data, input.status, undefined);
 					if (input.votes !== undefined) next.votes = input.votes;
-					for (const key of ["weightedVotes", "time", "casting"] as const) {
+					for (const key of [
+						"weightedVotes",
+						"time",
+						"casting",
+						"rationale",
+					] as const) {
+						if (key === "rationale" && input.status === "open") continue;
 						const value = input[key];
 						if (value === null) delete next[key];
 						else if (value !== undefined) next[key] = value;
 					}
 					if (now !== undefined && next.time === undefined) next.time = now;
-					if (input.status === "open") delete next.status;
-					else if (input.status !== undefined) next.status = input.status;
 					if (proposers !== undefined) {
 						if (proposers.length === 0) delete next.proposers;
 						else next.proposers = proposers;
@@ -840,17 +900,15 @@ export default defineServer({
 			typeId: string,
 			everyone: readonly Person[] | undefined,
 			inherited: ReadonlyMap<string, MotionValues>,
-			version: "public" | "internal",
+			blocks: readonly Record<string, unknown>[],
 		): Promise<string[]> => {
-			const tree = await ctx.protocols.readTree(protocolId, { version });
-			if (tree === undefined) return [];
 			const facts = await factsFor(
 				protocolId,
 				typeId,
 				everyone,
-				voteTimesOf(tree),
+				voteTimesOf(blocks),
 			);
-			return motionBlocksOf(tree).flatMap((data) => {
+			return blocks.flatMap((data) => {
 				const own = fieldValues(data);
 				if (typeof data.id !== "string" || own.votes === undefined) return [];
 				const category = own.category ?? inherited.get(data.id)?.category;
@@ -867,55 +925,123 @@ export default defineServer({
 			});
 		};
 
+		/** The motions of a text whose status another plugin refuses, with its reason in the reader's language. */
+		const refusedIn = async (
+			protocolId: string,
+			typeId: string,
+			blocks: readonly Record<string, unknown>[],
+		): Promise<Record<string, { status: string; reason: string }>> => {
+			const refused: Record<string, { status: string; reason: string }> = {};
+			for (const data of blocks) {
+				const { status } = fieldValues(data);
+				if (status === undefined || typeof data.id !== "string") continue;
+				const denial = await judge.refusalOf({
+					protocolId,
+					typeId,
+					motionId: data.id,
+					status,
+					by: "text",
+				});
+				if (denial !== undefined) {
+					refused[data.id] = { status, reason: String(denial.reason({})) };
+				}
+			}
+			return refused;
+		};
+
 		/**
-		 * Writes the proposed outcome into the motions of a protocol that have votes and no status of their
-		 * own: those `wanted` picks. A second run finds the status and writes nothing.
+		 * Writes the outcome into the motions of a protocol that have votes and no status of their own: those
+		 * `wanted` picks, unless another plugin objects. A second run finds the status and writes nothing.
+		 *
+		 * The plugins are asked between reading the blocks and writing them, so a block that somebody changes
+		 * meanwhile keeps what they wrote.
 		 */
 		const applyOutcomes = async (
 			protocolId: string,
-			wanted: (id: unknown, category: Category, outcome: Proposed) => boolean,
-		) => {
+			by: DecisionWay,
+			wanted: (
+				id: unknown,
+				category: Category | undefined,
+				outcome: Judged,
+			) => boolean,
+		): Promise<{ changed: boolean; refusal?: DecisionDenial }> => {
 			const summary = await ctx.protocols.get(protocolId);
 			if (summary === undefined) return { changed: false };
-			const tree = await ctx.protocols.readTree(protocolId, {
-				version: "internal",
+			const { typeId } = summary;
+			const blocks: Readonly<Record<string, unknown>>[] = [];
+			await ctx.protocols.editBlocks({
+				protocolId,
+				lang: MOTION_LANG,
+				change: ({ data }) => {
+					const { votes } = fieldValues(data);
+					if (data.status === undefined && votes !== undefined) {
+						blocks.push(data);
+					}
+					return undefined;
+				},
 			});
+			if (blocks.length === 0) return { changed: false };
 			// The outcome of a vote does not depend on what the one who applies it may read.
 			const { facts, inherited } = await ctx.asSystem(async () => ({
 				facts: await factsFor(
 					protocolId,
-					summary.typeId,
+					typeId,
 					await registry(),
-					tree === undefined ? [] : voteTimesOf(tree),
+					voteTimesOf(blocks),
 				),
 				inherited: await inheritedFor(protocolId, summary.date.toString()),
 			}));
-			if (facts.categories.length === 0) return { changed: false };
-			return ctx.protocols.editBlocks({
+			const writes = new Map<string, Record<string, unknown>>();
+			let refusal: DecisionDenial | undefined;
+			for (const data of blocks) {
+				const own = fieldValues(data);
+				const category =
+					own.category ?? inherited.get(String(data.id))?.category;
+				const values = { ...own, ...(category ? { category } : {}) };
+				const proposal = proposalOf(values, facts);
+				const subject = {
+					protocolId,
+					typeId,
+					...(typeof data.id === "string" ? { motionId: data.id } : {}),
+				};
+				const outcome = await judge.outcomeOf(subject, values, proposal);
+				const found = facts.categories.find(
+					(entry) => entry.key === proposal.category?.key,
+				);
+				if (outcome?.status === undefined || !wanted(data.id, found, outcome)) {
+					continue;
+				}
+				const { status } = outcome;
+				const denial = await judge.refusalOf({
+					...subject,
+					status,
+					by,
+					...byUser(),
+				});
+				if (denial !== undefined) {
+					refusal = denial;
+					continue;
+				}
+				writes.set(
+					JSON.stringify(data),
+					decidedData(
+						data,
+						status,
+						"custom" in outcome ? outcome.note : undefined,
+					),
+				);
+			}
+			const refused = refusal === undefined ? {} : { refusal };
+			if (writes.size === 0) return { changed: false, ...refused };
+			const written = await ctx.protocols.editBlocks({
 				protocolId,
 				lang: MOTION_LANG,
 				change: ({ data }) => {
-					const own = fieldValues(data);
-					if (data.status !== undefined || own.votes === undefined) {
-						return undefined;
-					}
-					const category =
-						own.category ?? inherited.get(String(data.id))?.category;
-					const proposal = proposalOf(
-						{ ...own, ...(category ? { category } : {}) },
-						facts,
-					);
-					const found = facts.categories.find(
-						(entry) => entry.key === proposal.category?.key,
-					);
-					const outcome = proposal.outcome;
-					return found === undefined ||
-						outcome?.status === undefined ||
-						!wanted(data.id, found, outcome)
-						? undefined
-						: { data: { ...data, status: outcome.status } };
+					const next = writes.get(JSON.stringify(data));
+					return next === undefined ? undefined : { data: next };
 				},
 			});
+			return { ...written, ...refused };
 		};
 
 		ctx.actions.define("apply", {
@@ -923,18 +1049,20 @@ export default defineServer({
 			permission: PERMISSION_EDIT,
 			protocol: "protocolId",
 			handler: async (input, { db }) => {
-				const written = await applyOutcomes(
+				const { changed, refusal } = await applyOutcomes(
 					input.protocolId,
+					"user",
 					(id) => id === input.id,
 				);
-				if (written.changed) {
+				if (refusal !== undefined) throw new ActionAbort(refusal.reason);
+				if (changed) {
 					await ctx.audit.write(db, {
 						action: "motion.outcome-applied",
 						subject: input.protocolId,
 						data: { motion: input.id },
 					});
 				}
-				return written;
+				return { changed };
 			},
 		});
 
@@ -944,9 +1072,10 @@ export default defineServer({
 			if (!categories.some((category) => category.autoApply)) return;
 			await applyOutcomes(
 				protocolId,
+				"automatic",
 				// Below a presumed quorum the outcome is only proposed: someone decides by applying it.
 				(_id, category, outcome) =>
-					category.autoApply && !("belowQuorum" in outcome),
+					category?.autoApply === true && !("belowQuorum" in outcome),
 			);
 		});
 
@@ -1029,16 +1158,21 @@ export default defineServer({
 			const inherited = await forReader(() =>
 				inheritedFor(protocolId, startsAt),
 			);
+			// The reader is told only about the motions of the text they may read.
+			const tree = await ctx.protocols.readTree(protocolId, {
+				version: (await forReader(() => ctx.access.canReadInternal(protocolId)))
+					? "internal"
+					: "public",
+			});
+			const blocks = tree === undefined ? [] : motionBlocksOf(tree);
 			const belowQuorum = await belowQuorumIn(
 				protocolId,
 				summary.typeId,
 				everyone,
 				inherited,
-				// The reader is told only about the motions of the text they may read.
-				(await forReader(() => ctx.access.canReadInternal(protocolId)))
-					? "internal"
-					: "public",
+				blocks,
 			);
+			const refused = await refusedIn(protocolId, summary.typeId, blocks);
 			const motions: MotionLintData = {
 				categories: categories.map((category) => ({
 					key: category.key,
@@ -1077,6 +1211,7 @@ export default defineServer({
 					),
 				),
 				...(belowQuorum.length === 0 ? {} : { belowQuorum }),
+				...(Object.keys(refused).length === 0 ? {} : { refused }),
 			};
 			return { ...all, data: motions };
 		});
@@ -1312,7 +1447,68 @@ export default defineServer({
 
 		// What `builtin:meetings` reads to follow an approval motion and to offer motions in its picker, and what a
 		// plugin that runs votes reads and writes.
+		const infoOf = ({ stored: { motion }, view }: Visible): MotionInfo => {
+			const { state } = view;
+			const category = state.category ?? motion.effectiveCategory;
+			return {
+				id: motion.id,
+				typeId: motion.typeId,
+				...(state.status === undefined ? {} : { status: state.status }),
+				...(state.rationale === undefined
+					? {}
+					: { rationale: state.rationale }),
+				...(state.votes === undefined ? {} : { votes: state.votes }),
+				...(category === null ? {} : { category }),
+				proposers: state.proposers,
+				tags: state.tags,
+				body: state.body,
+				draft: motion.draft,
+				createdOn: view.occurrences[0]!.startsAt.slice(0, 10),
+				protocolIds: [...new Set(view.places.map((found) => found.protocolId))],
+			};
+		};
+		const find = async (query: MotionQuery): Promise<MotionInfo[]> => {
+			if (!(await ctx.permissions.allows({ permission: PERMISSION_READ }))) {
+				return [];
+			}
+			const plain = (name: string) => name.replace(/^[@#]/, "").toLowerCase();
+			const any = (
+				wanted: readonly string[] | undefined,
+				values: readonly string[],
+			) => {
+				if (wanted === undefined) return true;
+				const names = new Set(values.map(plain));
+				return wanted.some((name) => names.has(plain(name)));
+			};
+			return (await visible(ctx.db, query.ids))
+				.map(infoOf)
+				.filter(
+					(found) =>
+						any(query.status, [found.status ?? "undecided"]) &&
+						any(query.category, [found.category ?? ""]) &&
+						any(query.proposer, found.proposers) &&
+						any(query.tag, found.tags) &&
+						any(query.typeIds, [found.typeId]) &&
+						(query.protocolId === undefined ||
+							found.protocolIds.includes(query.protocolId)),
+				)
+				.sort(newestFirst);
+		};
+
 		const exported: MotionsExports = {
+			get: async (motionId) => (await find({ ids: [motionId] }))[0],
+			list: (query = {}) => find(query),
+			setStatus: async ({ protocolId, motionId, status, rationale }) => {
+				if (status !== "open") {
+					await requireDecidable(protocolId, motionId, status, "plugin");
+				}
+				let found = false;
+				await editMotion(protocolId, motionId, (data) => {
+					found = true;
+					return decidedData(data, status, rationale);
+				});
+				return { found };
+			},
 			decisionOf: (motionId) =>
 				decisionOf(ctx.db, motionId, ctx.access.canRead),
 			motionsOfType: async (input) =>

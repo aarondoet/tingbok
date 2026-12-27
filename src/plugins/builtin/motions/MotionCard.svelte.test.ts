@@ -11,11 +11,15 @@ import {
 	settle,
 } from "../../../../tests/helpers/plugin-client/mount.ts";
 import { forEachPointer } from "../../../../tests/helpers/pointer.ts";
+import { defineClient } from "@tingbok/plugin-sdk";
+import PropsProbe from "../../../../tests/helpers/plugin-client/PropsProbe.svelte";
 import peopleClient from "../people/client.ts";
 import client from "./client.ts";
 import MotionCard from "./MotionCard.svelte";
 import PrintMotion from "./PrintMotion.svelte";
 import { anna, cardDto } from "./testing.ts";
+import type { CardDto } from "./actions.ts";
+import en from "./messages/en.json" with { type: "json" };
 
 vi.mock("./i18n.gen.js", async () => {
 	const { englishSamples } =
@@ -297,6 +301,154 @@ describe("the motion card", () => {
 			.element(screen.getByText(/could not be changed/))
 			.toBeVisible();
 		await userEvent.tab();
+	});
+});
+
+describe("the rationale of a decision on the card", () => {
+	const save = async (
+		found: Partial<CardDto>,
+		fill: (screen: Awaited<ReturnType<typeof mount>>["screen"]) => unknown,
+	) => {
+		const { screen, call } = await mount({
+			card: () => ({ ...full, ...found }),
+			record: () => ({ changed: true }),
+			pickPeople: () => ({ people: [], groups: [] }),
+		});
+		await screen.getByText("Record vote").click();
+		await fill(screen);
+		await screen.getByRole("button", { name: "Save vote" }).click();
+		await settle();
+		const sent = call.mock.calls.find((entry) => entry[1] === "record")![2];
+		await screen.unmount();
+		return sent;
+	};
+	const reason = (screen: Awaited<ReturnType<typeof mount>>["screen"]) =>
+		screen.getByRole("textbox", { name: "Reason" });
+	const status = (screen: Awaited<ReturnType<typeof mount>>["screen"]) =>
+		screen.getByRole("combobox", { name: "Status" });
+	const block = { protocolId: "p-1", id: "M-4" };
+
+	it("is shown, and can be changed or removed without the status", async () => {
+		const decided = {
+			status: "accepted",
+			rationale: "Two thirds were not needed.",
+		} as const;
+		const { screen } = await mount({ card: () => ({ ...full, ...decided }) });
+		await expect
+			.element(screen.getByText(/Two thirds were not needed\./))
+			.toBeVisible();
+		await screen.getByText("Record vote").click();
+		await expect.element(reason(screen)).toHaveValue(decided.rationale);
+		await forEachPointer(async () => {
+			await expectNoAxeViolationsInBothThemes(screen.container);
+		});
+		await screen.unmount();
+		await expect(
+			save(decided, (page) => reason(page).fill("The chair decided.")),
+		).resolves.toEqual({ ...block, rationale: "The chair decided." });
+		await expect(
+			save(decided, (page) => reason(page).fill(" ")),
+		).resolves.toEqual({ ...block, rationale: null });
+	});
+
+	it("goes with its status: another one takes what the field says, an open motion has none", async () => {
+		const decided = {
+			status: "accepted",
+			rationale: "By a majority.",
+		} as const;
+		await expect(
+			save(decided, (page) => status(page).selectOptions("declined")),
+		).resolves.toEqual({
+			...block,
+			status: "declined",
+			rationale: "By a majority.",
+		});
+		await expect(
+			save(decided, async (page) => {
+				await status(page).selectOptions("open");
+				await expect.element(reason(page)).not.toBeInTheDocument();
+			}),
+		).resolves.toEqual({ ...block, status: "open" });
+	});
+});
+
+describe("what other plugins say on the card", () => {
+	const undecided = { ...full, status: undefined };
+
+	it("proposes the outcome of their rule with its reason", async () => {
+		const { screen } = await mount({
+			card: () => ({
+				...undecided,
+				outcome: {
+					custom: true,
+					status: "declined",
+					note: "Not a majority of both chambers.",
+				},
+			}),
+		});
+		await expect
+			.element(screen.getByText("Proposed outcome: Declined"))
+			.toBeVisible();
+		await expect
+			.element(screen.getByText(/Not a majority of both chambers\./))
+			.toBeVisible();
+	});
+
+	it.each([
+		[
+			"The second reading is missing.",
+			{ note: "The second reading is missing." },
+		],
+		[en.outcome_open, {}],
+	])("says %s where the rule has no outcome", async (text, over) => {
+		const { screen } = await mount({
+			card: () => ({ ...undecided, outcome: { custom: true, ...over } }),
+		});
+		await expect.element(screen.getByText(text)).toBeVisible();
+		expect(screen.getByRole("button", { name: "Apply" }).query()).toBeNull();
+	});
+
+	it("shows their reason against a decision", async () => {
+		const { screen } = await mount({
+			card: () => full,
+			apply: () => {
+				throw Object.assign(new Error("refused"), {
+					body: {
+						code: "action-refused",
+						message: "The budget is not approved.",
+					},
+				});
+			},
+		});
+		await screen.getByRole("button", { name: "Apply" }).click();
+		await expect
+			.element(screen.getByText("The budget is not approved."))
+			.toBeVisible();
+	});
+
+	it("has a place for them, also before the motion has its number", async () => {
+		const others = [
+			{
+				pluginId: "example:extension",
+				entry: defineClient(({ ui }) => {
+					ui.slot("builtin:motions/motion.card", PropsProbe);
+				}),
+			},
+		];
+		const shown = async (attributes: Record<string, unknown>, text: string) => {
+			const { screen } = await mountPluginComponent({
+				pluginId: "builtin:motions",
+				entry: client,
+				target: MotionCard,
+				props: { ...props, attributes },
+				answers: { card: () => full },
+				enabled: others,
+			});
+			await expect.element(screen.getByText(text)).toBeVisible();
+			await screen.unmount();
+		};
+		await shown({ id: "M-4" }, '{"protocolId":"p-1","motionId":"M-4"}');
+		await shown({}, '{"protocolId":"p-1"}');
 	});
 });
 

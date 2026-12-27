@@ -48,6 +48,13 @@ export interface MotionLintData {
 	 * and the attendance give it.
 	 */
 	readonly belowQuorum?: readonly string[];
+	/**
+	 * The motions, by ID, whose status a plugin refuses, as the stored text gives it: that status and the reason
+	 * in the reader's language.
+	 */
+	readonly refused?: Readonly<
+		Record<string, { readonly status: string; readonly reason: string }>
+	>;
 }
 
 const key = (text: string) => text.replace(/^@/, "").toLowerCase();

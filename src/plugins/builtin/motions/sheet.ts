@@ -11,7 +11,7 @@ export const escapeHtml = (text: string): string =>
 
 export interface SheetHead {
 	id?: string;
-	state: Pick<MotionState, "status" | "votes" | "proposers">;
+	state: Pick<MotionState, "status" | "rationale" | "votes" | "proposers">;
 	/** The category's label, when the motion has one. */
 	category?: string;
 	/** The proposers as the sheet names them. */
@@ -34,7 +34,11 @@ export function sheetHead({
 		proposers.length === 0
 			? ""
 			: `<p>${escapeHtml(m.proposed_by({ names: proposers.join(", ") }))}</p>`;
-	return `<p>${title}${escapeHtml(facts.join(" · "))}</p>${proposed}`;
+	const rationale =
+		state.rationale === undefined
+			? ""
+			: `<p>${escapeHtml(m.rationale({ text: state.rationale }))}</p>`;
+	return `<p>${title}${escapeHtml(facts.join(" · "))}</p>${rationale}${proposed}`;
 }
 
 /** A whole page for a stored sheet, the text as plain paragraphs. */

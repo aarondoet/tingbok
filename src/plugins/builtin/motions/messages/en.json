@@ -160,5 +160,10 @@
 	"export_withheld": {
 		"message": "Internal text, left out",
 		"description": "Stands for a text in the summary of a person export that the exporting user may not read"
-	}
+	},
+	"rationale_label": "Reason",
+	"rationale_hint": "Why it was decided so, such as the rule that applied. It stands in the protocol.",
+	"rationale": "Reason: {$text}",
+	"decision_refused": "The decision on {$id} is refused: {$reason}",
+	"outcome_open": "No outcome yet."
 }

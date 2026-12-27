@@ -64,18 +64,22 @@ const fixtures = await Promise.all([
 	load("example-surface"),
 ]);
 
-/** The plugin that `example:surface` uses when it is there; the checks need only its name and version. */
-const todos: TestPlugin = {
+/** A plugin that `example:surface` uses when it is there; the checks need only its name and version. */
+const used = (name: string, version: string): TestPlugin => ({
 	manifest: definePlugin({
-		id: "builtin:todos",
-		version: "0.13.0",
+		id: `builtin:${name}`,
+		version,
 		apiVersion: "^1.0.0",
-		title: messageReference("plugin_builtin_todos_title"),
-		description: messageReference("plugin_builtin_todos_description"),
+		title: messageReference(`plugin_builtin_${name}_title`),
+		description: messageReference(`plugin_builtin_${name}_description`),
 	}),
 	server: undefined,
-};
-const plugins = [...fixtures, todos];
+});
+const plugins = [
+	...fixtures,
+	used("motions", "0.10.0"),
+	used("todos", "0.13.0"),
+];
 
 // Each sample runs the conformance checks against the others, on its own scratch database.
 for (const id of [

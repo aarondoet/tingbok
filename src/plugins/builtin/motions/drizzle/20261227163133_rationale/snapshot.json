@@ -1,0 +1,79 @@
+{
+	"type": "diff",
+	"version": "10",
+	"dialect": "postgres",
+	"id": "c1dcfce5-dfc4-410e-9d02-a028859260be",
+	"prevIds": ["9d5c83bf-8a47-4597-ae71-c1cbe64b2c4a"],
+	"footprints": [
+		{
+			"statementType": "add_column",
+			"statementTarget": [
+				"column",
+				"plugin_builtin_motions",
+				"motion",
+				"rationale"
+			],
+			"writes": [
+				"s|col|plugin_builtin_motions.motion.rationale",
+				"n|col|plugin_builtin_motions.motion.rationale",
+				"e|col|plugin_builtin_motions.motion.rationale"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_motions.motion",
+				"n|sch|plugin_builtin_motions"
+			]
+		},
+		{
+			"statementType": "add_column",
+			"statementTarget": [
+				"column",
+				"plugin_builtin_motions",
+				"motion_occurrence",
+				"rationale"
+			],
+			"writes": [
+				"s|col|plugin_builtin_motions.motion_occurrence.rationale",
+				"n|col|plugin_builtin_motions.motion_occurrence.rationale",
+				"e|col|plugin_builtin_motions.motion_occurrence.rationale"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_motions.motion_occurrence",
+				"n|sch|plugin_builtin_motions"
+			]
+		}
+	],
+	"deltas": [
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_motions",
+				"table": "motion",
+				"name": "rationale",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_motions",
+				"table": "motion_occurrence",
+				"name": "rationale",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		}
+	]
+}

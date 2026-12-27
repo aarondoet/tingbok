@@ -13,7 +13,9 @@ import {
 	belowQuorum,
 	CASTING_RULE,
 	castingVote,
+	decisionRefused,
 	outsideProposerGroup,
+	REFUSED_RULE,
 	voteTotal,
 	WEIGHTED_VOTES_RULE,
 	weightedVotes,
@@ -159,6 +161,56 @@ describe("votes below the quorum", () => {
 		expect(belowQuorum(tree(text), quorate(undefined))).toEqual([]);
 		expect(
 			belowQuorum(tree(text), { data: {} } as unknown as RuleContext),
+		).toEqual([]);
+	});
+});
+
+describe("a decision that another plugin refuses", () => {
+	const refusing = (refused: Record<string, unknown> | undefined) =>
+		({
+			data: {
+				"builtin:motions": refused === undefined ? {} : { refused },
+			},
+		}) as unknown as RuleContext;
+	const text = [
+		motion("id: M-1\nstatus: accepted"),
+		motion("id: M-2\nstatus: declined"),
+		motion("id: M-3\nstatus: accepted"),
+		motion("id: toString\nstatus: accepted"),
+		motion("status: accepted"),
+	].join("\n");
+
+	it("is an error with the reason, while the refused status stands there", () => {
+		const reason = "The budget is not approved.";
+		expect(
+			decisionRefused(
+				tree(text),
+				refusing({
+					"M-1": { status: "accepted", reason },
+					// Changed since the server was asked.
+					"M-2": { status: "accepted", reason },
+				}),
+			),
+		).toEqual([
+			{
+				ruleId: REFUSED_RULE,
+				anchor: expect.any(Object),
+				message: {
+					key: "plugin_builtin_motions_decision_refused",
+					inputs: { id: "M-1", reason },
+				},
+			},
+		]);
+		const rule = syntaxContributions(manifest)
+			.flatMap((contribution) => contribution.lintRules ?? [])
+			.find((entry) => entry.id === REFUSED_RULE);
+		expect(rule!.level).toBe("error");
+	});
+
+	it("says nothing when nobody refuses", () => {
+		expect(decisionRefused(tree(text), refusing(undefined))).toEqual([]);
+		expect(
+			decisionRefused(tree(text), { data: {} } as unknown as RuleContext),
 		).toEqual([]);
 	});
 });

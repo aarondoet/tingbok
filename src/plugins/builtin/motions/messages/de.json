@@ -154,5 +154,10 @@
 	"export_motion": "Antrag {$id} vom {$date :date}",
 	"export_text": "Text",
 	"export_protocol": "ID des Protokolls",
-	"export_withheld": "Interner Text, ausgelassen"
+	"export_withheld": "Interner Text, ausgelassen",
+	"rationale_label": "Begründung",
+	"rationale_hint": "Warum so entschieden wurde, zum Beispiel die angewandte Regel. Sie steht im Protokoll.",
+	"rationale": "Begründung: {$text}",
+	"decision_refused": "Die Entscheidung über {$id} wird abgelehnt: {$reason}",
+	"outcome_open": "Noch kein Ergebnis."
 }

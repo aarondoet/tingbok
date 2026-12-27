@@ -3,7 +3,11 @@
 	status and votes there. Needs JavaScript.
 -->
 <script lang="ts">
-	import { usePluginActions } from "@tingbok/plugin-sdk/client";
+	import {
+		Replaceable,
+		Slot,
+		usePluginActions,
+	} from "@tingbok/plugin-sdk/client";
 	import {
 		A,
 		Alert,
@@ -14,11 +18,9 @@
 	} from "@tingbok/plugin-sdk/ui";
 	import { untrack } from "svelte";
 	import type { PlaceDto } from "./actions.ts";
-	import CategoryLine from "./CategoryLine.svelte";
 	import { m } from "./i18n.gen.js";
-	import { statusColour, statusLabel, votesText } from "./labels.ts";
-	import Proposers from "./Proposers.svelte";
-	import VoteBar from "./VoteBar.svelte";
+	import { statusLabel, votesText } from "./labels.ts";
+	import MotionDetails from "./MotionDetails.svelte";
 
 	const { params }: { params: Record<string, string> } = $props();
 
@@ -67,24 +69,12 @@
 	{:else if motion === undefined}
 		<Alert kind="info">{m.detail_missing()}</Alert>
 	{:else}
-		<p class="flex flex-wrap items-center gap-2">
-			<Badge color={statusColour(motion.status)}>
-				{statusLabel(motion.status)}
-			</Badge>
-			{#if motion.draft}<Badge color="warning">{m.draft()}</Badge>{/if}
-			<span>{motion.typeName}</span>
-		</p>
-		<p class="whitespace-pre-wrap">{motion.body}</p>
-		<div class="space-y-1 text-sm">
-			<Proposers proposers={motion.proposers} />
-			{#if !answer.people && motion.proposers.length > 0}
-				<p>{m.enable_people()}</p>
-			{/if}
-			{#if motion.category}
-				<CategoryLine category={motion.category} />
-			{/if}
-			{#if motion.votes}<VoteBar votes={motion.votes} />{/if}
-		</div>
+		<Replaceable
+			key="builtin:motions/MotionCard"
+			component={MotionDetails}
+			props={{ motion, people: answer.people }}
+		/>
+		<Slot name="builtin:motions/motion.page" props={{ motionId: motion.id }} />
 		<section class="space-y-2" aria-labelledby="motion-places">
 			<Heading level={2} id="motion-places">{m.places_title()}</Heading>
 			<ol class="space-y-2 text-sm">

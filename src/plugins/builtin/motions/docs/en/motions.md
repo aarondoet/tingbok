@@ -26,6 +26,7 @@ We buy a new shed.
 | Setting | Meaning |
 | --- | --- |
 | `status` | `accepted` or `declined`. Leave it out while the motion is undecided. |
+| `rationale` | Why it was decided so, in one line of at most 500 characters, such as "Two thirds were needed.". It belongs to the status that stands beside it. |
 | `votes` | For, against and abstained: `5/1/2`, or names per choice: `{for: [anna], against: [ben]}`. |
 | `category` | The vote category that judges the votes. |
 | `weightedVotes` | For, against and abstained by vote weight, such as shares: `120/30/10`. Only for a category that counts weights; named votes are summed by themselves. |
@@ -38,7 +39,7 @@ In the editor, `motion @anna 5/1/2 accepted` writes the block for you.
 
 A motion gets its number (`M-1`, `M-2`, …) when the protocol is saved. Repeat the number in a later protocol to carry the motion on; what you leave out is taken over from before. Write `[[M-1]]` to refer to it. Never type a number that no motion has been given yet: that is an error, which blocks publishing, and it creates no motion. Motions are always public: they cannot stand in an internal part.
 
-Under a motion in the editor's preview, **Record vote** changes the votes, the time of the vote, the votes by weight, the casting vote, the status and the proposers. Recording votes on the meeting's day without a time fills in the current time.
+Under a motion in the editor's preview, **Record vote** changes the votes, the time of the vote, the votes by weight, the casting vote, the status with its reason, and the proposers. The reason is part of the protocol: it stands wherever the motion does, also on the public page and on the decision sheet. Recording votes on the meeting's day without a time fills in the current time.
 
 ## Vote categories
 
@@ -63,6 +64,8 @@ Categories saved before conditions existed keep their meaning: they read as one 
 The editor warns about a vote taken below the quorum, a casting vote without a tie or where the category allows none, and votes by weight where the category counts no weights.
 
 A motion with votes and a category but no status shows the **proposed outcome**, with **Apply** to write it. A category that applies itself writes it when the protocol is saved.
+
+Other plugins can add rules of their own. Such a plugin can give the outcome of a vote in place of the category, with a reason, which is then written as `rationale`. It can also refuse a decision: **Apply** and **Record vote** then say why, and a category that applies itself leaves the motion undecided. A status that was typed by hand is shown as a problem with the same reason, and the protocol cannot be published until the status is changed or the plugin agrees.
 
 Each meeting type has its own settings for motions, on the meeting type's page: the **default category** for motions that name none, whether the majority placeholder is allowed, and, with People, the group whose members may propose. A category that is a meeting type's default cannot be removed.
 

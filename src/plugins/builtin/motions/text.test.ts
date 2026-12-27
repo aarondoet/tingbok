@@ -9,7 +9,7 @@ import { votesText } from "./labels.ts";
 import manifest from "./manifest.ts";
 import { referenceLink, syntaxContributions } from "@tingbok/plugin-sdk";
 import * as schema from "./schema.ts";
-import { sheetPage } from "./sheet.ts";
+import { sheetHead, sheetPage } from "./sheet.ts";
 import { comparePlaces } from "./view.ts";
 
 vi.mock("./i18n.gen.js", () =>
@@ -98,6 +98,21 @@ describe("a decision sheet", () => {
 		expect(html).not.toContain("<strong>");
 		expect(html).not.toContain("proposed_by");
 		expect(html).toContain("<p>One<br>line</p><p>Two</p>");
+	});
+});
+
+describe("the head of a decision sheet", () => {
+	it("says why a vote was decided that way, below the status", () => {
+		const html = sheetHead({
+			id: "M-1",
+			state: {
+				status: "declined",
+				rationale: "Two thirds <were> needed.",
+				proposers: [],
+			},
+			proposers: [],
+		});
+		expect(html).toMatch(/M-1.*status_declined.*<p>.*rationale/);
 	});
 });
 

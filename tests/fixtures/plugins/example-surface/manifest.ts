@@ -11,7 +11,9 @@ export default definePlugin({
 	apiVersion: "^1.0.0",
 	title: m.title,
 	description: m.description,
-	dependencies: { optional: { "builtin:todos": "^0.13.0" } },
+	dependencies: {
+		optional: { "builtin:motions": "^0.10.0", "builtin:todos": "^0.13.0" },
+	},
 	permissions: [
 		{ id: "example:surface.use", scope: "global", label: m.permission_use },
 	],

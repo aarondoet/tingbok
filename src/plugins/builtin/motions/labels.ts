@@ -47,3 +47,9 @@ const REASONS: Record<ProposalReason, () => string> = {
 };
 
 export const reasonText = (reason: ProposalReason): string => REASONS[reason]();
+
+/** What a refused action says to the user: the reason it was given, else `fallback`. */
+export function refusalText(thrown: unknown, fallback: string): string {
+	const { body } = thrown as { body?: { code?: unknown; message?: unknown } };
+	return body?.code === "action-refused" ? String(body.message) : fallback;
+}

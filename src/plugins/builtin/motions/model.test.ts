@@ -4,8 +4,8 @@ import { parse } from "../../../lib/syntax/parse.ts";
 import { createSyntaxRegistry } from "../../../lib/syntax/registry.ts";
 import { motionBlock } from "./block.ts";
 import {
-	issuedOnly,
 	motionBlocksOf,
+	issuedOnly,
 	motionsOf,
 	occurrencesOf,
 	stateOf,
@@ -122,15 +122,17 @@ describe("the vote's time, weighted votes and casting vote", () => {
 	it("collects the times of the votes in a tree, each once", () => {
 		expect(
 			voteTimesOf(
-				tree(
-					[
-						motion('id: M-1\ntime: "19:05"'),
-						"> " + motion('id: M-2\ntime: "19:05"').replaceAll("\n", "\n> "),
-						motion('id: M-3\ntime: "20:30"', "Paint it", "decision"),
-						motion('id: M-4\ntime: "7pm"'),
-						motion("id: M-5"),
-						"```js\nconst time = 1;\n```",
-					].join("\n\n"),
+				motionBlocksOf(
+					tree(
+						[
+							motion('id: M-1\ntime: "19:05"'),
+							"> " + motion('id: M-2\ntime: "19:05"').replaceAll("\n", "\n> "),
+							motion('id: M-3\ntime: "20:30"', "Paint it", "decision"),
+							motion('id: M-4\ntime: "7pm"'),
+							motion("id: M-5"),
+							"```js\nconst time = 1;\n```",
+						].join("\n\n"),
+					),
 				),
 			),
 		).toEqual(["19:05", "20:30"]);

@@ -8,6 +8,8 @@ import MotionsPage from "./MotionsPage.svelte";
 import MotionTypeSettings from "./MotionTypeSettings.svelte";
 import MotionView from "./MotionView.svelte";
 import PrintMotion from "./PrintMotion.svelte";
+import SharedMotion from "./SharedMotion.svelte";
+import VoteBar from "./VoteBar.svelte";
 
 // The pages are served under /x/builtin/motions/…; any segment is a motion's number.
 export default defineClient(({ ui }) => {
@@ -20,4 +22,5 @@ export default defineClient(({ ui }) => {
 	}
 	ui.slot("type.form.section", MotionTypeSettings, { order: 40 });
 	ui.settingsPanel("admin", MotionCategories);
+	return { MotionCard: SharedMotion, VoteBar };
 });
