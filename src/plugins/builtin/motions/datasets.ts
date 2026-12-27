@@ -36,6 +36,7 @@ const MotionData = v.object({
 	createdOn: v.string(),
 	/** Null while it is undecided. */
 	status: v.nullable(v.string()),
+	rationale: v.nullable(v.string()),
 	category: v.nullable(v.string()),
 	/** Handles or names, as written; a name alone names no person of the registry. */
 	proposers: v.array(v.string()),
@@ -104,7 +105,7 @@ export function registerDatasets(
 		name: "motions",
 		label: m.dataset_motions,
 		owners: ["person", "protocol", "meetingType"],
-		schemaVersion: 1,
+		schemaVersion: 2,
 		schema: MotionData,
 		bulkExport: false,
 		// The exporting user gets what the motion's page shows them, and of its proposers only the person.
@@ -115,6 +116,7 @@ export function registerDatasets(
 					data: {
 						...data,
 						status: null,
+						rationale: null,
 						category: null,
 						proposers: [],
 						tags: [],
@@ -136,6 +138,7 @@ export function registerDatasets(
 				data: {
 					...data,
 					status: state.status ?? null,
+					rationale: state.rationale ?? null,
 					category: partly ? (state.category ?? null) : data.category,
 					proposers: own,
 					tags: state.tags,
@@ -164,6 +167,7 @@ export function registerDatasets(
 								? m.status_undecided({}, options)
 								: null,
 					],
+					[m.rationale_label({}, options), data.rationale],
 					[m.filter_category({}, options), data.category],
 					[m.search_facet_tags({}, options), data.tags.join(", ")],
 					[m.export_protocol({}, options), data.originProtocolId],
@@ -227,6 +231,7 @@ export function registerDatasets(
 					originProtocolId: row.originProtocolId,
 					createdOn: row.createdOn,
 					status: row.status,
+					rationale: row.rationale,
 					category: row.effectiveCategory,
 					proposers: row.proposers,
 					tags: row.tags,

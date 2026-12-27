@@ -2,7 +2,7 @@
  * The proposed outcome of one motion: its values, the category that applies and the head counts give the
  * status the rule would set. One function for the card, "Apply" and the automatic write. Pure.
  */
-import { PLACEHOLDER } from "./block.ts";
+import { type MotionStatus, PLACEHOLDER } from "./block.ts";
 import { type Category, effectiveCategory } from "./category.ts";
 import { type MotionValues, talliesOf, type VoterWeight } from "./model.ts";
 import {
@@ -45,6 +45,17 @@ export type ProposalReason =
 export type Proposed =
 	| Extract<Outcome, { yes: number }>
 	| { status: undefined; reason: ProposalReason };
+
+/** An outcome that another plugin gave in place of the category's rule; without a status there is none yet. */
+export interface CustomOutcome {
+	custom: true;
+	status?: MotionStatus;
+	/** Why, in the words of that plugin. */
+	note?: string;
+}
+
+/** The outcome a motion is shown with: the category's, or another plugin's. */
+export type Judged = Proposed | CustomOutcome;
 
 export interface Proposal {
 	/** The effective category; without a label it is not one of the instance's. */

@@ -26,6 +26,7 @@ import { useTestDatabase } from "../helpers/postgres.ts";
 import { issueIds } from "../helpers/issued-ids.ts";
 import { MOTION_SEQUENCE } from "../../src/plugins/builtin/motions/schema.ts";
 import { issueId } from "../../src/plugins/builtin/motions/service.ts";
+import type { MotionsExports } from "../../src/plugins/builtin/motions/types.ts";
 import { INTERNAL_MARKERS, PUBLIC_MARKER } from "./fixtures.ts";
 
 vi.mock("../../src/plugins/builtin/motions/i18n.gen.js", () =>
@@ -169,6 +170,16 @@ describe("motions keep internal text from a reader without internal access", () 
 		expect(await call("get", { id: "M-2" }, SYSTEM)).toBe(
 			'{"people":false,"places":[]}',
 		);
+	});
+
+	it("gives another plugin no internal text for a reader", async () => {
+		const motions = host.exportsOf(MOTIONS) as MotionsExports;
+		await host.as(READER, async () => {
+			const all = await motions.list();
+			expect(all.map(({ id }) => id)).toEqual(["M-1"]);
+			expect(leaked(JSON.stringify(all))).toEqual([]);
+			await expect(motions.get("M-2")).resolves.toBeUndefined();
+		});
 	});
 
 	it("gives the lint no internal text", async () => {

@@ -22,6 +22,8 @@ import type { Tallies, Tally } from "./outcome.ts";
 /** The values one occurrence writes itself. What it leaves out, it inherits. */
 export interface MotionValues {
 	status?: MotionStatus;
+	/** Why it was decided so. */
+	rationale?: string;
 	votes?: Votes;
 	/** The compact votes by weight. */
 	weightedVotes?: string;
@@ -60,6 +62,7 @@ export interface ProtocolMotions {
 /** The state of a motion: its values after inheritance. Without a status it is undecided. */
 export interface MotionState {
 	status?: MotionStatus;
+	rationale?: string;
 	votes?: Votes;
 	weightedVotes?: string;
 	time?: string;
@@ -159,6 +162,9 @@ function valuesOf(
 		"status",
 		STATUSES.find((candidate) => candidate === fields.status),
 	);
+	const rationale =
+		typeof fields.rationale === "string" ? fields.rationale.trim() : "";
+	put("rationale", rationale === "" ? undefined : rationale);
 	put("votes", votesValue(fields.votes));
 	put(
 		"weightedVotes",
@@ -265,11 +271,15 @@ export function issuedOnly(
 
 /**
  * The state of a motion from the values of its occurrences, earliest first: each one overrides what it
- * writes and inherits the rest.
+ * writes and inherits the rest. A rationale belongs to its status: one that writes a status without a
+ * rationale inherits none.
  */
 export function stateOf(occurrences: readonly MotionValues[]): MotionState {
 	const state: MotionState = { proposers: [], tags: [], body: "" };
-	for (const values of occurrences) Object.assign(state, values);
+	for (const values of occurrences) {
+		if (values.status !== undefined) delete state.rationale;
+		Object.assign(state, values);
+	}
 	return state;
 }
 
@@ -375,9 +385,11 @@ export function motionBlocksOf(tree: SyntaxRoot): Record<string, unknown>[] {
 	return found;
 }
 
-/** The times of the votes the motion blocks of a tree record, each once. */
-export function voteTimesOf(tree: SyntaxRoot): string[] {
-	const times = motionBlocksOf(tree).flatMap(({ time }) =>
+/** The times of the votes the front matter of motion blocks records, each once. */
+export function voteTimesOf(
+	blocks: readonly Readonly<Record<string, unknown>>[],
+): string[] {
+	const times = blocks.flatMap(({ time }) =>
 		typeof time === "string" && VOTE_TIME.test(time) ? [time] : [],
 	);
 	return [...new Set(times)];

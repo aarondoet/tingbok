@@ -6,6 +6,7 @@ import {
 	CASTING,
 	COMPACT_VOTES,
 	MOTION_ID,
+	rationaleSchema,
 	STATUSES,
 	VOTE_TIME,
 	votesSchema,
@@ -44,6 +45,7 @@ const motionView = v.object({
 	typeId: v.string(),
 	typeName: v.string(),
 	status: v.optional(status),
+	rationale: v.optional(v.string()),
 	votes: v.optional(votesSchema),
 	category: v.optional(categoryView),
 	proposers: v.array(proposerView),
@@ -98,6 +100,12 @@ const proposed = v.union([
 			"unknown-category",
 		]),
 	}),
+	/** By a rule of another plugin; without a status there is no outcome yet. */
+	v.object({
+		custom: v.literal(true),
+		status: v.optional(status),
+		note: v.optional(v.string()),
+	}),
 ]);
 
 const tallyView = v.object({
@@ -113,6 +121,8 @@ const card = v.object({
 	/** The protocol is publishing or published: nothing can be written. */
 	locked: v.boolean(),
 	status: v.optional(status),
+	/** Why it was decided so. */
+	rationale: v.optional(v.string()),
 	votes: v.optional(votesSchema),
 	category: v.optional(categoryView),
 	proposers: v.array(proposerView),
@@ -140,7 +150,7 @@ export type CardDto = v.InferOutput<typeof card>;
 /** What a motion shows where a protocol is read. */
 export type MotionViewData = Pick<
 	CardDto,
-	"status" | "votes" | "category" | "proposers" | "weightedVotes"
+	"status" | "rationale" | "votes" | "category" | "proposers" | "weightedVotes"
 > & {
 	/** The motion's number, once it has one. */
 	id?: string;
@@ -174,6 +184,8 @@ export const declared = {
 			casting: v.optional(v.nullable(v.picklist(CASTING))),
 			/** `open` removes the status. */
 			status: v.optional(v.picklist([...STATUSES, "open"])),
+			/** Why it was decided so; `null` removes it. Another status without a rationale removes it as well. */
+			rationale: v.optional(v.nullable(rationaleSchema)),
 			/** `person:<id>` as the picker gives it, or a name as written. */
 			proposers: v.optional(v.pipe(v.array(text), v.maxLength(200))),
 		}),

@@ -14,8 +14,10 @@ import {
 	belowQuorum,
 	CASTING_RULE,
 	castingVote,
+	decisionRefused,
 	outsideProposerGroup,
 	PROPOSER_GROUP_RULE,
+	REFUSED_RULE,
 	VOTE_TOTAL_RULE,
 	voteTotal,
 	WEIGHTED_VOTES_RULE,
@@ -51,13 +53,13 @@ export const typeSettings = v.object({
 
 export default definePlugin({
 	id: "builtin:motions",
-	version: "0.9.0",
+	version: "0.10.0",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,
 	// All optional: without people proposers are plain text, without attendance a rule that reads head counts
 	// is not evaluated, without a printer there is no print action.
-	// `recordVote` writes a closed ballot's result for the plugin that ran it.
+	// `recordVote` and `setStatus` write what another plugin found out, such as a closed ballot's result.
 	protocolAccess: ["edit"],
 	dependencies: {
 		optional: {
@@ -67,6 +69,12 @@ export default definePlugin({
 			"builtin:search": ">=0.1.0 <0.3.0",
 		},
 	},
+	hookPoints: [
+		{ name: "motion.outcome", modes: ["resolve"] },
+		{ name: "motion.before-decide", modes: ["collect"] },
+	],
+	slots: [{ name: "motion.card" }, { name: "motion.page" }],
+	components: [{ name: "MotionCard" }, { name: "VoteBar" }],
 	permissions: [
 		{
 			id: "builtin:motions.read",
@@ -125,6 +133,7 @@ export default definePlugin({
 					level: "warn",
 					check: outsideProposerGroup,
 				},
+				{ id: REFUSED_RULE, level: "error", check: decisionRefused },
 				{ id: VOTE_TOTAL_RULE, level: "info", check: voteTotal },
 				{ id: BELOW_QUORUM_RULE, level: "warn", check: belowQuorum },
 				{ id: CASTING_RULE, level: "warn", check: castingVote },

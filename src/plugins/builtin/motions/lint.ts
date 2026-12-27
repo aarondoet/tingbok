@@ -5,7 +5,8 @@
  * `builtin:motions/below-quorum` (warn): a vote was taken below its category's quorum.
  * `builtin:motions/casting-vote` (warn): a casting vote is given where the category allows none, or where
  * the votes are not tied. `builtin:motions/weighted-votes` (warn): votes by weight are given where the
- * category counts no weights. All are pure: the people, the type's settings and the quorum come with the rule
+ * category counts no weights. `builtin:motions/decision-refused` (error, so it blocks publishing): another
+ * plugin objects to the status in the text. All are pure: the people, the type's settings and the quorum come with the rule
  * context.
  */
 import {
@@ -24,6 +25,8 @@ import { COMPACT_VOTES, PLACEHOLDER } from "./block.ts";
 /** Where the data this plugin gives the lint stands (`server.ts`). */
 const PLUGIN = "builtin:motions";
 
+export const REFUSED_RULE = "builtin:motions/decision-refused";
+export const REFUSED_MESSAGE = "plugin_builtin_motions_decision_refused";
 export const PROPOSER_GROUP_RULE = "builtin:motions/outside-proposer-group";
 export const PROPOSER_GROUP_MESSAGE =
 	"plugin_builtin_motions_outside_proposer_group";
@@ -186,6 +189,30 @@ export function belowQuorum(
 				]
 			: [],
 	);
+}
+
+export function decisionRefused(
+	tree: SyntaxRoot,
+	ctx: RuleContext,
+): PluginDiagnostic[] {
+	const refused = ctx.data[PLUGIN]?.refused ?? {};
+	return motionsIn(tree).flatMap(({ data, anchor }) => {
+		const id = String(data.id);
+		const refusal = Object.hasOwn(refused, id) ? refused[id] : undefined;
+		// Another status than the refused one is judged at the next check.
+		return refusal === undefined || refusal.status !== data.status
+			? []
+			: [
+					{
+						ruleId: REFUSED_RULE,
+						anchor,
+						message: {
+							key: REFUSED_MESSAGE,
+							inputs: { id, reason: refusal.reason },
+						},
+					},
+				];
+	});
 }
 
 /** Whether counts that are known show more for than against or the other way round. */

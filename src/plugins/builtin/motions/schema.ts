@@ -55,6 +55,7 @@ export const motion = motionsSchema.table(
 		draft: boolean("draft").notNull(),
 		/** Null while it is undecided. */
 		status: text("status"),
+		rationale: text("rationale"),
 		votes: jsonb("votes").$type<Votes>(),
 		category: text("category"),
 		/** `category`, else the default of the type of the latest occurrence. */
@@ -82,6 +83,7 @@ export const motionOccurrence = motionsSchema.table(
 		motionId: text("motion_id").notNull(),
 		access: text("access").notNull(),
 		status: text("status"),
+		rationale: text("rationale"),
 		votes: jsonb("votes").$type<Votes>(),
 		category: text("category"),
 		proposers: text("proposers").array(),

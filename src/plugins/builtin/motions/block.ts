@@ -57,6 +57,16 @@ export const votesSchema = v.union([
 
 export type Votes = v.InferOutput<typeof votesSchema>;
 
+/** The most characters a rationale has. */
+export const RATIONALE_MAX = 500;
+
+export const rationaleSchema = v.pipe(
+	v.string(),
+	v.trim(),
+	v.minLength(1),
+	v.maxLength(RATIONALE_MAX),
+);
+
 /** The time of a vote on the protocol's date, `HH:mm`. */
 export const VOTE_TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 
@@ -71,6 +81,8 @@ export const motionBlock = v.object({
 		v.pipe(v.string(), v.regex(MOTION_ID), v.metadata({ undocumented: true })),
 	),
 	status: v.optional(v.picklist(STATUSES)),
+	/** Why it was decided so, in one line, such as the rule that applied. It belongs to the status beside it. */
+	rationale: v.optional(rationaleSchema),
 	votes: v.optional(votesSchema),
 	/** The votes by weight, `for/against/abstain`, for a category with weighted conditions. */
 	weightedVotes: v.optional(v.pipe(v.string(), v.regex(COMPACT_VOTES))),

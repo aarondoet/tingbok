@@ -1576,14 +1576,14 @@ describe("weights, proxies and the time of a vote", () => {
 		}
 	});
 
-	it("counts the whole meeting for a time written after the attendance was read", async () => {
+	it("counts the attendance at the time that stands in the block, not in the text compiled last", async () => {
 		const meeting = text(
 			motion(
 				'id: M-63; votes: 3/0/0; weightedVotes: 3/0/0; time: "19:00"; category: weighted',
 			),
 		);
 		await compile(meeting);
-		// The block now says 21:00, which the text the facts came from does not.
+		// The block now says 21:00, which the compiled text does not.
 		club.blocks![0]!.data = { ...club.blocks![0]!.data, time: "21:00" };
 		await expect(
 			call("apply", { protocolId: "p-17", id: "M-63" }),

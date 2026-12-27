@@ -103,6 +103,7 @@ export async function knownIds(db: PluginDb): Promise<string[]> {
 function valuesOf(row: typeof motionOccurrence.$inferSelect): MotionValues {
 	const entries = Object.entries({
 		status: row.status,
+		rationale: row.rationale,
 		votes: row.votes,
 		category: row.category,
 		proposers: row.proposers,
@@ -218,6 +219,7 @@ async function recompute(
 		createdOn: first.startsAt.slice(0, 10),
 		draft: first.draft,
 		status: state.status ?? null,
+		rationale: state.rationale ?? null,
 		votes: state.votes ?? null,
 		category: state.category ?? null,
 		effectiveCategory:
