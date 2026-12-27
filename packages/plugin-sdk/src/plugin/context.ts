@@ -33,6 +33,7 @@ import type {
 } from "./exports.ts";
 import type { PermissionId } from "./permissions.ts";
 import type { Datasets } from "./datasets.ts";
+import type { BlockViewProps, Views } from "./views.ts";
 
 /** The Drizzle handle on the plugin's own pool, role and schema. */
 export type PluginDb = PgAsyncDatabase<PgQueryResultHKT, EmptyRelations>;
@@ -784,6 +785,8 @@ export interface ServerContext<
 	seo: Seo;
 	/** Plain text of Markdown (`ctx.text.toPlainText`), the text search indexes. */
 	text: TextService;
+	/** The data of this plugin's blocks on the read-only and the public page of a protocol (see `ViewDefinition`). */
+	views: Views;
 }
 
 // ---- The client context ---------------------------------------------------------------------
@@ -1073,6 +1076,11 @@ export interface RouteOptions {
 	title?: I18nKey;
 }
 
+export interface RenderOptions {
+	/** The component for the pages where a protocol is read (see `BlockViewProps`). */
+	view?: Component<BlockViewProps<any>>; // eslint-disable-line @typescript-eslint/no-explicit-any -- each view knows its data
+}
+
 /** `ctx.ui`: UI extension points. */
 export interface UiExtensions {
 	/**
@@ -1123,8 +1131,17 @@ export interface UiExtensions {
 			component: Component<FieldWidgetProps>,
 		): void;
 	};
-	/** A preview or read-only renderer for a block type. */
-	render(lang: string, component: Component<any>): void; // eslint-disable-line @typescript-eslint/no-explicit-any -- any props
+	/**
+	 * Shows the blocks of a type: `component` in the preview beside the editors, where it may load data and change
+	 * the text, and `view` on the read-only and the public page of a protocol. A view is rendered on the server
+	 * and has to work without JavaScript; it gets the data that `ctx.views.define` loads. Without a view those pages
+	 * show the block's fields and text in a plain form. The last plugin that names a type wins.
+	 */
+	render(
+		lang: string,
+		component: Component<any>, // eslint-disable-line @typescript-eslint/no-explicit-any -- any props
+		options?: RenderOptions,
+	): void;
 }
 
 export interface ClientContext {

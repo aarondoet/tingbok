@@ -424,6 +424,25 @@ describe("availability predicates", () => {
 	});
 });
 
+describe("views", () => {
+	it("keeps the loader of each plugin and block type while the plugin runs, and refuses a second one", () => {
+		const { deps, registrations, todos } = setup();
+		const definition = { load: async () => [] };
+		const other = { load: async () => [] };
+		todos.views.define("todos", definition);
+		registrations.registrar(OTHER).views.define("todos", other);
+		expect(registrations.view(TODOS, "todos")).toBe(definition);
+		expect(registrations.view(TODOS, "note")).toBeUndefined();
+		expect(() => todos.views.define("todos", definition)).toThrow("twice");
+		deps.isActive.mockReturnValueOnce(false);
+		expect(registrations.view(TODOS, "todos")).toBeUndefined();
+		expect(registrations.view(TODOS, "todos")).toBe(definition);
+		registrations.forget(TODOS);
+		expect(registrations.view(TODOS, "todos")).toBeUndefined();
+		expect(registrations.view(OTHER, "todos")).toBe(other);
+	});
+});
+
 describe("datasets", () => {
 	const dataset = (overrides: Partial<DatasetDefinition> = {}) =>
 		({
