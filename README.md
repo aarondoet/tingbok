@@ -248,7 +248,7 @@ A nightly check runs Tingbok's groups handling against a current Keycloak releas
 
 ### Reverse proxy
 
-Put the app behind a TLS-terminating reverse proxy and set `PUBLIC_URL` to the public address. The proxy must forward WebSocket upgrades (used for live collaboration). `deploy/` has minimal examples for Caddy, nginx, Traefik, Apache httpd and HAProxy; see `deploy/README.md`.
+Put the app behind a TLS-terminating reverse proxy and set `PUBLIC_URL` to the public address. The proxy must forward WebSocket upgrades (`/collab/` for live collaboration, `/live` for pages that update by themselves). `deploy/` has minimal examples for Caddy, nginx, Traefik, Apache httpd and HAProxy; see `deploy/README.md`.
 
 ### Running multiple instances
 

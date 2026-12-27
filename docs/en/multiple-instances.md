@@ -18,7 +18,7 @@ The instances share one PostgreSQL database and one file storage, and keep nothi
 - **One file storage** for attachments and PDFs: a directory that every instance mounts, or an S3-compatible bucket. Use the same setting everywhere.
 - **The same configuration on every instance**, including the secrets and the time zone `TZ`. With different time zones, reminders and rules would run at different times.
 - **The same version and the same plugins**, that is, the same image.
-- **A load balancer** that passes on WebSocket connections, which live collaboration uses.
+- **A load balancer** that passes on WebSocket connections, for `/collab/` (writing together) and `/live` (pages that update by themselves).
 
 ## Setting it up
 
