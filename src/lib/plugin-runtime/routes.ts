@@ -161,10 +161,9 @@ async function resourceOf(
 ): Promise<Resource | undefined> {
 	if (route.resource === undefined) return undefined;
 	const named = route.resource(params);
-	const resource =
-		"protocolId" in named
-			? await deps.protocolRef(named.protocolId)
-			: await deps.meetingTypeRef(named.typeId);
+	const resource = await ("protocolId" in named
+		? deps.protocolRef(named.protocolId)
+		: deps.meetingTypeRef(named.typeId));
 	// Refused exactly as a denial, so the caller learns nothing about which of them exist.
 	if (resource === undefined) {
 		raise(locals.user ? "forbidden" : "unauthenticated");
