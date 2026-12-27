@@ -399,7 +399,36 @@ Solange dein Plugin ausgeschaltet ist, warten Regeln mit einem seiner Auslöser 
 - Mit `builtin:attendance` erfasst du, wer da war (`setPresent`, `setTimes`, `addGuest`), und erfährst, wenn sich die Liste oder die Beschlussfähigkeit geändert hat (`ctx.hooks.after("builtin:attendance/attendance.changed", …)` und `builtin:attendance/quorum.changed`). `ctx.hooks.resolve("builtin:attendance/voter.eligible", …)` gibt oder entzieht das Stimmrecht mit einer Begründung, für eine Sitzung oder, wenn die Frage eine `motionId` enthält, nur für diesen Antrag; alle Zahlen richten sich nach der Antwort. Die Beschlussfähigkeit wird neu geprüft, wenn sich die Anwesenheit ändert, nicht wenn sich deine Antwort ändert. `electorateNow` sagt, wer abstimmt und wie viele Mitglieder es gibt, für mehrere Abstimmungen auf einmal. Der Slot `builtin:attendance/attendance.panel` ergänzt den Bereich.
 - Mit `builtin:motions` liest du Anträge (`get`, `list`) und entscheidest einen mit `setStatus` im Text eines Protokolls, mit Begründung. Über zwei Hook-Punkte wirkst du an Entscheidungen mit: `ctx.hooks.resolve("builtin:motions/motion.outcome", …)` bewertet eine Abstimmung nach einer eigenen Regel statt nach ihrer Abstimmungsart, und `ctx.hooks.collect("builtin:motions/motion.before-decide", …)` lehnt eine Entscheidung mit einer Begründung ab; das blockiert auch die Veröffentlichung eines von Hand eingetippten Status. `MotionCard` und `VoteBar` (`usePlugin("builtin:motions")`) zeigen Anträge auf deinen eigenen Seiten und lassen sich ersetzen, die Slots `builtin:motions/motion.card` und `builtin:motions/motion.page` ergänzen die der App.
 - Mit `builtin:todos` liest du Aufgaben (`get`, `list`), legst mit `create` eine in einem noch bearbeitbaren Protokoll an und änderst eine mit `change` (`setStatus`, `assign`) außerhalb ihrer Protokolle. `builtin:todos/todo.before-change` und `builtin:todos/reminder.before-send` können mit einer Begründung ablehnen. `TodoRow` und `TodoList` (`usePlugin("builtin:todos")`) zeigen Aufgaben auf deinen eigenen Seiten, die Slots `builtin:todos/todo.actions` und `builtin:todos/todo.page` ergänzen die der App.
-- `builtin:people` zeigt, ob eine Person oder Gruppe Erinnerungen möchte (`reminders`), und `builtin:mail` beantwortet `isConfigured()`: ob ein SMTP-Server eingestellt ist.
+- Mit `builtin:people` liest und änderst du Personen, Gruppen und Mitgliedschaften, mit den Rechten dessen, für den dein Code handelt: Lesen braucht `builtin:people.read`, Ändern `builtin:people.manage`. Handler von `builtin:people/person.before-archive`, `person.before-merge` und `person.before-forget` geben einen Grund zurück, um zu widersprechen; ein Admin kann mit eigener Begründung fortfahren, eine Aufbewahrungsregel behält die Person. Die Slots `builtin:people/person.card` (auch für Lesende sichtbar) und `builtin:people/people-group.card` ergänzen die Karten, `person.resolve-extra` ergänzt Abzeichen. `registerField` fügt ein Feld hinzu, siehe unten.
+- `builtin:people` zeigt außerdem, ob eine Person oder Gruppe Erinnerungen möchte (`reminders`), und `builtin:mail` beantwortet `isConfigured()`: ob ein SMTP-Server eingestellt ist.
+
+### Ein Feld für Personen
+
+Dein Plugin kann Personen um ein Feld ergänzen, zum Beispiel um eine Telefonnummer. Die Seite Personen zeigt und ändert es, und es gehört zu den CSV-Dateien, zum Datenbestand `people` und zum Export der Daten einer Person. Registriere es in deinem Setup und noch einmal, wenn `builtin:people` später aktiviert wird:
+
+```ts
+const addField = () =>
+	ctx.plugins.get("builtin:people")?.registerField({
+		id: "phone",
+		label: m.phone,
+		type: "text",
+		visible: "readers",
+		read: (personIds) => phonesOf(personIds),
+		check: ({ value }) =>
+			isPhone(value) ? undefined : { reason: m.not_a_phone },
+		write: ({ personId, value }) => savePhone(personId, value),
+	});
+addField();
+ctx.hooks.after("plugin.enable", ({ pluginId }) => {
+	if (pluginId === "builtin:people") addField();
+});
+```
+
+- Die Werte speicherst du in deinen eigenen Tabellen. Die Typen sind `text`, `multiline`, `date` und `choice` (mit `options`); Länge, Datum und Auswahl werden geprüft, bevor du gefragt wirst.
+- Wer die Personen verwaltet, sieht und ändert das Feld. `visible: "readers"` zeigt es allen, die das Verzeichnis lesen dürfen.
+- Lehne einen Wert in `check` ab, nicht in `write`. Ein Fehler in `write` macht die Änderung an der Person rückgängig, aber nicht, was andere Plugins dafür schon geschrieben haben: Jedes Plugin hat eine eigene Datenbankverbindung.
+- `write` bekommt `null`, um einen Wert zu entfernen, auch wenn eine Person zusammengeführt oder vergessen wird. Das wird nach einem Fehler wiederholt; dasselbe zweimal zu schreiben darf also nicht schaden.
+- `fieldsOf` gibt dir die Felder aller Plugins für einige Personen, soweit derjenige sie sehen darf, für den dein Code handelt.
 
 ## Zwischenspeichern
 

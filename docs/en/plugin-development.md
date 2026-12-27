@@ -399,7 +399,36 @@ While your plugin is switched off, rules with one of its triggers or actions wai
 - `builtin:attendance` lets you record who came (`setPresent`, `setTimes`, `addGuest`) and tells you when the list or the quorum changed (`ctx.hooks.after("builtin:attendance/attendance.changed", …)` and `builtin:attendance/quorum.changed`). `ctx.hooks.resolve("builtin:attendance/voter.eligible", …)` gives or takes the right to vote with a reason, for a meeting or, when it is asked with a `motionId`, for that motion only; all counts follow the answer. The quorum is checked again when the attendance changes, not when your answer does. `electorateNow` says who votes and how many members there are, for several votes at once. The slot `builtin:attendance/attendance.panel` adds to the panel.
 - `builtin:motions` lets you `get` and `list` motions and decide one in the text of a protocol with `setStatus`, with a reason. Two hook points let you take part in decisions: `ctx.hooks.resolve("builtin:motions/motion.outcome", …)` judges a vote by a rule of your own in place of its category, and `ctx.hooks.collect("builtin:motions/motion.before-decide", …)` refuses a decision with a reason, which also blocks publishing a status that was typed by hand. `MotionCard` and `VoteBar` (`usePlugin("builtin:motions")`) show motions on your own pages and can be replaced, and the slots `builtin:motions/motion.card` and `builtin:motions/motion.page` add to the ones of the app.
 - `builtin:todos` lets you `get` and `list` todos, `create` one in a protocol that can still be edited, and `change` one (`setStatus`, `assign`) outside of its protocols. `builtin:todos/todo.before-change` and `builtin:todos/reminder.before-send` can refuse with a reason. `TodoRow` and `TodoList` (`usePlugin("builtin:todos")`) show todos on your own pages, the slots `builtin:todos/todo.actions` and `builtin:todos/todo.page` add to the ones of the app.
-- `builtin:people` shows whether a person or group wants reminders (`reminders`), and `builtin:mail` answers `isConfigured()`: whether an SMTP server is set.
+- `builtin:people` lets you read and change people, groups and memberships, for whoever your code acts for: reading needs `builtin:people.read`, changing `builtin:people.manage`. Handlers of `builtin:people/person.before-archive`, `person.before-merge` and `person.before-forget` return a reason to object; an admin can go on with a reason of their own, a retention rule keeps the person. The slots `builtin:people/person.card` (readers see it too) and `builtin:people/people-group.card` add to the cards, and `person.resolve-extra` adds badges. `registerField` adds a field, see below.
+- `builtin:people` also shows whether a person or group wants reminders (`reminders`), and `builtin:mail` answers `isConfigured()`: whether an SMTP server is set.
+
+### A field on people
+
+Your plugin can add a field to people, such as a phone number. The People page shows and edits it, and it is part of the CSV files, the data set `people` and the export of a person's data. Register it in your setup, and again when `builtin:people` is enabled later:
+
+```ts
+const addField = () =>
+	ctx.plugins.get("builtin:people")?.registerField({
+		id: "phone",
+		label: m.phone,
+		type: "text",
+		visible: "readers",
+		read: (personIds) => phonesOf(personIds),
+		check: ({ value }) =>
+			isPhone(value) ? undefined : { reason: m.not_a_phone },
+		write: ({ personId, value }) => savePhone(personId, value),
+	});
+addField();
+ctx.hooks.after("plugin.enable", ({ pluginId }) => {
+	if (pluginId === "builtin:people") addField();
+});
+```
+
+- You store the values in your own tables. The types are `text`, `multiline`, `date` and `choice` (with `options`); the length, the date and the choice are checked before you are asked.
+- Managers of the people see and change the field. `visible: "readers"` shows it to everyone who may read the directory.
+- Refuse a value in `check`, not in `write`. An error in `write` undoes the change of the person, but not what other plugins already wrote for it: every plugin has a database connection of its own.
+- `write` gets `null` to remove a value, also when a person is merged or forgotten. That is tried again after an error, so writing the same thing twice must do no harm.
+- `fieldsOf` gives you the fields of all plugins for some people, as far as whoever your code acts for may see them.
 
 ## Caching
 

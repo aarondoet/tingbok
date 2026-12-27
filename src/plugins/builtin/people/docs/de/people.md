@@ -16,14 +16,20 @@ Das Plugin **Personen** führt das Verzeichnis aller, die in einer Sitzung vorko
 
 ## Was du tun kannst (Berechtigung „Personen und Personengruppen verwalten“)
 
-Die Seiten **Personen** und **Gruppen** in der Navigation sind für Admins und alle mit der Berechtigung `builtin:people.manage`. Alle angemeldeten Benutzer können in anderen Plugins Personen und Gruppen auswählen und sehen Namen und Handles, nie E-Mail-Adressen oder Notizen.
+Auf den Seiten **Personen** und **Gruppen** in der Navigation pflegen Admins und alle mit der Berechtigung `builtin:people.manage` das Verzeichnis. Alle anderen angemeldeten Benutzer können auf der Seite **Personen** nachschlagen: Namen, Handles, Arten und Gruppen sowie die Felder, die ein Plugin für alle öffnet. E-Mail-Adressen, Notizen und Sprachen sehen sie nie, und sie können nichts ändern, importieren oder exportieren.
 
-- **Archivieren** blendet eine Person aus Vorschlägen, Mail und aktiven Gruppenmitgliedern aus; Dokumente, die sie erwähnen, lösen weiter auf. Ein anderes Plugin kann das Archivieren verweigern (etwa wenn die Person noch offene Aufgaben hat); der Dialog zeigt dann die Gründe und erlaubt, trotzdem mit einer protokollierten Begründung zu archivieren. **Wiederherstellen** bringt die Person und ihre Gruppenmitgliedschaften zurück.
+- **Archivieren** blendet eine Person aus Vorschlägen, Mail und aktiven Gruppenmitgliedern aus; Dokumente, die sie erwähnen, lösen weiter auf. Ein anderes Plugin kann das Archivieren verweigern (etwa wenn die Person noch offene Aufgaben hat); der Dialog zeigt dann die Gründe und erlaubt, trotzdem mit einer protokollierten Begründung zu archivieren. Dasselbe gilt für das Zusammenführen und das Vergessen. **Wiederherstellen** bringt die Person und ihre Gruppenmitgliedschaften zurück.
 - **Zusammenführen** vereint zwei Einträge derselben Person: Der erste verweist auf den zweiten, der alle Verweise behält. Dabei wird kein Dokument umgeschrieben; es lässt sich nicht rückgängig machen.
 - **Mit Konto verknüpfen** macht aus einem Gast oder Kontakt das Mitglied eines Kontos. Kennung und Verlauf bleiben.
-- **Vergessen** entfernt E-Mail, Notiz und Sprache und ersetzt den Namen durch die Kennung. Das lässt sich nicht rückgängig machen und verlangt die Eingabe des Namens.
+- **Vergessen** entfernt E-Mail, Notiz, Sprache und die Felder von Plugins und ersetzt den Namen durch die Kennung. Das lässt sich nicht rückgängig machen und verlangt die Eingabe des Namens.
 
 Zusammenführen, Verknüpfen und Vergessen werden protokolliert und müssen bestätigt werden.
+
+## Von Plugins ergänzte Felder
+
+Ein Plugin kann Personen um Felder ergänzen, zum Beispiel um eine Telefonnummer. Sie stehen auf der Karte der Person und werden mit **Bearbeiten** geändert. Nur wer die Personen verwaltet, sieht ein solches Feld, außer das Plugin öffnet es für alle, die das Verzeichnis lesen dürfen.
+
+Die Werte speichert das Plugin. Solange es ausgeschaltet ist, fehlen die Felder auf der Karte, in den CSV-Dateien und im Export der Daten einer Person. Werden zwei Personen zusammengeführt, behält die verbleibende ihre eigenen Werte und bekommt die der anderen, wo sie keine hat. Das dauert einen Moment, ebenso das Entfernen der Werte einer vergessenen Person; ein ausgeschaltetes Plugin holt es nach, wenn es wieder aktiviert wird.
 
 ## Daten einer Person exportieren
 
@@ -57,7 +63,7 @@ Unten auf den Seiten **Personen** und **Gruppen** kannst du das Verzeichnis als 
 
 Die erste Zeile enthält die Spaltennamen in beliebiger Reihenfolge. Der Import liest Kommas, Semikolons und Tabulatoren als Trennzeichen und die Kodierungen UTF-8, UTF-16 (mit Byte Order Mark) und Windows-1252, also das, was Excel und LibreOffice speichern. Eine Datei hat höchstens 2000 Zeilen und 256 KB; teile eine größere auf.
 
-**Personen:** `handle` (Kürzel), `name`, `kind` (`member` für Mitglied, `guest` für Gast oder `contact` für Kontakt; leer bedeutet bei einer neuen Person Gast), `email`, `locale` (Sprache), `note` (Notiz), `reminders` (Erinnerungen, `yes` oder `no`) und `archived` (archiviert).
+**Personen:** `handle` (Kürzel), `name`, `kind` (`member` für Mitglied, `guest` für Gast oder `contact` für Kontakt; leer bedeutet bei einer neuen Person Gast), `email`, `locale` (Sprache), `note` (Notiz), `reminders` (Erinnerungen, `yes` oder `no`) und `archived` (archiviert). Auch jedes von einem Plugin ergänzte Feld hat eine Spalte, zum Beispiel `example:phone/phone`; die Namen zeigt eine exportierte Datei.
 
 - Eine Zeile betrifft die Person mit ihrem **Kürzel**, sonst die mit ihrer **E-Mail**. Eine Zeile ohne beides wird über den **genauen Namen** (und die Art, falls angegeben) zugeordnet. Passen mehrere Personen, ist die Zeile ein Fehler; ergänze ein Kürzel oder eine E-Mail.
 - **Eine leere Zelle oder eine fehlende Spalte lässt den gespeicherten Wert stehen.** Um ein Feld zu leeren, bearbeite die Person.
@@ -80,4 +86,4 @@ Andere Plugins können eine Gruppe als Einstellung verwenden: Eine Texteinstellu
 
 ## Im Datenexport
 
-Der Datenexport der Verwaltung enthält die Datenbestände `people` und `groups` (mit Mitgliedern, Rollen und Stimmgewichten). Das Alter einer Person oder Gruppe zählt ab der Archivierung, oder ab dem Anlegen, solange sie verwendet wird.
+Der Datenexport der Verwaltung enthält die Datenbestände `people` (mit den von Plugins ergänzten Feldern) und `groups` (mit Mitgliedern, Rollen und Stimmgewichten). Das Alter einer Person oder Gruppe zählt ab der Archivierung, oder ab dem Anlegen, solange sie verwendet wird.
