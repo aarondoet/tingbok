@@ -1,10 +1,11 @@
 /*
- * The read paths of the attendance plugin: the panel's list and its count at a time. Both read only the
- * protocol's front matter, which has no internal scope, and both need internal read (the panel is an
- * editor's): a reader never sees a marker of an internal scope on either path.
+ * The read paths of the attendance plugin: the panel's list, its count at a time and the exports. All read only the
+ * protocol's front matter, which has no internal scope, and all need internal read (the panel is an
+ * editor's): a reader never sees a marker of an internal scope on any path.
  */
 import { type PluginId, type SyntaxRoot } from "@tingbok/plugin-sdk";
 import {
+	type ActorRef,
 	createTestHost,
 	databaseFromEnv,
 	type TestHost,
@@ -16,6 +17,7 @@ import { indexableTree } from "../../src/lib/server/indexer/project.ts";
 import { parse } from "../../src/lib/syntax/parse.ts";
 import { createSyntaxRegistry } from "../../src/lib/syntax/registry.ts";
 import en from "../../src/plugins/builtin/attendance/messages/en.json" with { type: "json" };
+import type { AttendanceExports } from "../../src/plugins/builtin/attendance/types.ts";
 import { sampleMessages } from "../helpers/plugin-samples.ts";
 import { useTestDatabase } from "../helpers/postgres.ts";
 import { INTERNAL_MARKERS, PUBLIC_MARKER, SOURCE_FIXTURE } from "./fixtures.ts";
@@ -107,6 +109,7 @@ beforeAll(async () => {
 		database: databaseFromEnv(database.env),
 		protocols,
 		types: [{ id: "board", name: "Board", shortName: "BM" }],
+		protocolAccess: { internal: ["u-inside"], edit: [] },
 	});
 	await host.db(PEOPLE).transaction(async (tx) =>
 		host.action(PEOPLE, "createPerson")!.def.handler(
@@ -120,6 +123,43 @@ beforeAll(async () => {
 	);
 });
 afterAll(() => host.close());
+
+describe("the exports of attendance", () => {
+	const answers = (actor: ActorRef) =>
+		host.as(actor, async () => {
+			const exported = host.exportsOf(ATTENDANCE) as AttendanceExports;
+			return {
+				entries: await exported.attendanceAt("p-1"),
+				head: (await exported.headcountNow("p-1")).total,
+				guests: (await exported.countNow("p-1")).guests,
+				electorate: (await exported.electorateNow("p-1", [{}]))[0]!,
+			};
+		});
+
+	it("tell somebody without internal read that nothing was recorded", async () => {
+		expect(await answers({ kind: "user", id: "u-inside" })).toMatchObject({
+			head: 1,
+			guests: 1,
+			electorate: { recorded: true },
+		});
+		for (const actor of [
+			{ kind: "user", id: "u-reader" },
+			{ kind: "anonymous" },
+		] as const) {
+			expect(await answers(actor)).toEqual({
+				entries: [],
+				head: 0,
+				guests: 0,
+				electorate: {
+					recorded: false,
+					count: { members: 0, weight: 0, represented: 0, guests: 0 },
+					voters: [],
+					decided: [],
+				},
+			});
+		}
+	});
+});
 
 describe("attendance keeps internal text from every reader", () => {
 	it("asks for internal read on both paths", () => {

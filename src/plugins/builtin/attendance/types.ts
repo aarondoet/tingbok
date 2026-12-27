@@ -1,4 +1,4 @@
-import type { HookSpec } from "@tingbok/plugin-sdk";
+import type { HookSpec, I18nKey } from "@tingbok/plugin-sdk";
 import type { PersonKind } from "./model.ts";
 
 /** One attendee of a protocol as the exports give it: the person (root after merges) and the window. */
@@ -33,6 +33,25 @@ export interface AttendanceVoter {
 	represented: { personId: string }[];
 }
 
+/** Whether somebody may vote, in place of what their kind says: a member votes, a guest or contact does not. */
+export interface VoterEligibility {
+	eligible: boolean;
+	/** Shown beside the person in the attendance panel. */
+	reason?: I18nKey;
+}
+
+/** What a vote in a protocol reaches. */
+export interface AttendanceElectorate {
+	/** Whether anybody is on the list of the protocol; without it the counts say nothing. */
+	recorded: boolean;
+	count: AttendanceCount;
+	voters: AttendanceVoter[];
+	/** All expected members with the right to vote, and their weight; absent while there is none. */
+	all?: { members: number; weight: number };
+	/** The people whose right to vote a plugin decided; everybody else has it as a member. */
+	decided: { person: { personId: string }; eligible: boolean }[];
+}
+
 /**
  * A meeting type's quorum: at least `min` members present, and the members present reaching a fraction of
  * all members (of their heads or, with `weighted`, of their weight); `strict` means more than the fraction.
@@ -44,6 +63,9 @@ export interface AttendanceQuorum {
 }
 
 /**
+ * Another plugin may give or take the right to vote (`voter.eligible`). Every count here follows it: whoever has the
+ * right counts as a member, whoever does not as a guest. `attendanceAt` keeps the kinds of the people directory.
+ *
  * Who came to a meeting, for whoever the plugin's code acts for (`HH:mm` times on the protocol's date). It is
  * internal: for somebody who may not read the internal parts of the protocol (or of the type's protocols), it looks
  * as if nothing was recorded or set.
@@ -61,7 +83,8 @@ export interface AttendanceExports {
 	): Promise<boolean>;
 	/**
 	 * How many members (kind `member`, not archived) the meeting type's expected-members group holds;
-	 * undefined while no group is set or it has none.
+	 * undefined while no group is set or it has none. It belongs to no meeting, so no plugin is asked about the
+	 * right to vote; `electorateNow` gives the number for a meeting.
 	 */
 	expectedMembers(typeId: string): Promise<number | undefined>;
 	/**
@@ -77,6 +100,14 @@ export interface AttendanceExports {
 	countNow(protocolId: string, time?: string): Promise<AttendanceCount>;
 	/** The voters at `time` of the protocol's current text: who votes, for how many heads and what weight. */
 	votersNow(protocolId: string, time?: string): Promise<AttendanceVoter[]>;
+	/**
+	 * What each of the given votes reaches by the protocol's current text: at its `time` (the whole meeting without
+	 * one), and for its motion, from which a plugin may exclude somebody.
+	 */
+	electorateNow(
+		protocolId: string,
+		votes: readonly { time?: string; motionId?: string }[],
+	): Promise<AttendanceElectorate[]>;
 	/** The vote weight of all members of the meeting type's expected-members group; undefined like `expectedMembers`. */
 	expectedWeight(typeId: string): Promise<number | undefined>;
 	/** The meeting type's quorum; undefined while it sets none. */
@@ -120,6 +151,24 @@ declare module "@tingbok/plugin-sdk" {
 		};
 	}
 	interface PluginHookPoints {
+		/**
+		 * Whether somebody may vote, asked for each attendee, each person represented by proxy and each expected
+		 * member. With `motionId` it is about that motion only, such as for a conflict of interest; without one about
+		 * the whole meeting, as the panel and the quorum count it. The first handler that returns something decides;
+		 * `undefined` leaves it to the others, then to `kind`. It is asked at every count, so answer quickly and
+		 * without side effects.
+		 */
+		"builtin:attendance/voter.eligible": HookSpec<
+			{
+				protocolId: string;
+				typeId: string;
+				personId: string;
+				kind: PersonKind;
+				motionId?: string;
+			},
+			"resolve",
+			VoterEligibility
+		>;
 		/** The list of a protocol changed: `personIds` came onto it, left it, or have other times, roles or proxies. */
 		"builtin:attendance/attendance.changed": HookSpec<
 			{ protocolId: string; personIds: string[] },

@@ -173,6 +173,33 @@ export function withGuestId(
 	);
 }
 
+/** Whether a plugin gives (`true`) or takes (`false`) a person's right to vote; undefined leaves it to their kind. */
+export type VoteRight = (personId: string) => boolean | undefined;
+
+/**
+ * The entries with the kinds their right to vote gives them: whoever has it counts as a member, whoever does not
+ * as a guest, also among those represented by proxy.
+ */
+export function withVoteRight(
+	entries: readonly PresentEntry[],
+	rightOf: VoteRight,
+): PresentEntry[] {
+	const voting = <Person extends { personId: string; kind: PersonKind }>(
+		person: Person,
+	): Person => {
+		const right = rightOf(person.personId);
+		return right === undefined
+			? person
+			: { ...person, kind: right ? "member" : "guest" };
+	};
+	return entries.map((entry) => ({
+		...voting(entry),
+		...(entry.proxyFor === undefined
+			? {}
+			: { proxyFor: entry.proxyFor.map(voting) }),
+	}));
+}
+
 /** The vote weight of a person by the meeting type's expected-members group: 1 for anyone it does not weigh. */
 export type GroupWeight = (personId: string) => number;
 

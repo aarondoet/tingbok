@@ -62,6 +62,7 @@ export default definePlugin({
 			{ id: PROXY_PRESENT_RULE, level: "warn", check: proxyPresent },
 		],
 	},
+	hookPoints: [{ name: "voter.eligible", modes: ["resolve"] }],
 	slots: [{ name: "attendance.panel" }],
 	// Other plugins record who came, also without a user (a door system, a video conference).
 	protocolAccess: ["edit"],

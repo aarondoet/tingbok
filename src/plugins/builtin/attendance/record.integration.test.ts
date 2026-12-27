@@ -29,7 +29,8 @@ import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
 import en from "./messages/en.json" with { type: "json" };
 import { attendanceQuorum } from "./schema.ts";
-import type { AttendanceExports } from "./types.ts";
+import type { PeopleExports } from "../people/types.ts";
+import type { AttendanceExports, VoterEligibility } from "./types.ts";
 
 vi.mock("./i18n.gen.js", () =>
 	sampleMessages("plugin_builtin_attendance_", Object.keys(en)),
@@ -43,7 +44,13 @@ const SYSTEM = { kind: "system" } as const;
 
 /** What the listening plugin heard, in order. */
 const heard: [string, unknown][] = [];
-beforeEach(() => void heard.splice(0));
+/** Who may vote, as the listening plugin says; set by each test. */
+type Question = { personId: string; kind: string; motionId?: string };
+let eligible: (question: Question) => VoterEligibility | undefined;
+beforeEach(() => {
+	heard.splice(0);
+	eligible = () => undefined;
+});
 
 const message = (text: string) =>
 	Object.assign(() => text, { key: text }) as never;
@@ -67,6 +74,9 @@ const listener = {
 			hooks.after(
 				"builtin:attendance/quorum.changed",
 				(payload) => void heard.push(["quorum", payload]),
+			);
+			hooks.resolve("builtin:attendance/voter.eligible", (question) =>
+				eligible(question),
 			);
 			return {
 				textOf: (id: string) => protocols.readText(id, { version: "internal" }),
@@ -143,13 +153,15 @@ beforeAll(async () => {
 			locale: "en",
 		})),
 	});
-	const run = async (name: string, input: Record<string, unknown>) =>
-		(await host.db(PEOPLE).transaction((tx) =>
+	const run = async (name: string, input: Record<string, unknown>) => {
+		const answer: unknown = await host.db(PEOPLE).transaction(async (tx) =>
 			host.action(PEOPLE, name)!.def.handler(input as never, {
 				db: tx,
 				actor: SYSTEM as never,
 			}),
-		)) as { value: { personId: string } };
+		);
+		return answer as { value: { personId: string } };
+	};
 	/** A member: a person with an account. */
 	const create = async (name: string) => {
 		const { value } = await run("createPerson", {
@@ -279,5 +291,207 @@ describe("the events of the attendance", () => {
 		expect(await indexed("p-gone")).toEqual([
 			["changed", { protocolId: "p-gone", personIds: [ids.ada, ids.ben] }],
 		]);
+	});
+});
+
+describe("the right to vote", () => {
+	const people = (...personIds: string[]) =>
+		personIds.map((personId) => ({ personId }));
+	/** Ada votes for Cleo by proxy, Ben is there, and a guest. The club expects all three members. */
+	const meeting = async (id: string) => {
+		const guest = await (host.exportsOf(PEOPLE) as PeopleExports).createGuest({
+			displayName: `Guest of ${id}`,
+		});
+		const { id: protocolId } = protocol(
+			id,
+			"club",
+			`attendees: [{ person: ada, proxyFor: [cleo] }, { person: ben, until: "20:00" }, { guest: Gus, id: ${guest.personId} }]`,
+		);
+		await indexed(protocolId);
+		return { protocolId, guest: guest.personId };
+	};
+	beforeAll(async () => {
+		const run = (name: string, input: Record<string, unknown>) =>
+			host.db(PEOPLE).transaction(async (tx) =>
+				host.action(PEOPLE, name)!.def.handler(input as never, {
+					db: tx,
+					actor: SYSTEM as never,
+				}),
+			);
+		await run("createGroup", { handle: "club", displayName: "Club" });
+		const [group] = (await run("listGroups", {})) as { groupId: string }[];
+		await run("setGroupMembers", {
+			groupId: group!.groupId,
+			members: [
+				{ ...people(ids.ada)[0], weight: 3 },
+				...people(ids.ben, ids.cleo),
+			],
+		});
+		await host
+			.settingsOf(ATTENDANCE)!
+			.type("club")
+			.set(
+				{
+					expectedGroup: group!.groupId,
+					quorum: { num: 2, den: 3 },
+				} as never,
+				{} as never,
+			);
+	});
+
+	it("is that of the members while no plugin says otherwise", async () => {
+		const { protocolId } = await meeting("p-plain");
+		await expect(
+			exported().electorateNow(protocolId, [{}, { time: "20:00" }]),
+		).resolves.toEqual([
+			{
+				recorded: true,
+				count: { members: 3, weight: 5, represented: 1, guests: 1 },
+				voters: [
+					{
+						person: { personId: ids.ada },
+						member: true,
+						heads: 2,
+						weight: 4,
+						represented: people(ids.cleo),
+					},
+					{
+						person: { personId: ids.ben },
+						member: true,
+						heads: 1,
+						weight: 1,
+						represented: [],
+					},
+				],
+				all: { members: 3, weight: 5 },
+				decided: [],
+			},
+			expect.objectContaining({
+				count: { members: 2, weight: 4, represented: 1, guests: 1 },
+			}),
+		]);
+	});
+
+	it("moves a person between the members and the guests in every count of the meeting", async () => {
+		const { protocolId, guest } = await meeting("p-rights");
+		eligible = ({ personId }) =>
+			personId === ids.cleo || personId === ids.ben
+				? { eligible: false }
+				: personId === guest
+					? { eligible: true }
+					: undefined;
+		// Ada and the guest vote; Ben counts as a guest, and Cleo, who is not there, no longer at all.
+		const count = { members: 2, weight: 4, represented: 0, guests: 1 };
+		const heads = { members: 2, guests: 1, total: 3 };
+		const { headcount, headcountNow, countAt, countNow, votersNow } =
+			exported();
+		await expect(headcount(protocolId)).resolves.toEqual(heads);
+		await expect(headcountNow(protocolId)).resolves.toEqual(heads);
+		await expect(countAt(protocolId)).resolves.toEqual(count);
+		await expect(countNow(protocolId)).resolves.toEqual(count);
+		expect(
+			(await votersNow(protocolId)).map(({ person }) => person.personId),
+		).toEqual([ids.ada, guest]);
+		const [electorate] = await exported().electorateNow(protocolId, [{}]);
+		expect(electorate).toMatchObject({
+			count,
+			// The guest is no expected member.
+			all: { members: 1, weight: 3 },
+		});
+		expect(electorate!.decided).toHaveLength(3);
+		expect(electorate!.decided).toContainEqual({
+			person: { personId: guest },
+			eligible: true,
+		});
+		// The directory's kinds stay.
+		expect(
+			(await exported().attendanceAt(protocolId)).map(({ kind }) => kind),
+		).toEqual(["member", "member", "guest"]);
+	});
+
+	it("leaves nobody expected when all are excluded", async () => {
+		const { protocolId } = await meeting("p-none");
+		eligible = () => ({ eligible: false });
+		const [electorate] = await exported().electorateNow(protocolId, [{}]);
+		expect(electorate).toMatchObject({ recorded: true, voters: [] });
+		expect(electorate).not.toHaveProperty("all");
+	});
+
+	it("is asked for once per person and motion, and can end with one motion", async () => {
+		const { protocolId } = await meeting("p-motions");
+		const questions: Question[] = [];
+		eligible = (question) => {
+			questions.push(question);
+			return question.motionId === "M-2" && question.personId === ids.ben
+				? { eligible: false }
+				: undefined;
+		};
+		const reached = await exported().electorateNow(protocolId, [
+			{},
+			{ motionId: "M-1" },
+			{ motionId: "M-2" },
+			{ motionId: "M-2", time: "19:00" },
+		]);
+		expect(reached.map(({ count }) => count.members)).toEqual([3, 3, 2, 2]);
+		expect(reached.map(({ all }) => all?.members)).toEqual([3, 3, 2, 2]);
+		// Four people, for the meeting and two motions.
+		expect(questions).toHaveLength(12);
+		expect(questions).toContainEqual({
+			protocolId,
+			typeId: "club",
+			personId: ids.ben,
+			kind: "member",
+			motionId: "M-2",
+		});
+	});
+
+	it("counts for the quorum", async () => {
+		const { protocolId } = await meeting("p-right-quorum");
+		expect(protocols.at(-1)!.id).toBe(protocolId);
+		// Only Ben may vote, and he left at 20:00: he was there, so the whole meeting is quorate.
+		eligible = ({ personId }) => ({ eligible: personId === ids.ben });
+		protocols.at(-1)!.internalText = "---\nattendees: [ada]\n---\n";
+		expect(await indexed(protocolId)).toContainEqual([
+			"quorum",
+			{ protocolId, typeId: "club", status: "not-met" },
+		]);
+	});
+
+	it("shows in the panel where it differs from the directory, with the reason", async () => {
+		const { protocolId, guest } = await meeting("p-panel");
+		eligible = ({ personId, kind }) =>
+			personId === ids.cleo
+				? { eligible: false, reason: message("The fee is not paid") }
+				: personId === ids.ben
+					? { eligible: false }
+					: { eligible: kind === "member" || personId === guest };
+		const view = (await host.db(ATTENDANCE).transaction(async (tx) =>
+			host
+				.action(ATTENDANCE, "listAttendance")!
+				.def.handler({ protocolId } as never, {
+					db: tx,
+					actor: EDITOR as never,
+				}),
+		)) as {
+			entries: { personId: string; vote?: unknown; proxyFor?: unknown }[];
+			expected: { personId: string; vote?: unknown }[];
+		};
+		const unpaid = { eligible: false, reason: "The fee is not paid" };
+		const [ada, ben, gus] = view.entries;
+		expect(ada).not.toHaveProperty("vote");
+		expect(ada!.proxyFor).toEqual([
+			{ personId: ids.cleo, displayName: "cleo", vote: unpaid },
+		]);
+		expect(ben!.vote).toEqual({ eligible: false });
+		expect(gus!.vote).toEqual({ eligible: true });
+		expect(
+			Object.fromEntries(
+				view.expected.map(({ personId, vote }) => [personId, vote]),
+			),
+		).toEqual({
+			[ids.ada]: undefined,
+			[ids.ben]: { eligible: false },
+			[ids.cleo]: unpaid,
+		});
 	});
 });

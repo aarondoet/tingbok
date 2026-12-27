@@ -25,6 +25,7 @@
 	import { onMount } from "svelte";
 	import AttendeeRow from "./AttendeeRow.svelte";
 	import QuorumStatus from "./QuorumStatus.svelte";
+	import VoteRight from "./VoteRight.svelte";
 	import { m } from "./i18n.gen.js";
 
 	const {
@@ -144,6 +145,7 @@
 							{#if person.kind === "guest"}
 								<Badge>{m.panel_guest()}</Badge>
 							{/if}
+							<VoteRight vote={person.vote} />
 						</li>
 					{/each}
 				</ul>

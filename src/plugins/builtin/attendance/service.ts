@@ -9,7 +9,6 @@ import * as v from "valibot";
 import { attendeesOf } from "./list.ts";
 import {
 	attendanceAt,
-	headcount,
 	type PresentEntry,
 	type QuorumState,
 	type Represented,
@@ -267,10 +266,10 @@ export async function entriesOf(
 	return live;
 }
 
-/** The exports answer from the rows: the entries, the head-count and whether a person was there. */
+/** The exports answer from the rows: the entries and whether a person was there. */
 export function exportsOf(
 	entriesAt: (protocolId: string) => Promise<PresentEntry[]>,
-): Pick<AttendanceExports, "attendanceAt" | "headcount" | "wasPresent"> {
+): Pick<AttendanceExports, "attendanceAt" | "wasPresent"> {
 	return {
 		attendanceAt: async (protocolId, time) =>
 			attendanceAt(await entriesAt(protocolId), time).map(
@@ -283,8 +282,6 @@ export function exportsOf(
 					...(role === undefined ? {} : { role }),
 				}),
 			),
-		headcount: async (protocolId, time) =>
-			headcount(await entriesAt(protocolId), time),
 		wasPresent: async (protocolId, person, time) =>
 			wasPresent(await entriesAt(protocolId), person.personId, time),
 	};

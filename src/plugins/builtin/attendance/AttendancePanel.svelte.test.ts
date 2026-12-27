@@ -38,6 +38,7 @@ beforeEach(() =>
 );
 afterEach(() => setContextProvider(() => undefined));
 
+type Vote = { eligible: boolean; reason?: string };
 type Entry = {
 	personId: string;
 	displayName: string;
@@ -45,7 +46,8 @@ type Entry = {
 	from?: string;
 	until?: string;
 	weight?: number;
-	proxyFor?: { personId: string; displayName: string }[];
+	vote?: Vote;
+	proxyFor?: { personId: string; displayName: string; vote?: Vote }[];
 };
 
 type View = { now?: string; entries: Entry[]; expected: unknown[] };
@@ -457,6 +459,41 @@ describe("AttendancePanel", () => {
 			{ entries: [anna], expected },
 			{ canEdit: false },
 		);
+		await expectNoAxeViolations(screen.container);
+	});
+
+	it("says who may not vote and who else may, with the reason", async () => {
+		const { screen } = await show({
+			entries: [
+				{
+					...anna,
+					vote: { eligible: false, reason: "Left the club" },
+					proxyFor: [
+						{
+							personId: "P-4",
+							displayName: "Dora",
+							vote: { eligible: false },
+						},
+						{ personId: "P-5", displayName: "Emil", vote: { eligible: true } },
+						{ personId: "P-6", displayName: "Finn" },
+					],
+				},
+				{ ...carl, vote: { eligible: true } },
+			],
+			expected: [
+				{ ...expected[1], vote: { eligible: false, reason: "Fee not paid" } },
+			],
+		});
+		for (const text of [
+			"No right to vote – Left the club",
+			"No right to vote – Fee not paid",
+			"Dora: no right to vote",
+			"Emil: has the right to vote",
+			"Has the right to vote",
+		]) {
+			await expect.element(screen.getByText(text)).toBeVisible();
+		}
+		expect(screen.container.textContent).not.toContain("Finn:");
 		await expectNoAxeViolations(screen.container);
 	});
 

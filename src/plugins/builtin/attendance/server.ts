@@ -6,20 +6,26 @@ import {
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import * as v from "valibot";
 import {
-	countAt,
 	type GroupWeight,
 	headcount,
 	liveTime,
 	type PresentEntry,
 	quorumOfSetting,
 	quorumState,
-	votersAt,
+	type Voter,
 	withGuest,
 	withGuestId,
 	withPresence,
 	withTimes,
 } from "./model.ts";
 import { registerDatasets } from "./datasets.ts";
+import {
+	createRights,
+	type Electorate,
+	type Meeting,
+	peopleOf,
+	type Vote,
+} from "./rights.ts";
 import { CLOCK_TIME, PERSON_ID } from "./schema.ts";
 import {
 	entriesOf,
@@ -56,6 +62,12 @@ const countView = v.object({
 	guests: v.number(),
 });
 
+/** A member who may not vote, or somebody else who may, because a plugin says so; `reason` in the reader's language. */
+const voteView = v.object({
+	eligible: v.boolean(),
+	reason: v.optional(v.string()),
+});
+
 const entryView = v.object({
 	personId: v.string(),
 	displayName: v.string(),
@@ -64,8 +76,15 @@ const entryView = v.object({
 	until: v.optional(v.string()),
 	role: v.optional(v.string()),
 	weight: v.optional(v.number()),
+	vote: v.optional(voteView),
 	proxyFor: v.optional(
-		v.array(v.object({ personId: v.string(), displayName: v.string() })),
+		v.array(
+			v.object({
+				personId: v.string(),
+				displayName: v.string(),
+				vote: v.optional(voteView),
+			}),
+		),
 	),
 });
 
@@ -121,6 +140,7 @@ const declared = {
 					displayName: v.string(),
 					kind,
 					present: v.boolean(),
+					vote: v.optional(voteView),
 				}),
 			),
 		}),
@@ -205,6 +225,7 @@ export default defineServer({
 		const readTree = (protocolId: string) =>
 			ctx.protocols.readTree(protocolId, { version: "internal" });
 
+		const rights = createRights(ctx);
 		const changedEvent = ctx.events.define(
 			"attendance.changed",
 			v.object({ protocolId: v.string(), personIds: v.array(v.string()) }),
@@ -288,6 +309,13 @@ export default defineServer({
 		};
 		const typeOf = async (protocolId: string) =>
 			(await ctx.protocols.get(protocolId))?.typeId;
+		/** The meeting a protocol belongs to; undefined once it is deleted. */
+		const meetingOf = async (
+			protocolId: string,
+		): Promise<Meeting | undefined> => {
+			const typeId = await typeOf(protocolId);
+			return typeId === undefined ? undefined : { protocolId, typeId };
+		};
 		// The members of the expected group and their weight; undefined while it has no members.
 		const allOf = async (typeId: string) => {
 			const members = (await expectedOf(typeId)).filter(
@@ -305,11 +333,26 @@ export default defineServer({
 		};
 		const quorumFor = async (typeId: string) =>
 			quorumOfSetting((await settingsOf(typeId)).quorum);
-		const countFor = async (
+		/** What the votes reach among the given entries of a protocol. */
+		const electoratesOf = async (
+			meeting: Meeting | undefined,
+			entries: readonly PresentEntry[],
+			votes: readonly Vote[],
+		): Promise<Electorate[]> => {
+			const [expected, weight] = await Promise.all([
+				meeting === undefined ? [] : expectedOf(meeting.typeId),
+				weightsOf(meeting?.typeId),
+			]);
+			return rights.electorates(meeting, { entries, expected, weight }, votes);
+		};
+		const electorateOf = async (
 			protocolId: string,
 			entries: readonly PresentEntry[],
 			time?: string,
-		) => countAt(entries, await weightsOf(await typeOf(protocolId)), time);
+		): Promise<Electorate> =>
+			(
+				await electoratesOf(await meetingOf(protocolId), entries, [{ time }])
+			)[0]!;
 		/** The wall-clock time in the protocol's zone on the meeting's day; undefined on any other day. */
 		const timeNow = async (
 			protocolId: string,
@@ -332,11 +375,10 @@ export default defineServer({
 			const quorum = await quorumFor(typeId);
 			if (quorum === undefined) return;
 			const time = await timeNow(protocolId, protocol);
-			const { status } = quorumState(
-				quorum,
-				countAt(entries, await weightsOf(typeId), time),
-				(await allOf(typeId)) ?? {},
-			);
+			const [now] = await electoratesOf({ protocolId, typeId }, entries, [
+				{ time },
+			]);
+			const { status } = quorumState(quorum, now!.count, now!.all ?? {});
 			if (!(await storeQuorum(tx, protocolId, status))) return;
 			await quorumEvent.emit(tx, {
 				protocolId,
@@ -456,6 +498,25 @@ export default defineServer({
 					protocol === undefined
 						? undefined
 						: await timeNow(input.protocolId, protocol);
+				// Only what holds for the whole meeting: an exclusion from one motion concerns that motion.
+				const exceptions =
+					protocol === undefined
+						? undefined
+						: await rights.exceptions(
+								{ protocolId: input.protocolId, typeId: protocol.typeId },
+								[...peopleOf(entries), ...expected],
+							);
+				const voteOf = (personId: string) => {
+					const vote = exceptions?.get(personId);
+					if (vote === undefined) return {};
+					const { eligible, reason } = vote;
+					return {
+						vote: {
+							eligible,
+							...(reason === undefined ? {} : { reason: String(reason({})) }),
+						},
+					};
+				};
 				return {
 					...(now === undefined ? {} : { now }),
 					entries: entries.map(
@@ -476,12 +537,14 @@ export default defineServer({
 							...(until === undefined ? {} : { until }),
 							...(role === undefined ? {} : { role }),
 							...(weight === undefined ? {} : { weight }),
+							...voteOf(id),
 							...(proxyFor === undefined
 								? {}
 								: {
 										proxyFor: proxyFor.map(({ personId, displayName }) => ({
 											personId,
 											displayName,
+											...voteOf(personId),
 										})),
 									}),
 						}),
@@ -493,6 +556,7 @@ export default defineServer({
 						present: entries.some(
 							(entry) => entry.personId === member.personId,
 						),
+						...voteOf(member.personId),
 					})),
 				};
 			},
@@ -503,13 +567,14 @@ export default defineServer({
 			permission: "core:protocol.read-internal",
 			protocol: "protocolId",
 			handler: async (input) => {
-				const typeId = await typeOf(input.protocolId);
+				const meeting = await meetingOf(input.protocolId);
 				const entries = await sourceEntries(readTree, people, input.protocolId);
-				const count = countAt(entries, await weightsOf(typeId), input.time);
-				const all =
-					(typeId === undefined ? undefined : await allOf(typeId)) ?? {};
+				const [reached] = await electoratesOf(meeting, entries, [
+					{ time: input.time },
+				]);
+				const { count, all = {} } = reached!;
 				const quorum =
-					typeId === undefined ? undefined : await quorumFor(typeId);
+					meeting === undefined ? undefined : await quorumFor(meeting.typeId);
 				return {
 					count,
 					all,
@@ -566,24 +631,51 @@ export default defineServer({
 				: [];
 		const readsType = async (typeId: string) =>
 			(await ctx.types.readable()).some((type) => type.id === typeId);
+		const voterOf = ({ personId, represented, ...voter }: Voter) => ({
+			...voter,
+			person: { personId },
+			represented: represented.map((id) => ({ personId: id })),
+		});
 		const exported: AttendanceExports = {
 			...exportsOf(recorded),
-			countAt: async (protocolId, time) =>
-				countFor(protocolId, await recorded(protocolId), time),
-			countNow: async (protocolId, time) =>
-				countFor(protocolId, await written(protocolId), time),
-			votersNow: async (protocolId, time) =>
-				votersAt(
-					await written(protocolId),
-					await weightsOf(await typeOf(protocolId)),
+			headcount: async (protocolId, time) =>
+				headcount(
+					await rights.voting(
+						await meetingOf(protocolId),
+						await recorded(protocolId),
+					),
 					time,
-				).map((voter) => ({
-					person: { personId: voter.personId },
-					member: voter.member,
-					heads: voter.heads,
-					weight: voter.weight,
-					represented: voter.represented.map((personId) => ({ personId })),
-				})),
+				),
+			countAt: async (protocolId, time) =>
+				(await electorateOf(protocolId, await recorded(protocolId), time))
+					.count,
+			countNow: async (protocolId, time) =>
+				(await electorateOf(protocolId, await written(protocolId), time)).count,
+			votersNow: async (protocolId, time) =>
+				(
+					await electorateOf(protocolId, await written(protocolId), time)
+				).voters.map(voterOf),
+			electorateNow: async (protocolId, votes) => {
+				// Nothing about the expected members either for somebody who may not read who came.
+				const open = await ctx.access.canReadInternal(protocolId);
+				const entries = open
+					? await sourceEntries(readTree, people, protocolId)
+					: [];
+				const reached = await electoratesOf(
+					open ? await meetingOf(protocolId) : undefined,
+					entries,
+					votes,
+				);
+				return reached.map(({ voters, decided, ...rest }) => ({
+					...rest,
+					recorded: entries.length > 0,
+					voters: voters.map(voterOf),
+					decided: decided.map(({ personId, eligible }) => ({
+						person: { personId },
+						eligible,
+					})),
+				}));
+			},
 			expectedWeight: async (typeId) =>
 				(await readsType(typeId)) ? (await allOf(typeId))?.weight : undefined,
 			quorumOf: async (typeId) =>
@@ -591,7 +683,13 @@ export default defineServer({
 			setPresent,
 			setTimes,
 			addGuest,
-			headcountNow: async (protocolId) => headcount(await written(protocolId)),
+			headcountNow: async (protocolId) =>
+				headcount(
+					await rights.voting(
+						await meetingOf(protocolId),
+						await written(protocolId),
+					),
+				),
 			// Guests and contacts of the group do not count, as in `headcount().members`.
 			expectedMembers: async (typeId) => {
 				if (!(await readsType(typeId))) return undefined;
