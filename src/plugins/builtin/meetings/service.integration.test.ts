@@ -463,6 +463,25 @@ describe("the calendar event of a protocol", () => {
 		]);
 	});
 
+	it("starts when the text of the planned protocol says, and when the host says once it has begun", async () => {
+		const protocols = fakeProtocols();
+		const starts = async (text: string) => {
+			protocols.texts.set("dated-cal", text);
+			calendarCalls.upserts.length = 0;
+			await pushProtocolEvent(portsWith(protocols), "dated-cal");
+			return String(calendarCalls.upserts[0]!.start);
+		};
+		const moved = "---\ndate: 2027-02-03 18:30\n---\n";
+		expect(await starts(moved)).toBe("2027-02-03T18:30:00");
+		// Without a readable date it stays with the date of the host.
+		expect(await starts("---\nlocation: Room 9\n---\n")).toBe(
+			"2027-01-10T19:00:00",
+		);
+		expect(await starts("---\nlocation: [\n---\n")).toBe("2027-01-10T19:00:00");
+		protocols.statuses.set("dated-cal", "in-progress");
+		expect(await starts(moved)).toBe("2027-01-10T19:00:00");
+	});
+
 	it("uses the type's name and the protocol's slug when the meeting has no title, and writes confirmed for a started protocol", async () => {
 		calendarCalls.upserts.length = 0;
 		const protocols = fakeProtocols();

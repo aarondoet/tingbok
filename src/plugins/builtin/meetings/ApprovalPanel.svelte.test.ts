@@ -8,6 +8,7 @@ import Provide from "../../../../tests/helpers/plugin-client/Provide.svelte";
 import { refusal } from "../../../../tests/helpers/plugin-client/refusal.ts";
 import { setContextProvider } from "../../../lib/i18n/runtime.ts";
 import { ClientRuntime } from "../../../lib/plugin-runtime/client/runtime.ts";
+import { adding } from "../../../../tests/helpers/plugin-client/adding.ts";
 import client from "./client.ts";
 import ApprovalPanel from "./ApprovalPanel.svelte";
 
@@ -48,6 +49,7 @@ async function show(
 		form?: () => Promise<unknown>;
 		set?: (input: Record<string, unknown>) => Promise<unknown>;
 		props?: Record<string, unknown>;
+		others?: unknown[];
 	} = {},
 ) {
 	const call = vi.fn(
@@ -71,6 +73,7 @@ async function show(
 				manifest: { id: "builtin:meetings", version: "0.8.0" } as never,
 				entry: client as never,
 			},
+			...(options.others ?? []),
 		] as never,
 		call as never,
 	);
@@ -120,6 +123,36 @@ describe("ApprovalPanel", () => {
 		await forEachPointer(async () => {
 			await expectNoAxeViolations(screen.container);
 		});
+	});
+
+	it("says why an accepted motion did not approve, until the approval is set again", async () => {
+		const { screen } = await show({
+			form: async () => ({
+				...baseForm,
+				approval: { state: "unapproved", motionId: "M-7" },
+				refusal: "The list of attendees is missing.",
+			}),
+			set: async () => ({ state: "circulation", stale: false }),
+		});
+		const reason = screen.getByText(
+			"The motion was accepted, but the minutes are not approved: The list of attendees is missing.",
+		);
+		await expect.element(reason).toBeVisible();
+		await expectNoAxeViolations(screen.container);
+		await screen.getByRole("radio", { name: "By circulation" }).click();
+		await screen.getByRole("button", { name: "Save approval" }).click();
+		await expect.element(reason).not.toBeInTheDocument();
+	});
+
+	it("ends with what other plugins add", async () => {
+		const { screen } = await show({
+			others: [adding("builtin:meetings/approval.panel")],
+		});
+		await expect
+			.element(
+				screen.getByText('{"protocolId":"p-minutes","state":"unapproved"}'),
+			)
+			.toBeVisible();
 	});
 
 	it("approves at a meeting with a date and the protocol of that meeting", async () => {

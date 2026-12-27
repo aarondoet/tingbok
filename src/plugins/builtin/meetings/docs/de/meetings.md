@@ -75,6 +75,7 @@ Ein veröffentlichtes Protokoll wird meist später genehmigt, in der nächsten S
   - **Nicht genehmigt** hebt die Genehmigung auf.
 - **Erneut veröffentlichen.** Beim Zurückziehen der Veröffentlichung bleibt die Genehmigung erhalten. Wird das Protokoll mit anderem öffentlichem Text erneut veröffentlicht, gilt die Genehmigung als „seitdem geändert“, bis sie neu festgelegt wird. Derselbe Text lässt sie unverändert.
 - **Webhooks** können `builtin:meetings/protocol.approval-changed` abonnieren. Die Daten enthalten die ID des Protokolls, den Stand (`approved`, `circulation`, `stale` oder `unapproved`) und bei einer Genehmigung in einer Sitzung das Datum und die ID des genehmigenden Protokolls, nie Text. Jede Änderung steht außerdem im Prüfprotokoll.
+- **Einwand eines anderen Plugins.** Ein installiertes Plugin kann eine Genehmigung mit einer Begründung ablehnen. Der Bereich zeigt dann die Begründung, statt zu speichern. Wurde ein Genehmigungsantrag angenommen, bleibt das Protokoll ungenehmigt, und der Bereich zeigt die Begründung, bis jemand mit Bearbeitungsrecht die Genehmigung neu festlegt.
 - **Ein Tagesordnungspunkt für die Genehmigung**: Trage „Genehmigung des letzten Protokolls“ in die *Tagesordnung vor den eigenen Punkten des Protokolls* der Sitzungsart ein, dann beginnt jedes neue Protokoll der Sitzungsart damit.
 - Das bei der Veröffentlichung gespeicherte PDF ändert sich durch eine spätere Genehmigung nicht und trägt daher kein Abzeichen.
 
@@ -82,6 +83,10 @@ Ein veröffentlichtes Protokoll wird meist später genehmigt, in der nächsten S
 
 - **Vorlauf der Wiederholungen (Tage)** (Verwaltung, für die ganze Instanz): wie weit im Voraus die geplanten Protokolle wiederkehrender Typen angelegt werden, 1 bis 366 Tage.
 - **Standard-URL der Online-Sitzung**, **Nächste Sitzung bei jedem Kompilieren eines Entwurfs planen**, **Sitzungen in Kalender übertragen**, **Kalenderpublikum** und **Kalendergruppen** (je Sitzungstyp): auf der Seite der Sitzungsart unter **Sitzungen**, für alle, die sie verwalten. Sie werden mit der Schaltfläche **Einstellungen speichern** der Seite gespeichert und brauchen JavaScript. Die drei Kalendereinstellungen erscheinen nur, wenn das Plugin Kalender aktiv ist. Das Feld für die Gruppen schlägt die Gruppen aus den Zugriffslisten der Sitzungsart vor; jede andere Gruppe lässt sich eintippen, genau so, wie die Anmeldung sie nennt.
+
+## Webhooks für Sitzungen
+
+Webhooks können `builtin:meetings/meeting.planned`, `builtin:meetings/meeting.moved` und `builtin:meetings/meeting.cancelled` abonnieren. Sie melden jedes geplante Protokoll, ob ein Sitzungsblock, eine Wiederholung oder eine Person es geplant hat: wenn es angelegt wird, wenn sich Datum, Uhrzeit oder Ort ändern und wenn es vor Beginn der Sitzung gelöscht wird. Die Daten enthalten die IDs des Protokolls und seiner Sitzungsart, das Datum und den Ort, bei einer verschobenen Sitzung auch Datum und Ort davor, nie den Titel oder die URL.
 
 ## Im Datenexport
 

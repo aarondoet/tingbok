@@ -79,6 +79,8 @@ export default mergeConfig(
 					test: {
 						name: "unit",
 						globalSetup: [RUN_FOLDER],
+						// Some tests import large parts of the app; a loaded machine needs more than 5 s for that.
+						testTimeout: 30_000,
 						// The unit tests of the app's pages load the UI index. The settings form is left out of
 						// that module here: rendered on the server, it has branches that no server test can reach
 						// (its confirmation dialog opens in the browser), and its component tests cover it.

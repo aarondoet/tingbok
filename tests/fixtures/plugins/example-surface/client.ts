@@ -20,6 +20,7 @@ import Widget from "./Widget.svelte";
 import type {} from "./types.ts";
 import type {} from "../../../../src/plugins/builtin/attendance/types.ts";
 import type {} from "../../../../src/plugins/builtin/mail/types.ts";
+import type {} from "../../../../src/plugins/builtin/meetings/types.ts";
 import type {} from "../../../../src/plugins/builtin/motions/types.ts";
 import type {} from "../../../../src/plugins/builtin/people/types.ts";
 import type {} from "../../../../src/plugins/builtin/todos/types.ts";
@@ -50,6 +51,8 @@ export default defineClient(({ ui }) => {
 	ui.slot("builtin:attendance/attendance.panel", Marker);
 	ui.slot("builtin:people/person.card", Marker);
 	ui.slot("builtin:people/people-group.card", Marker);
+	ui.slot("builtin:meetings/meeting.card", Marker);
+	ui.slot("builtin:meetings/approval.panel", Marker);
 	ui.slot("builtin:motions/motion.card", MotionNote);
 	ui.slot("builtin:motions/motion.page", MotionNote);
 	ui.override("builtin:motions/MotionCard", MotionCard);

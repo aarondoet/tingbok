@@ -75,6 +75,7 @@ The minutes of a published protocol are usually approved later, at the next meet
   - **Not approved** clears the approval.
 - **Republishing.** Unpublishing keeps the approval. When the protocol is published again with a different public text, the approval is marked as changed since, until an editor sets it again. Publishing the same text again keeps it as it was.
 - **Webhooks** can subscribe to `builtin:meetings/protocol.approval-changed`. Its data holds the protocol's ID, the state (`approved`, `circulation`, `stale` or `unapproved`) and, for an approval at a meeting, the date and the ID of the approving protocol, never any text. Every change is also written to the audit log.
+- **An objection by another plugin.** An installed plugin can refuse an approval and give its reason. The panel shows the reason instead of saving. When an approval motion was accepted, the minutes stay unapproved and the panel shows the reason until an editor sets the approval again.
 - **An agenda item for the approval**: add "Approval of the previous minutes" to the meeting type's *Agenda before the protocol's own items*, and every new protocol of the type starts with it.
 - The PDF stored at publication is not changed by a later approval, so it carries no badge.
 
@@ -82,6 +83,10 @@ The minutes of a published protocol are usually approved later, at the next meet
 
 - **Recurrence horizon (days)** (administrator, instance-wide): how far ahead the planned protocols of recurring types are created, from 1 to 366 days.
 - **Default online meeting URL**, **Plan the next meeting at each compile of a draft**, **Push meetings to calendars**, **Calendar audience** and **Calendar groups** (per meeting type): on the page of the meeting type, under **Meetings**, for everyone who manages the type. They are saved with the page's **Save settings** button and need JavaScript. The three calendar settings are shown only while the Calendar plugin is enabled. The field for the groups suggests those on the type's access lists; any other group can be typed, exactly as the sign-in names it.
+
+## Webhooks for meetings
+
+Webhooks can subscribe to `builtin:meetings/meeting.planned`, `builtin:meetings/meeting.moved` and `builtin:meetings/meeting.cancelled`. They report every planned protocol, whether a meeting block, a recurrence or a person planned it: when it is created, when its date, time or place changes, and when it is deleted before the meeting started. The data holds the IDs of the protocol and its meeting type, the date and the place, and for a moved meeting also the date and place before; never the title or the URL.
 
 ## In the data export
 

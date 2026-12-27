@@ -80,6 +80,7 @@ const plugins = [
 	...fixtures,
 	used("attendance", "0.8.0"),
 	used("mail", "0.7.0"),
+	used("meetings", "0.11.0"),
 	used("motions", "0.10.0"),
 	used("people", "0.7.0"),
 	used("printer", "0.4.0"),

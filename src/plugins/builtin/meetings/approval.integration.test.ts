@@ -3,6 +3,7 @@ import {
 	ActionAbort,
 	definePlugin,
 	type PluginId,
+	type ServerContext,
 } from "@tingbok/plugin-sdk";
 import {
 	createTestHost,
@@ -29,7 +30,7 @@ import en from "./messages/en.json" with { type: "json" };
 import manifest from "./manifest.ts";
 import server from "./server.ts";
 import { textHash } from "./approval.ts";
-import type { MeetingsExports } from "./types.ts";
+import type { ApprovalRequest, MeetingsExports } from "./types.ts";
 
 vi.mock("./i18n.gen.js", () =>
 	sampleMessages("plugin_builtin_meetings_", Object.keys(en)),
@@ -133,6 +134,33 @@ const fakeMotions: TestPlugin = {
 	} as never,
 };
 
+/** A plugin that may object to approvals: what it was asked, and whether it objects. */
+const objector = { asked: [] as ApprovalRequest[], objects: false };
+const fakeObjector: TestPlugin = {
+	manifest: definePlugin({
+		id: "acme:objector" as PluginId,
+		version: "1.0.0",
+		apiVersion: "^0.0.0",
+		title: motionMessages.m.title as never,
+		description: motionMessages.m.description as never,
+		dependencies: { required: { [MEETINGS]: "*" } },
+	}),
+	server: {
+		actions: {},
+		setup: (ctx: ServerContext) => {
+			ctx.hooks.collect(
+				"builtin:meetings/protocol.before-approve",
+				(request) => {
+					objector.asked.push(request);
+					return objector.objects
+						? { reason: motionMessages.m.description as never }
+						: undefined;
+				},
+			);
+		},
+	} as never,
+};
+
 const board = {
 	id: BOARD,
 	name: "Board",
@@ -148,6 +176,7 @@ const host: TestHost = await createTestHost({
 			server: server as never,
 			migrations: fileURLToPath(new URL("./drizzle", import.meta.url)),
 		},
+		fakeObjector,
 	],
 	database: databaseFromEnv(database.env),
 	protocols,
@@ -185,6 +214,7 @@ const form = (protocolId = MINUTES.id) =>
 		approval: Approval;
 		protocols: { protocolId: string; date: string; title?: string }[];
 		motions?: { motionId: string; createdOn: string }[];
+		refusal?: string;
 	}>("approvalForm", { protocolId });
 
 /** The action refused with the plugin's `approval_error_<reason>` message. */
@@ -240,6 +270,8 @@ beforeEach(async () => {
 	await set({ kind: "none" });
 	await call("setApproval", { protocolId: SECOND.id, kind: "none" });
 	decisions.clear();
+	objector.asked = [];
+	objector.objects = false;
 	MINUTES.publicText = "## Minutes of p-minutes\n";
 	MINUTES.status = "published";
 	await events();
@@ -521,6 +553,136 @@ describe("the approval motion", () => {
 		await emitChanged(["M-8"]);
 		await host.deliverEvents();
 		expect((await form()).approval.state).toBe("circulation");
+	});
+});
+
+describe("a plugin that objects to an approval", () => {
+	const REASON = "plugin_builtin_motions_description";
+	const objected = async (promise: Promise<unknown>) => {
+		const error = await promise.catch((thrown: unknown) => thrown);
+		expect(error).toBeInstanceOf(ActionAbort);
+		expect((error as ActionAbort).reason.key).toBe(REASON);
+	};
+
+	it("is asked about each new approval, and not about clearing one or setting the same again", async () => {
+		await set({
+			kind: "meeting",
+			date: "2027-02-02",
+			approvingProtocolId: NEXT.id,
+		});
+		await set({
+			kind: "meeting",
+			date: "2027-02-02",
+			approvingProtocolId: NEXT.id,
+		});
+		await set({ kind: "none" });
+		await set({ kind: "motion", motionId: "M-7" });
+		const api = host.exportsOf(MEETINGS) as MeetingsExports;
+		await api.approveByCirculation(MINUTES.id, "Vote 4");
+		expect(objector.asked).toEqual([
+			{
+				protocolId: MINUTES.id,
+				by: "user",
+				kind: "meeting",
+				date: "2027-02-02",
+				approvingProtocolId: NEXT.id,
+			},
+			{ protocolId: MINUTES.id, by: "plugin", kind: "circulation" },
+		]);
+	});
+
+	it("keeps the minutes as they are, and gives its reason", async () => {
+		await set({ kind: "circulation", reference: "Vote 1" });
+		objector.objects = true;
+		await objected(set({ kind: "meeting", date: "2027-02-02" }));
+		const api = host.exportsOf(MEETINGS) as MeetingsExports;
+		await objected(api.approveByCirculation(MINUTES.id, "Vote 4"));
+		expect((await form()).approval).toMatchObject({ reference: "Vote 1" });
+	});
+
+	it("keeps an accepted motion from approving, and the panel says why", async () => {
+		await set({ kind: "motion", motionId: "M-7" });
+		expect(await form()).not.toHaveProperty("refusal");
+		await events();
+		objector.objects = true;
+		decisions.set("M-7", {
+			status: "accepted",
+			protocolId: NEXT.id,
+			date: "2027-02-02",
+		});
+		await emitChanged(["M-7"]);
+		await host.deliverEvents();
+		expect(objector.asked).toEqual([
+			{
+				protocolId: MINUTES.id,
+				by: "motion",
+				kind: "meeting",
+				date: "2027-02-02",
+				approvingProtocolId: NEXT.id,
+				motionId: "M-7",
+			},
+		]);
+		expect(await events()).toEqual([]);
+		expect(await form()).toMatchObject({
+			approval: { state: "unapproved", motionId: "M-7" },
+			refusal: expect.any(String),
+		});
+		// Linking it again asks again: with no objection left, the motion approves.
+		await objected(set({ kind: "motion", motionId: "M-7" }));
+		objector.objects = false;
+		expect(await set({ kind: "motion", motionId: "M-7" })).toMatchObject({
+			state: "approved",
+		});
+	});
+});
+
+describe("the approval as other plugins read it", () => {
+	const api = () => host.exportsOf(MEETINGS) as MeetingsExports;
+	const VISITOR = { kind: "anonymous" } as const;
+	const seen = (protocolId = MINUTES.id) =>
+		host.as(VISITOR, () => api().approvalOf(protocolId));
+	beforeEach(() => {
+		board.anonymousRead = true;
+		return () => void (board.anonymousRead = false);
+	});
+
+	it("is complete for editors, and what the badge shows for everybody else", async () => {
+		await set({ kind: "motion", motionId: "M-7" });
+		expect(await api().approvalOf(MINUTES.id)).toEqual({
+			state: "unapproved",
+			motionId: "M-7",
+		});
+		expect(await seen()).toEqual({ state: "unapproved" });
+
+		await set({ kind: "circulation", reference: "Mail vote" });
+		expect(await api().approvalOf(MINUTES.id)).toEqual({
+			state: "circulation",
+			reference: "Mail vote",
+			stale: false,
+		});
+		expect(await seen()).toEqual({ state: "circulation", stale: false });
+	});
+
+	it("names the approving protocol to those who may read it", async () => {
+		const approved = { state: "approved", date: "2027-03-02", stale: false };
+		for (const [approvingProtocolId, shown] of [
+			[LATER.id, { approvingProtocolId: LATER.id }],
+			[NEXT.id, {}],
+			[undefined, {}],
+		] as const) {
+			await set({
+				kind: "meeting",
+				date: "2027-03-02",
+				...(approvingProtocolId === undefined ? {} : { approvingProtocolId }),
+			});
+			expect(await seen()).toEqual({ ...approved, ...shown });
+		}
+	});
+
+	it("is nothing for a protocol that is not published or that the reader may not read", async () => {
+		expect(await api().approvalOf(DRAFT.id)).toBeUndefined();
+		board.anonymousRead = false;
+		expect(await seen()).toBeUndefined();
 	});
 });
 

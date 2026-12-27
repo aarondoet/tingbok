@@ -5,6 +5,7 @@ import { expectNoAxeViolations } from "../../../../tests/helpers/axe.ts";
 import Provide from "../../../../tests/helpers/plugin-client/Provide.svelte";
 import { setContextProvider } from "../../../lib/i18n/runtime.ts";
 import { ClientRuntime } from "../../../lib/plugin-runtime/client/runtime.ts";
+import { adding } from "../../../../tests/helpers/plugin-client/adding.ts";
 import client from "./client.ts";
 import NextMeetingCard from "./NextMeetingCard.svelte";
 
@@ -30,6 +31,7 @@ afterEach(() => setContextProvider(() => undefined));
 /** A runtime with the meetings plugin, whose `nextMeetings` action answers through `call`. */
 function runtimeWith(
 	call: (plugin: string, action: string, input: unknown) => Promise<unknown>,
+	others: unknown[],
 ) {
 	const meetings = {
 		id: "builtin:meetings",
@@ -40,17 +42,17 @@ function runtimeWith(
 		} as never,
 		entry: client as never,
 	};
-	return new ClientRuntime([meetings] as never, call as never);
+	return new ClientRuntime([meetings, ...others] as never, call as never);
 }
 
-async function show(answer: () => Promise<unknown>) {
+async function show(answer: () => Promise<unknown>, others: unknown[] = []) {
 	const call = vi.fn(async (_plugin: string, action: string) => {
 		if (action !== "nextMeetings") throw new Error(`unexpected ${action}`);
 		return answer();
 	});
 	const screen = await render(Provide, {
 		props: {
-			runtime: runtimeWith(call) as never,
+			runtime: runtimeWith(call, others) as never,
 			scope: "builtin:meetings",
 			target: NextMeetingCard as never,
 			props: { protocolId: "proto-1" },
@@ -88,6 +90,28 @@ describe("NextMeetingCard", () => {
 			protocolId: "proto-1",
 		});
 		await expectNoAxeViolations(screen.container);
+	});
+
+	it("lets other plugins add to each meeting", async () => {
+		const { screen } = await show(
+			async () => ({
+				meetings: [
+					{ meetingId: "N-4", date: "2027-02-01", protocolId: "planned-1" },
+					{ meetingId: "N-5", date: "2027-03-01" },
+				],
+			}),
+			[adding("builtin:meetings/meeting.card")],
+		);
+		await expect
+			.element(
+				screen.getByText(
+					'{"meetingId":"N-4","date":"2027-02-01","protocolId":"planned-1"}',
+				),
+			)
+			.toBeVisible();
+		await expect
+			.element(screen.getByText('{"meetingId":"N-5","date":"2027-03-01"}'))
+			.toBeVisible();
 	});
 
 	it("lists a meeting without a link when the reader may not see the planned protocol", async () => {
