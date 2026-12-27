@@ -1,4 +1,10 @@
-import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import {
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	readdirSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { build, createServer } from "vite";
@@ -136,4 +142,56 @@ describe("the plugin build", () => {
 		expect(bundle).toContain("plugin_fixture_sample_title");
 		expect(bundle).toContain('"fixture:sample"');
 	});
+
+	it.each([
+		["browser", false],
+		["server", true],
+	])(
+		"gives a plugin with its own node_modules the app's copies in the %s build",
+		async (_name, ssr) => {
+			const dir = mkdtempSync(join(tmpdir(), "plugin-copies-"));
+			const names = ["@codemirror/state", "prosemirror-state", "own-library"];
+			for (const name of names) {
+				const folder = join(dir, "node_modules", name);
+				mkdirSync(folder, { recursive: true });
+				writeFileSync(
+					join(folder, "package.json"),
+					JSON.stringify({ name, type: "module", exports: "./index.js" }),
+				);
+				writeFileSync(
+					join(folder, "index.js"),
+					`export const EditorState = "the plugin's copy of ${name}";\n`,
+				);
+			}
+			const file = join(dir, "entry.js");
+			writeFileSync(
+				file,
+				names
+					.map((name, i) => `export { EditorState as e${i} } from "${name}";\n`)
+					.join(""),
+			);
+			const result = await build({
+				root: ROOT,
+				configFile: false,
+				logLevel: "silent",
+				plugins: [i18n(env(true)), plugins(env(true))],
+				ssr: { noExternal: true },
+				build: {
+					write: false,
+					minify: false,
+					...(ssr
+						? { ssr: file }
+						: { lib: { entry: file, formats: ["es"] as const } }),
+				},
+			});
+			const code = [result]
+				.flat()
+				.flatMap((built) => ("output" in built ? built.output : []))
+				.map((part) => (part.type === "chunk" ? part.code : ""))
+				.join("\n");
+			expect(code).toContain("the plugin's copy of own-library");
+			expect(code).not.toContain("the plugin's copy of @codemirror/state");
+			expect(code).not.toContain("the plugin's copy of prosemirror-state");
+		},
+	);
 });

@@ -122,7 +122,7 @@ sha256sum -c plugin-sdk-<version>.tgz.sha256
 Üblicherweise beginnst du mit der Vorlage (`tingbok-plugin new`). Von Hand richtest du ein Projekt so ein:
 
 1. **Lege es an:** eine `package.json` mit dem Block `tingbokPlugin` (der ID des Plugins und seinen Einstiegspunkten), `manifest.ts`, `server.ts`, `client.ts` und `messages/<locale>.json` für `en` und `de`. Ein Plugin mit vielen Texten kann eine Sprache in Themendateien aufteilen, `messages/<locale>/<thema>.json` (beliebige Dateinamen und Tiefe): Alle Dateien einer Sprache werden zusammengeführt, und ein doppelt definierter Schlüssel wird als Warnung gemeldet.
-2. **Installiere das SDK und seine Peer-Abhängigkeiten.** Die vorgeschriebenen installiert npm selbst; ergänze die optionalen (`typescript`, `vite`, `temporal-polyfill`), wenn du sie benutzt.
+2. **Installiere das SDK und seine Peer-Abhängigkeiten.** Die vorgeschriebenen installiert npm selbst; ergänze die optionalen (`typescript`, `vite`, `temporal-polyfill` und die Editor-Bibliotheken für `@tingbok/plugin-sdk/editor`), wenn du sie benutzt.
 3. **Erzeuge das Textmodul:** `npx tingbok-plugin i18n` schreibt `i18n.gen.js` und seine Typen aus `messages/`. Führe es nach jeder Änderung an den Texten aus und bearbeite die Dateien nicht.
 4. **Prüfe die Typen:** `npx svelte-check --tsconfig ./tsconfig.json`.
 5. **Teste:** siehe unten.
@@ -401,7 +401,7 @@ const setup: VisualEditorSetup = ({ announce }) => ({
 export default setup;
 ```
 
-- **Importiere die Bibliotheken aus `@tingbok/plugin-sdk/editor`** (`pmState`, `pmView`, `cmState`, `cmView` und weitere) und nur in diesen Modulen. ProseMirror und CodeMirror vergleichen Klassen; eine zweite Kopie funktioniert deshalb nicht.
+- **Importiere die Bibliotheken aus `@tingbok/plugin-sdk/editor`** (`pmState`, `pmView`, `cmState`, `cmView` und weitere) und nur in diesen Modulen. ProseMirror und CodeMirror vergleichen Klassen; eine zweite Kopie funktioniert deshalb nicht. In einem eigenen Repository installiert das Plugin sie als Entwicklungsabhängigkeiten für seine Typen und Tests: `@tiptap/pm` und `@codemirror/autocomplete`, `commands`, `language`, `lint`, `state` und `view`, denn dieser Einstieg braucht alle. Der Build der App verwendet immer die Kopien der App vom SDK und seinen Peer-Abhängigkeiten, nie die des Plugins.
 - **Die Funktion bekommt** `protocolId`, `locale`, `timeZone`, `isReadOnly()` (frage jedes Mal, es ändert sich), `announce(message)` für Screenreader und im visuellen Editor `setField(getPos, key, value)`, das ein Feld des Blocks schreibt, den eine Knotenansicht zeigt.
 - **Der visuelle Teil liefert** `plugins` (ProseMirror-Plugins: Tasten, Dekorationen, eigener Zustand) und `nodeViews` (deine eigene Ansicht eines Blocktyps, nach seinem `lang`, anstelle des erzeugten Formulars).
 - **Der Quelltextteil liefert** eine CodeMirror-Erweiterung. Sie kommt nach denen der App; umgib sie mit `cmState.Prec`, wenn sie zuerst kommen muss.

@@ -20,7 +20,7 @@ Facts that shaped the design:
 
 **The visual part gives ProseMirror plugins and node views by block type, and no schema.** Plugins with `appendTransaction` or `filterTransaction` are refused, because both act on the view's state without the bridge. An extension changes the text by dispatching a transaction, which the bridge writes like an edit of the user. The source part is any CodeMirror extension: there the text itself is edited, so nothing can disagree.
 
-**The SDK's entry `@tingbok/plugin-sdk/editor` hands out the host's libraries.** They are optional peers of the SDK.
+**The SDK's entry `@tingbok/plugin-sdk/editor` hands out the host's libraries.** They are optional peers of the SDK. A plugin in a repository of its own has the SDK and these libraries in its own `node_modules`, for its types and tests. The build therefore resolves the SDK, its peers and the libraries under the editors from the app only (`resolve.dedupe`, `src/lib/plugin-runtime/build/shared.ts`), also when a plugin brings its own.
 
 **Extensions are added one after the other.** One that cannot be loaded, that breaks a rule or that the editor does not take is left out and reported in the console, and the others stay. A node view that throws gives way to the host's view.
 

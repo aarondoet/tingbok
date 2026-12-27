@@ -122,7 +122,7 @@ sha256sum -c plugin-sdk-<version>.tgz.sha256
 The template (`tingbok-plugin new`) is the normal start. To set up a project by hand instead:
 
 1. **Lay it out:** a `package.json` with the `tingbokPlugin` block (the plugin id and its entry points), `manifest.ts`, `server.ts`, `client.ts` and `messages/<locale>.json` for `en` and `de`. A plugin with many messages may split a locale into topic files, `messages/<locale>/<topic>.json` (any file names, any depth): all files of a locale are merged, and a key defined twice is reported as a warning.
-2. **Install the SDK and its peers.** npm installs the required peer dependencies itself; add the optional ones (`typescript`, `vite`, `temporal-polyfill`) when you use them.
+2. **Install the SDK and its peers.** npm installs the required peer dependencies itself; add the optional ones (`typescript`, `vite`, `temporal-polyfill`, and the editor libraries for `@tingbok/plugin-sdk/editor`) when you use them.
 3. **Generate the message module:** `npx tingbok-plugin i18n` writes `i18n.gen.js` and its types from `messages/`. Run it after every change to the messages, and do not edit the files.
 4. **Type check:** `npx svelte-check --tsconfig ./tsconfig.json`.
 5. **Test:** see below.
@@ -401,7 +401,7 @@ const setup: VisualEditorSetup = ({ announce }) => ({
 export default setup;
 ```
 
-- **Import the libraries from `@tingbok/plugin-sdk/editor`** (`pmState`, `pmView`, `cmState`, `cmView` and others), and only in these modules. ProseMirror and CodeMirror compare classes, so a second copy of them does not work.
+- **Import the libraries from `@tingbok/plugin-sdk/editor`** (`pmState`, `pmView`, `cmState`, `cmView` and others), and only in these modules. ProseMirror and CodeMirror compare classes, so a second copy of them does not work. In a repository of its own, the plugin installs them as development dependencies for its types and tests: `@tiptap/pm` and `@codemirror/autocomplete`, `commands`, `language`, `lint`, `state` and `view`, because this entry needs all of them. The build of the app always uses the app's copies of the SDK and its peers, never the plugin's.
 - **The setup function gets** `protocolId`, `locale`, `timeZone`, `isReadOnly()` (ask each time, it changes), `announce(message)` for screen readers and, in the visual editor, `setField(getPos, key, value)`, which writes a field of the block a node view shows.
 - **The visual part returns** `plugins` (ProseMirror plugins: keys, decorations, state of your own) and `nodeViews` (your own view of a block type, by its `lang`, in place of the generated form).
 - **The source part returns** a CodeMirror extension. It comes after the app's own, so wrap it in `cmState.Prec` when it must come first.
