@@ -10,7 +10,12 @@
 import ts from "typescript";
 import type { ActionDeclarations, ServerContext } from "../plugin/context.ts";
 import type { PluginId } from "../plugin/id.ts";
-import type { PluginManifest, SurfaceDef } from "../plugin/manifest.ts";
+import type {
+	PluginManifest,
+	RuleActionDef,
+	RuleTriggerDef,
+	SurfaceDef,
+} from "../plugin/manifest.ts";
 import {
 	actingContext,
 	type ActorRef,
@@ -70,6 +75,7 @@ export async function setupRegistrations(
 	const acting = createActing(system);
 	const registrations = createRegistrations({
 		isActive: () => true,
+		recordEvent: async () => undefined,
 		subscribeEvent: (name) => {
 			events.push(name);
 		},
@@ -331,10 +337,10 @@ export async function generateApiSnapshot(
 		Object.fromEntries(
 			list.map((def) => [def.name, withoutMembers(def, ["deprecated"])]),
 		);
-	const ruleActions = (manifest.ruleActions ?? []).map((action) => [
-		action.id,
-		withoutMembers(action, ["id", "label"]),
-	]);
+	const ruleParts = (list: readonly (RuleActionDef | RuleTriggerDef)[] = []) =>
+		Object.fromEntries(
+			list.map((part) => [part.id, withoutMembers(part, ["id", "label"])]),
+		);
 	const permissions = (manifest.permissions ?? []).map((permission) => [
 		permission.id,
 		withoutMembers(permission, ["id", "label", "deprecated"]),
@@ -378,7 +384,8 @@ export async function generateApiSnapshot(
 			hookPoints: Object.fromEntries(hookPoints),
 			slots: offered(manifest.slots),
 			components: offered(manifest.components),
-			ruleActions: Object.fromEntries(ruleActions),
+			ruleActions: ruleParts(manifest.ruleActions),
+			ruleTriggers: ruleParts(manifest.ruleTriggers),
 			syntax: section(manifest.syntax),
 			settings: section(manifest.settings),
 		},

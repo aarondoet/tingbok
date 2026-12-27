@@ -4,7 +4,6 @@
  * arithmetic on a zoned date-time, so a day is a calendar day and an hour is an elapsed hour.
  */
 import { Temporal } from "#lib/time/temporal.ts";
-import type { TriggerKind } from "#lib/rules/values.ts";
 
 /** The protocol facts a fire time is computed from. */
 export type FireFacts = {
@@ -20,10 +19,12 @@ export type FireFacts = {
 	publishedAt: Temporal.Instant | null;
 	/** When the agenda was locked, `null` while it is not. */
 	agendaLockedAt: Temporal.Instant | null;
+	/** When what a plugin's trigger stands for happened; absent for a rule on one of core's triggers. */
+	occurredAt?: Temporal.Instant;
 };
 
 /** The trigger of a stored rule, as `fireInstant` reads it. */
-export type FireTrigger = { kind: TriggerKind; offset?: string };
+export type FireTrigger = { kind: string; offset?: string };
 
 /**
  * The wall-clock start a start-based rule measures from. A date-only protocol uses the type's usual start on
@@ -42,7 +43,7 @@ export function startOf(
 
 /**
  * The instant a rule fires for a protocol, or `undefined` when the protocol does not give one yet (no start, or
- * not published). `before-start` subtracts the offset, the others add it.
+ * not published). `before-start` subtracts the offset, the others add it. Any kind but core's is a plugin's trigger.
  */
 export function fireInstant(
 	trigger: FireTrigger,
@@ -74,6 +75,11 @@ export function fireInstant(
 		case "on-create":
 			base = facts.createdAt.toZonedDateTimeISO(facts.zone);
 			break;
+		default: {
+			if (!facts.occurredAt) return undefined;
+			base = facts.occurredAt.toZonedDateTimeISO(facts.zone);
+			break;
+		}
 	}
 	const moved =
 		trigger.kind === "before-start" ? base.subtract(offset) : base.add(offset);

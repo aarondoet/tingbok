@@ -1,69 +1,89 @@
 /*
- * The actions a rule can run: the core actions and the actions the bundled plugins declare (`ruleActions` in
- * their manifests), each with the Valibot schema of its config. The editor and the server read the same
- * catalogue; the handlers live on the server (`#lib/server/rules/actions.ts` for core actions, the plugin's
- * `rule.action` hook for plugin actions). A plugin action runs only while its plugin runs.
+ * What a rule can wait for and what it can run: core's triggers and actions, and those the bundled plugins declare
+ * (`ruleTriggers` and `ruleActions` in their manifests), each with the Valibot schema of its config. The editor and
+ * the server read the same catalogue. The handlers of actions live on the server (`#lib/server/rules/actions.ts` for
+ * core actions, the plugin's `rule.action` hook for plugin actions); a plugin reports its triggers through
+ * `ctx.rules.fire`. A rule runs only while the plugins of its trigger and its action run.
  */
-import type { I18nKey, PluginId, RuleActionDef } from "@tingbok/plugin-sdk";
+import type {
+	I18nKey,
+	PluginId,
+	RuleActionDef,
+	RuleTriggerDef,
+} from "@tingbok/plugin-sdk";
 import * as v from "valibot";
 import { manifests } from "virtual:plugins/manifests";
+import { TRIGGER_KINDS } from "./values.ts";
 
 export const CORE_ACTION_IDS = ["core/lock-agenda"] as const;
 export type CoreActionId = (typeof CORE_ACTION_IDS)[number];
 
 /**
- * An action's entry: the schema of its config, and for a plugin action its plugin and its label. `core/lock-agenda`
- * takes no config, so any key is refused.
+ * The entry of a trigger or an action: the schema of its config, and for a plugin's its plugin and its label. Core's
+ * take no config, so any key is refused.
  */
-export type RuleActionEntry = {
+export type RulePartEntry = {
 	config: v.GenericSchema;
-	/** The plugin that declares the action; absent for a core action. */
+	/** The plugin that declares it; absent for core's. */
 	owner?: PluginId;
-	/** The action's name for the editor (a plugin's message); absent for a core action, which the editor names. */
+	/** Its name for the editor (a plugin's message); absent for core's, which the editor names. */
 	label?: I18nKey;
 };
 
-const CORE_ACTIONS: Record<CoreActionId, RuleActionEntry> = {
+const CORE_ACTIONS: Record<CoreActionId, RulePartEntry> = {
 	"core/lock-agenda": { config: v.strictObject({}) },
 };
 
 /**
- * The rule actions the given plugins declare, by id, each with its owner. The first declaration of an id wins; the
- * manifest check already refuses duplicates within one plugin, so a clash here is between two plugins.
+ * The triggers or the actions the given plugins declare, by id, each with its owner. The first declaration of an id
+ * wins; the manifest check already keeps each plugin to its own namespace.
  */
-export function pluginRuleActions(
+export function pluginRuleParts(
+	part: "ruleTriggers" | "ruleActions",
 	plugins: readonly {
 		id: string;
-		manifest: { ruleActions?: readonly RuleActionDef[] };
+		manifest: {
+			ruleTriggers?: readonly RuleTriggerDef[];
+			ruleActions?: readonly RuleActionDef[];
+		};
 	}[],
-): Record<string, RuleActionEntry> {
-	const actions: Record<string, RuleActionEntry> = {};
+): Record<string, RulePartEntry> {
+	const parts: Record<string, RulePartEntry> = {};
 	for (const plugin of plugins) {
-		for (const action of plugin.manifest.ruleActions ?? []) {
-			if (Object.hasOwn(actions, action.id)) continue;
-			actions[action.id] = {
-				config: action.config,
-				owner: plugin.id as PluginId,
-				label: action.label,
-			};
+		for (const { id, config, label } of plugin.manifest[part] ?? []) {
+			if (Object.hasOwn(parts, id)) continue;
+			parts[id] = { config, owner: plugin.id as PluginId, label };
 		}
 	}
-	return actions;
+	return parts;
 }
 
-const PLUGIN_ACTIONS = pluginRuleActions(manifests);
-
-const ACTIONS: Record<string, RuleActionEntry> = {
+const ACTIONS: Record<string, RulePartEntry> = {
 	...CORE_ACTIONS,
-	...PLUGIN_ACTIONS,
+	...pluginRuleParts("ruleActions", manifests),
+};
+
+const TRIGGERS: Record<string, RulePartEntry> = {
+	...Object.fromEntries(
+		TRIGGER_KINDS.map((kind) => [kind, { config: v.strictObject({}) }]),
+	),
+	...pluginRuleParts("ruleTriggers", manifests),
 };
 
 /** Every action id the catalogue knows: the core actions first, then the plugin actions in build order. */
-export const RULE_ACTION_IDS = Object.keys(ACTIONS) as [string, ...string[]];
+export const RULE_ACTION_IDS: readonly string[] = Object.keys(ACTIONS);
+
+/** Every trigger id the catalogue knows, in the same order. */
+export const RULE_TRIGGER_IDS: readonly string[] = Object.keys(TRIGGERS);
 
 /** The entry of an action id, or `undefined` for an id the catalogue does not know (own properties only). */
-export function ruleAction(id: string): RuleActionEntry | undefined {
+export function ruleAction(id: string): RulePartEntry | undefined {
 	return Object.hasOwn(ACTIONS, id) ? ACTIONS[id] : undefined;
+}
+
+/** The entry of a trigger id, or `undefined`, as above. */
+export function ruleTrigger(id: string): RulePartEntry | undefined {
+	return Object.hasOwn(TRIGGERS, id) ? TRIGGERS[id] : undefined;
 }
 
 export function isRuleActionId(id: string): boolean {

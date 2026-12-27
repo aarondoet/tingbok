@@ -45,6 +45,7 @@ Files in the folder:
 
 - `id`, `version` (starts at `0.1.0`), `apiVersion` (the SDK range, e.g. `^0.0.0`), `title: m.title`, `description: m.description` (from `./i18n.gen.js`).
 - `dependencies: { required, optional }` (also `recommended`): maps from plugin id to a SemVer range. A built-in dependency must be satisfied by the bundled version or the build fails; order follows dependencies. Prefer `optional` and degrade gracefully when the plugin is not enabled.
+- `ruleActions`, `ruleTriggers`: `{ id: "<ns>:<name>/<part>", label: m.…, config }`, what a meeting type's rules can run and wait for; report a trigger with `ctx.rules.fire`.
 - `permissions`: `{ id: "<ns>:<name>.<perm>", scope, rule?, label: m.… }`.
 - `settings: { global, meetingType, user }`: Valibot object schemas. Give each field `v.title("plugin_<ns>_<name>_setting_…")` (the message key), a default through `v.optional(…, default)`, `v.metadata({ inherit: true })` for an optional per-type override. `secret` fields are encrypted, never returned to the client and redacted from audit logs.
 - `env` and `secrets`: the environment variables the plugin reads, each a Valibot schema of the text (`secrets` for confidential values, given as `NAME`, `NAME_FILE` or a mounted secret). Names are upper case, do not end in `_FILE`, belong to one plugin and carry the plugin's prefix. `outboundAllowList` from the SDK declares the allow-list `ctx.http` applies (at most one). Values reach the server as typed `ctx.env` (ADRs 0068, 0069). Also document each variable in the plugin's guide.

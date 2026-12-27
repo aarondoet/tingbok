@@ -19,7 +19,7 @@ import { indexerJobs, instanceIndexerDeps } from "../indexer/index.ts";
 import { outboxJobs } from "../outbox/jobs.ts";
 import { outboxHandlers } from "../outbox/registry.ts";
 import { publishJobs } from "../protocols/publish.ts";
-import { pluginRunning } from "#lib/plugin-runtime/live.ts";
+import { instanceRulesDeps } from "../rules/instance.ts";
 import { registerRuleHandlers, rulesJobs } from "../rules/jobs.ts";
 import { registerWebhookDeps, webhookJobs } from "../webhooks/index.ts";
 import { hookEngine } from "../../plugin-runtime/instance.ts";
@@ -109,15 +109,7 @@ export async function startJobs(
 			log,
 		})),
 		...(await exportJobs(exportRunDeps)),
-		...(await rulesJobs(() => ({
-			database: db(),
-			hooks: hookEngine.core,
-			jobs: jobs(),
-			clock: () => Temporal.Now.instant(),
-			zone: getTimezone,
-			running: pluginRunning,
-			log: logger,
-		}))),
+		...(await rulesJobs(instanceRulesDeps)),
 		...(await backgroundRefreshJobs({
 			db,
 			interval: Temporal.Duration.from({

@@ -27,5 +27,6 @@ export { REDACTED } from "./redaction.ts";
 export * from "./server-context.ts";
 export * from "./jobs.ts";
 export * from "./protocol-access.ts";
+export * from "./rules.ts";
 export * from "./protocol-draft.ts";
 export * from "./outbox.ts";

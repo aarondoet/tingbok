@@ -46,9 +46,7 @@
 	} from "#lib/meeting-types/values.ts";
 	import { FIELD_KINDS } from "#lib/syntax/frontmatter.ts";
 	import { Temporal } from "#lib/time/temporal.ts";
-	import type { CoreActionId } from "#lib/rules/catalogue.ts";
-	import type { PluginRuleActionView } from "#lib/server/rules/actions-view.ts";
-	import { TRIGGER_KINDS, type TriggerKind } from "#lib/rules/values.ts";
+	import { ruleOptions } from "#lib/rules/options.ts";
 	import type { PageProps } from "./$types";
 
 	let { data }: PageProps = $props();
@@ -135,36 +133,6 @@
 		persons: m.field_kind_persons,
 		enum: m.field_kind_enum,
 	} as const;
-	const triggerLabel: Record<TriggerKind, () => string> = {
-		"before-start": m.meeting_type_rule_trigger_before_start,
-		"after-start": m.meeting_type_rule_trigger_after_start,
-		"after-publish": m.meeting_type_rule_trigger_after_publish,
-		"on-create": m.meeting_type_rule_trigger_on_create,
-		"after-lock": m.meeting_type_rule_trigger_after_lock,
-	};
-	const actionLabel: Record<CoreActionId, () => string> = {
-		"core/lock-agenda": m.meeting_type_rule_action_core_lock_agenda,
-	};
-	const ruleKinds = TRIGGER_KINDS.map((kind) => ({
-		value: kind,
-		label: triggerLabel[kind](),
-	}));
-	// Core actions are named here; a plugin action is named by its plugin, in the language of the request.
-	const ruleActions = data.ruleActions.map((view) => ({
-		value: view.id,
-		label:
-			view.plugin === undefined
-				? actionLabel[view.id as CoreActionId]()
-				: view.label,
-	}));
-	const pluginActions: Record<string, PluginRuleActionView> =
-		Object.fromEntries(
-			data.ruleActions
-				.filter(
-					(view): view is PluginRuleActionView => view.plugin !== undefined,
-				)
-				.map((view) => [view.id, view]),
-		);
 	const kinds = FIELD_KINDS.map((kind) => ({
 		value: kind,
 		label: kindLabel[kind](),
@@ -362,9 +330,8 @@
 				named={namedRules}
 				legend={m.meeting_type_rules_legend()}
 				rows={data.rules}
-				kinds={ruleKinds}
-				actions={ruleActions}
-				{pluginActions}
+				kinds={ruleOptions(data.ruleTriggers)}
+				actions={ruleOptions(data.ruleActions)}
 				protocols={data.protocols}
 				error={messages(rulesFields.rules.issues())}
 				rowErrors={(index, field) =>

@@ -7,7 +7,10 @@ import { languageOptions } from "#lib/server/i18n.ts";
 import { recurrenceOf, settingsOf } from "#lib/server/meeting-types/view.ts";
 import { ruleRowsOf } from "#lib/rules/form.ts";
 import { currentActivation } from "#lib/plugin-runtime/live.ts";
-import { ruleActionViews } from "#lib/server/rules/actions-view.ts";
+import {
+	ruleActionViews,
+	ruleTriggerViews,
+} from "#lib/server/rules/parts-view.ts";
 import { getTimezone } from "#lib/time/timezone.ts";
 import { Temporal } from "#lib/time/temporal.ts";
 import { instanceIndexing } from "#lib/server/seo/index.ts";
@@ -48,15 +51,25 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 	} as Record<"public" | "internal" | "editorial" | "manage", string[]>;
 	for (const access of row.access) lists[access.level].push(access.groupName);
 
+	const rules = ruleRowsOf(row.rules);
+	const running = currentActivation().order;
+
 	return {
 		id: row.id,
 		name: row.name,
 		shortName: row.shortName,
 		settings: settingsOf(row),
 		// The rules as the editor's rows (managers edit them, see `saveRules`).
-		rules: ruleRowsOf(row.rules),
-		// The actions the rules may run: the core actions, and the plugins' actions while their plugin runs.
-		ruleActions: ruleActionViews(currentActivation().order),
+		rules,
+		// What the rules may wait for and run: core's, those of the plugins that run, and those a rule has already.
+		ruleTriggers: ruleTriggerViews(
+			running,
+			rules.map((rule) => rule.kind),
+		),
+		ruleActions: ruleActionViews(
+			running,
+			rules.map((rule) => rule.action),
+		),
 		// The protocols a rule's preview can use, the newest first.
 		protocols: await db().query.protocol.findMany({
 			columns: { id: true, slug: true },

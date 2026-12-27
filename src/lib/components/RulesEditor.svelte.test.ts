@@ -1,11 +1,21 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import { expectNoAxeViolationsInBothThemes } from "../../../tests/helpers/axe.ts";
 import { forEachPointer } from "../../../tests/helpers/pointer.ts";
 import { useLocale } from "../../../tests/helpers/i18n.ts";
 import "../../app.css";
+import * as v from "valibot";
+import type { PluginId } from "@tingbok/plugin-sdk";
+import { settingsFields } from "../../../packages/plugin-sdk/src/runtime/settings-schema.ts";
+import type { RuleOption } from "#lib/rules/options.ts";
+import { callPluginAction } from "#lib/remote/plugin-actions.remote.ts";
 import RulesEditor from "./RulesEditor.svelte";
+
+vi.mock("#lib/remote/plugin-actions.remote.ts", () => ({
+	callPluginAction: vi.fn(),
+}));
+const call = vi.mocked(callPluginAction);
 
 useLocale("en");
 
@@ -23,7 +33,8 @@ const rows = [
 	{
 		id: "rule-1",
 		enabled: true,
-		kind: "before-start" as const,
+		kind: "before-start",
+		triggerConfig: {},
 		minutes: 15,
 		action: "core/lock-agenda",
 		config: {},
@@ -31,12 +42,44 @@ const rows = [
 	{
 		id: "rule-2",
 		enabled: false,
-		kind: "on-create" as const,
+		kind: "on-create",
+		triggerConfig: {},
 		minutes: 0,
 		action: "core/lock-agenda",
 		config: {},
 	},
 ];
+
+/** The option of a plugin's trigger or action with one text field, `note`. */
+const option = (
+	plugin: PluginId,
+	value: string,
+	label: string,
+	inactive = false,
+): RuleOption => ({
+	value,
+	label: inactive ? `${label} (inactive)` : label,
+	part: {
+		id: value,
+		plugin,
+		label,
+		inactive,
+		fields: settingsFields(
+			v.object({ note: v.pipe(v.optional(v.string(), ""), v.title("note")) }),
+		),
+		texts: { note: `Note of ${label}` },
+	},
+});
+const invite = option(
+	"builtin:mail",
+	"builtin:mail/send-invitation",
+	"Invitation",
+);
+const quorum = option(
+	"example:quorum",
+	"example:quorum/reached",
+	"Quorum reached",
+);
 
 describe("RulesEditor", () => {
 	it("names every field of every rule for the form, row by row", async () => {
@@ -68,7 +111,6 @@ describe("RulesEditor", () => {
 	});
 
 	it("shows the settings of a plugin action under its row", async () => {
-		const invitation = "builtin:mail/send-invitation";
 		const { container } = await render(RulesEditor, {
 			name: "rules",
 			legend: "Rules of this type",
@@ -76,23 +118,15 @@ describe("RulesEditor", () => {
 				{
 					id: "",
 					enabled: true,
-					kind: "on-create" as const,
+					kind: "on-create",
+					triggerConfig: {},
 					minutes: 0,
-					action: invitation,
+					action: invite.value,
 					config: {},
 				},
 			],
 			kinds,
-			actions: [...actions, { value: invitation, label: "Invitation" }],
-			pluginActions: {
-				[invitation]: {
-					id: invitation,
-					plugin: "builtin:mail",
-					label: "Invitation",
-					fields: [],
-					texts: {},
-				},
-			},
+			actions: [...actions, invite],
 			protocols: [],
 		});
 		expect(
@@ -101,6 +135,176 @@ describe("RulesEditor", () => {
 				?.getAttribute("value"),
 		).toBe("{}");
 	});
+
+	it("previews an action with the plugin that declares it", async () => {
+		call.mockResolvedValueOnce({ outcome: "queued" });
+		const screen = await render(RulesEditor, {
+			name: "rules",
+			legend: "Rules of this type",
+			rows: [
+				{ ...rows[0]!, action: invite.value, config: { note: "Welcome" } },
+			],
+			kinds,
+			actions: [...actions, invite],
+			protocols: [{ id: "p-1", slug: "2027-03-28-board" }],
+		});
+		await screen.getByRole("button", { name: "Preview" }).click();
+		await expect.poll(() => call.mock.calls).toHaveLength(1);
+		expect(call.mock.calls[0]![0]).toMatchObject({
+			plugin: "builtin:mail",
+			input: { protocolId: "p-1", config: { note: "Welcome" } },
+		});
+	});
+
+	it("shows the settings of a plugin's trigger, and drops them with the trigger", async () => {
+		const { value } = quorum;
+		const screen = await render(RulesEditor, {
+			name: "rules",
+			legend: "Rules of this type",
+			rows: [{ ...rows[0]!, kind: value, triggerConfig: { note: "Five" } }],
+			kinds: [...kinds, quorum],
+			actions,
+		});
+		const config = () =>
+			screen.container.querySelector<HTMLInputElement>(
+				"input[name='rules[0].triggerConfig']",
+			)?.value;
+		await expect
+			.element(screen.getByLabelText("Note of Quorum reached"))
+			.toHaveValue("Five");
+		await screen.getByLabelText("Note of Quorum reached").fill("Six");
+		await expect.poll(config).toBe('{"note":"Six"}');
+		await expectNoAxeViolationsInBothThemes(screen.container);
+		const kind = screen.getByLabelText(/^When it runs/);
+		await kind.selectOptions("on-create");
+		await expect.poll(config).toBeUndefined();
+		await kind.selectOptions(value);
+		await expect.poll(config).toBe("{}");
+	});
+
+	it("shows no settings for a plugin's trigger that has none", async () => {
+		const { container } = await render(RulesEditor, {
+			name: "rules",
+			legend: "Rules of this type",
+			rows: [{ ...rows[0]!, kind: quorum.value }],
+			kinds: [
+				...kinds,
+				{ ...quorum, part: { ...quorum.part!, fields: [], texts: {} } },
+			],
+			actions,
+		});
+		expect(
+			container.querySelector("input[name='rules[0].triggerConfig']"),
+		).toBeNull();
+	});
+
+	it("drops the settings of an action when another one is chosen", async () => {
+		const notice = option("builtin:mail", "builtin:mail/notice", "Notice");
+		const screen = await render(RulesEditor, {
+			name: "rules",
+			legend: "Rules of this type",
+			rows: [
+				{ ...rows[0]!, action: invite.value, config: { note: "Welcome" } },
+			],
+			kinds,
+			actions: [...actions, invite, notice],
+		});
+		await screen.getByLabelText(/^Action/).selectOptions(notice.value);
+		await expect
+			.poll(
+				() =>
+					screen.container.querySelector<HTMLInputElement>(
+						"input[name='rules[0].config']",
+					)?.value,
+			)
+			.toBe("{}");
+	});
+
+	it.each([
+		{
+			part: "trigger",
+			kind: option("example:quorum", quorum.value, "Quorum reached", true),
+			action: actions[0]!,
+		},
+		{
+			part: "action",
+			kind: kinds[0]!,
+			action: option("builtin:mail", invite.value, "Invitation", true),
+		},
+	])(
+		"keeps the $part of a plugin that is off, with its settings, and says that the rule waits",
+		async ({ kind, action }) => {
+			const screen = await render(RulesEditor, {
+				name: "rules",
+				legend: "Rules of this type",
+				rows: [
+					{
+						...rows[0]!,
+						kind: kind.value,
+						triggerConfig: { note: "kept" },
+						action: action.value,
+						config: { note: "kept" },
+					},
+				],
+				kinds: [kind],
+				actions: [action],
+			});
+			await expect.element(screen.getByText(/^This rule waits:/)).toBeVisible();
+			await expect
+				.element(screen.getByLabelText(/^Note of/))
+				.toHaveValue("kept");
+			await expect
+				.element(screen.getByLabelText(/^When it runs/))
+				.toHaveValue(kind.value);
+			await expect
+				.element(screen.getByLabelText(/^Action/))
+				.toHaveValue(action.value);
+			// Nothing of a plugin that is off can be previewed.
+			await expect
+				.element(screen.getByRole("button", { name: "Preview" }))
+				.not.toBeInTheDocument();
+			await expectNoAxeViolationsInBothThemes(screen.container);
+
+			// Its settings can still be changed, for when the plugin runs again.
+			await screen.getByLabelText(/^Note of/).fill("changed");
+			await expect
+				.poll(() =>
+					[
+						...screen.container.querySelectorAll<HTMLInputElement>(
+							"input[type=hidden]",
+						),
+					].map((input) => input.value),
+				)
+				.toContain(JSON.stringify({ note: "changed" }));
+		},
+	);
+
+	it.each(["kinds", "actions"])(
+		"says that a rule does not run when no plugin has what it names (%s)",
+		async (list) => {
+			const gone = {
+				value: "gone:plugin/part",
+				label: "gone:plugin/part (inactive)",
+				unknown: true,
+			};
+			const lists = { kinds, actions, [list]: [gone] };
+			const screen = await render(RulesEditor, {
+				name: "rules",
+				legend: "Rules of this type",
+				rows: [
+					{
+						...rows[0]!,
+						kind: lists.kinds[0]!.value,
+						action: lists.actions[0]!.value,
+					},
+				],
+				...lists,
+			});
+			await expect
+				.element(screen.getByText(/^This rule does not run:/))
+				.toBeVisible();
+		},
+	);
 
 	it("shows the empty state when no rule is stored", async () => {
 		const screen = await render(RulesEditor, {

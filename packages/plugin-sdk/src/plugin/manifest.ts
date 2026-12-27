@@ -69,6 +69,12 @@ export interface PluginManifest<
 	 * config form from its schema; the host hands the run to the plugin through the `rule.action` hook.
 	 */
 	ruleActions?: RuleActionDef[];
+	/**
+	 * What this plugin notices about a protocol, for a meeting type's rules to start on. The editor lists them
+	 * beside core's own, with the fields of each one's config; the plugin reports each occasion with
+	 * `ctx.rules.fire`.
+	 */
+	ruleTriggers?: RuleTriggerDef[];
 	settings?: S;
 	/** Front-matter keys this plugin owns. */
 	frontmatter?: Record<string, GenericSchema>;
@@ -127,8 +133,18 @@ export interface RuleActionDef {
 	config: GenericSchema;
 }
 
+/** A rule trigger a plugin offers: its id, its label and the schema of the config a rule stores with it. */
+export interface RuleTriggerDef {
+	/** `<pluginId>/<name>`, in the plugin's own namespace. */
+	id: string;
+	/** A reference to one of the plugin's own messages, shown in the rule editor: "The quorum is reached". */
+	label: I18nKey;
+	/** The Valibot schema of what a rule may choose about it; `v.strictObject({})` for nothing. */
+	config: GenericSchema;
+}
+
 const DEPENDENCY_KINDS = ["required", "optional", "recommended"] as const;
-const RULE_ACTION_TAIL = /^[a-z0-9][a-z0-9-]*$/;
+const RULE_PART_TAIL = /^[a-z0-9][a-z0-9-]*$/;
 const PERMISSION_TAIL = /^[a-z0-9][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*)*$/;
 const HOOK_POINT_NAME = /^[a-z0-9][a-z0-9.-]*$/;
 const COMPONENT_NAME = /^[A-Z][A-Za-z0-9]*$/;
@@ -323,43 +339,50 @@ export function manifestIssues(manifest: PluginManifest): ManifestIssue[] {
 		"a component name: letters and digits, starting with a capital",
 	);
 
-	const seenRuleActions = new Set<string>();
-	manifest.ruleActions?.forEach((action, index) => {
-		const path = `ruleActions[${index}]`;
-		const prefix = `${manifest.id}/`;
-		if (
-			!action.id.startsWith(prefix) ||
-			!RULE_ACTION_TAIL.test(action.id.slice(prefix.length))
-		) {
-			add({
-				code: "invalid-rule-action",
-				path: `${path}.id`,
-				message: `"${action.id}" is outside the namespace of ${manifest.id}: use ${prefix}<name>`,
-			});
-		}
-		if (!isMessage(action.label)) {
-			add({
-				code: "invalid-field",
-				path: `${path}.label`,
-				message: "must be a message reference such as m.title",
-			});
-		}
-		if (!isSchema(action.config)) {
-			add({
-				code: "invalid-field",
-				path: `${path}.config`,
-				message: "must be a Valibot schema",
-			});
-		}
-		if (seenRuleActions.has(action.id)) {
-			add({
-				code: "duplicate",
-				path: `${path}.id`,
-				message: `"${action.id}" is declared twice`,
-			});
-		}
-		seenRuleActions.add(action.id);
-	});
+	const ruleParts = (
+		field: "ruleActions" | "ruleTriggers",
+		code: ManifestIssue["code"],
+	) => {
+		const seen = new Set<string>();
+		manifest[field]?.forEach((part, index) => {
+			const path = `${field}[${index}]`;
+			const prefix = `${manifest.id}/`;
+			if (
+				!part.id.startsWith(prefix) ||
+				!RULE_PART_TAIL.test(part.id.slice(prefix.length))
+			) {
+				add({
+					code,
+					path: `${path}.id`,
+					message: `"${part.id}" is outside the namespace of ${manifest.id}: use ${prefix}<name>`,
+				});
+			}
+			if (!isMessage(part.label)) {
+				add({
+					code: "invalid-field",
+					path: `${path}.label`,
+					message: "must be a message reference such as m.title",
+				});
+			}
+			if (!isSchema(part.config)) {
+				add({
+					code: "invalid-field",
+					path: `${path}.config`,
+					message: "must be a Valibot schema",
+				});
+			}
+			if (seen.has(part.id)) {
+				add({
+					code: "duplicate",
+					path: `${path}.id`,
+					message: `"${part.id}" is declared twice`,
+				});
+			}
+			seen.add(part.id);
+		});
+	};
+	ruleParts("ruleActions", "invalid-rule-action");
+	ruleParts("ruleTriggers", "invalid-rule-trigger");
 
 	const seenEnv = new Set<string>();
 	const outbound: string[] = [];

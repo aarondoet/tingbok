@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { TRIGGER_KINDS } from "#lib/rules/values.ts";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
 import { expectNoAxeViolationsInBothThemes } from "../../../../../tests/helpers/axe.ts";
@@ -180,7 +181,8 @@ function dataOf(overrides: Record<string, unknown> = {}) {
 		languages: [{ tag: "en", label: "English" }],
 		instanceIndexing: "index",
 		rules: [],
-		ruleActions: [{ id: "core/lock-agenda", fields: [], texts: {} }],
+		ruleTriggers: TRIGGER_KINDS.map((id) => ({ id })),
+		ruleActions: [{ id: "core/lock-agenda" }],
 		protocols: [],
 		templates: [
 			{ id: "t-1", name: "Plain" },
@@ -308,6 +310,7 @@ describe("the meeting type settings page", () => {
 						id: "rule-1",
 						enabled: true,
 						kind: "before-start",
+						triggerConfig: {},
 						minutes: 15,
 						action: "core/lock-agenda",
 						config: {},
@@ -334,19 +337,21 @@ describe("the meeting type settings page", () => {
 						id: "rule-1",
 						enabled: true,
 						kind: "on-create",
+						triggerConfig: {},
 						minutes: 0,
 						action: invitation,
 						config: {},
 					},
 				],
 				ruleActions: [
-					{ id: "core/lock-agenda", fields: [], texts: {} },
+					{ id: "core/lock-agenda" },
 					{
 						id: invitation,
 						plugin: "builtin:mail",
 						label: "Invitation",
 						fields: [],
 						texts: {},
+						inactive: false,
 					},
 				],
 			}),
@@ -370,7 +375,8 @@ describe("the meeting type settings page", () => {
 		];
 		const rule = {
 			enabled: true,
-			kind: "before-start" as const,
+			kind: "before-start",
+			triggerConfig: {},
 			minutes: 15,
 			action: "core/lock-agenda",
 			config: {},

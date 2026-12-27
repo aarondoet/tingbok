@@ -44,6 +44,7 @@
 			}
 		},
 		"ruleActions": {},
+		"ruleTriggers": {},
 		"settings": {
 			"global": {
 				"entries": {

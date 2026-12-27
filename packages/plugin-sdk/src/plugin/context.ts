@@ -34,6 +34,7 @@ import type {
 import type { PermissionId } from "./permissions.ts";
 import type { Datasets } from "./datasets.ts";
 import type { Attachments } from "./attachments.ts";
+import type { Rules } from "./rules.ts";
 import type { ProtocolDraft } from "./protocol-writes.ts";
 import type { BlockViewProps, Views } from "./views.ts";
 
@@ -919,6 +920,8 @@ export interface ServerContext<
 	protocols: ProtocolReader;
 	/** The files of protocols. */
 	attachments: Attachments;
+	/** Starts the rules of a meeting type that wait for one of the plugin's `ruleTriggers`. */
+	rules: Rules;
 	/** The zone of a protocol, a meeting type or a user, else the instance's (`ctx.time.getTimezone`). */
 	time: { getTimezone(context?: TimezoneContext): Promise<string> };
 	seo: Seo;

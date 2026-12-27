@@ -8,6 +8,7 @@ import type {
 	ServerContext,
 } from "@tingbok/plugin-sdk";
 import { eq } from "drizzle-orm";
+import * as v from "valibot";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { configFor } from "../../../tests/helpers/db.ts";
 import type { Config } from "../server/config.ts";
@@ -265,6 +266,13 @@ describe("the plugin servers of this instance", () => {
 				...manifestOf(ok),
 				datasetAccess: "purge",
 				protocolAccess: ["create"],
+				ruleTriggers: [
+					{
+						id: `${ok}/noticed`,
+						label: msg("plugin_fixture_noticed", []) as never,
+						config: v.object({}),
+					},
+				],
 			},
 			entry: {
 				actions: { ping: {} as never },
@@ -468,6 +476,16 @@ describe("the plugin servers of this instance", () => {
 		await expect(files.remove(missing, missing)).rejects.toMatchObject({
 			body: { code: "protocol-not-found" },
 		});
+	});
+
+	it("starts no rule of this instance for a protocol that does not exist", async () => {
+		await expect(
+			captured.ctx!.rules.fire({
+				trigger: `${ok}/noticed`,
+				protocolId: "00000000-0000-4000-8000-000000000000",
+				key: "once",
+			}),
+		).resolves.toBeUndefined();
 	});
 
 	it("purges a dataset of this instance for a plugin that declares it, and audits which plugin did", async () => {

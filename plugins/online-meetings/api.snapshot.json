@@ -15,6 +15,7 @@
 		"hookPoints": {},
 		"permissions": {},
 		"ruleActions": {},
+		"ruleTriggers": {},
 		"settings": {
 			"meetingType": {
 				"entries": {

@@ -1,7 +1,7 @@
 import { defineServer } from "@tingbok/plugin-sdk";
 import type { Temporal } from "@tingbok/plugin-sdk/time";
 import * as v from "valibot";
-import { NOTE_LANG, type NoteViewData } from "./block.js";
+import { NOTE_LANG, NOTE_TAKEN, type NoteViewData } from "./block.js";
 import { m } from "./i18n.gen.js";
 import manifest from "./manifest.js";
 
@@ -33,6 +33,7 @@ export default defineServer({
 		hooks,
 		protocols,
 		routes,
+		rules,
 		storage,
 		views,
 	}) => {
@@ -146,6 +147,14 @@ export default defineServer({
 			inbox: () => storage.list({ prefix: "inbox/" }),
 			messageOf: async (key: string) =>
 				new Response((await storage.read(key))?.body).text(),
+			/** Starts the rules that wait for a note with the word they name, once per note. */
+			noteTaken: (protocolId: string, noteId: string, text: string) =>
+				rules.fire({
+					trigger: NOTE_TAKEN,
+					protocolId,
+					key: noteId,
+					matches: ({ word }) => text.includes(String(word)),
+				}),
 			/** Takes recorded minutes off the public page. */
 			withdraw: (protocolId: string) =>
 				asSystem(() => protocols.unpublish(protocolId)),

@@ -266,6 +266,45 @@ export const ruleRun = pgTable(
 );
 
 /**
+ * An occasion of a plugin's rule trigger that a rule waits for (`ctx.rules.fire`): one row per rule, protocol and
+ * key, so a repeated report starts a rule once. The rule runs `occurred_at` plus its delay; `fired_at` and
+ * `result` are set when it ran, in the transaction of its action. Rules on core's own triggers are in `rule_run`.
+ */
+// raw-sql: the check constraints, which Drizzle expresses as SQL.
+export const ruleOccurrence = pgTable(
+	"rule_occurrence",
+	{
+		id: id(),
+		/** The rule's id within its meeting type. */
+		rule: text("rule").notNull(),
+		protocolId: uuid("protocol_id")
+			.notNull()
+			.references(() => protocol.id, { onDelete: "cascade" }),
+		/** The trigger's id, `<plugin>/<name>`: a rule that waits for another one by now does not run. */
+		trigger: text("trigger").notNull(),
+		/** The plugin's name for the occasion. */
+		key: text("key").notNull(),
+		occurredAt: instantTz("occurred_at").notNull(),
+		firedAt: instantTz("fired_at"),
+		result: jsonb("result"),
+	},
+	(table) => [
+		// The protocol leads, because the scheduler reads the occasions of one protocol.
+		uniqueIndex("rule_occurrence_protocol_rule_key").on(
+			table.protocolId,
+			table.rule,
+			table.key,
+		),
+		check("rule_occurrence_rule", sql`length(${table.rule}) BETWEEN 1 AND 200`),
+		check("rule_occurrence_key", sql`length(${table.key}) BETWEEN 1 AND 200`),
+		check(
+			"rule_occurrence_result",
+			sql`(${table.firedAt} IS NULL) = (${table.result} IS NULL)`,
+		),
+	],
+);
+
+/**
  * The `#tag` names a protocol's text uses, written by the indexer in the same transaction as its agenda.
  * They feed the editors' tag completion; the names are read only through the permission filter of the
  * protocol's meeting type, so a tag that appears only in internal text stays with its readers.

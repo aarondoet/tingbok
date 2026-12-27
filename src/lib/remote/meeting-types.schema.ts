@@ -15,11 +15,15 @@ import {
 } from "#lib/meeting-types/values.ts";
 import { FIELD_KINDS, type FieldDef } from "#lib/syntax/frontmatter.ts";
 import { Temporal } from "#lib/time/temporal.ts";
-import { RULE_ACTION_IDS, ruleAction } from "#lib/rules/catalogue.ts";
 import {
+	ruleAction,
+	type RulePartEntry,
+	ruleTrigger,
+} from "#lib/rules/catalogue.ts";
+import {
+	isCoreTrigger,
 	OFFSET_MINUTES_MAX,
 	offsetOfMinutes,
-	TRIGGER_KINDS,
 } from "#lib/rules/values.ts";
 import {
 	type RecurrenceForm,
@@ -294,11 +298,13 @@ export type SaveMeetingTypeSettingsInput = v.InferInput<
 export type { RecurrenceForm };
 
 /** One rule row of the rules form (`rules[0].kind`, …). The row marked for removal is dropped. */
-const RuleRow = v.object({
+const RuleFields = v.object({
 	id: v.optional(v.string(), ""),
 	enabled: checkbox,
 	remove: checkbox,
-	kind: v.picklist(TRIGGER_KINDS, () => m.meeting_type_error_rule_kind()),
+	kind: v.string(() => m.meeting_type_error_rule_kind()),
+	// The config of a plugin's trigger as JSON text, kept by the trigger's own form as the action's is.
+	triggerConfig: v.optional(v.string(), "{}"),
 	minutes: v.pipe(
 		v.optional(v.string(), "0"),
 		v.trim(),
@@ -307,10 +313,29 @@ const RuleRow = v.object({
 			() => m.meeting_type_error_rule_offset(),
 		),
 	),
-	action: v.picklist(RULE_ACTION_IDS, () => m.meeting_type_error_rule_action()),
+	action: v.string(() => m.meeting_type_error_rule_action()),
 	// The action's config as JSON text: the editor keeps it in step with the action's own form.
 	config: v.optional(v.string(), "{}"),
 });
+
+/** A row must name a trigger and an action that exist; one marked for removal may name those of a plugin that is gone. */
+const RuleRow = v.pipe(
+	RuleFields,
+	v.forward(
+		v.check(
+			(row) => row.remove || ruleTrigger(row.kind) !== undefined,
+			() => m.meeting_type_error_rule_kind(),
+		),
+		["kind"],
+	),
+	v.forward(
+		v.check(
+			(row) => row.remove || ruleAction(row.action) !== undefined,
+			() => m.meeting_type_error_rule_action(),
+		),
+		["action"],
+	),
+);
 
 /** The config of a rule as JSON text: an object, or `undefined` when the text is not one. */
 function configOf(text: string): Record<string, unknown> | undefined {
@@ -324,6 +349,13 @@ function configOf(text: string): Record<string, unknown> | undefined {
 	}
 }
 
+/** Whether a trigger or an action takes a config. */
+const accepts = (
+	entry: RulePartEntry | undefined,
+	config: Record<string, unknown> | undefined,
+): boolean =>
+	entry !== undefined && config !== undefined && v.is(entry.config, config);
+
 /** The rules of a type as stored (`meeting_type.rules`): an offset is an ISO duration, absent for none. */
 const Rules = v.pipe(
 	v.optional(v.array(RuleRow), []),
@@ -334,27 +366,28 @@ const Rules = v.pipe(
 			return {
 				// An empty id is a new rule; the server gives it one.
 				id: row.id.trim(),
-				trigger:
-					minutes === 0
-						? { kind: row.kind }
-						: { kind: row.kind, offset: offsetOfMinutes(minutes) },
+				trigger: {
+					kind: row.kind,
+					...(minutes === 0 ? {} : { offset: offsetOfMinutes(minutes) }),
+					// Core's triggers have no config.
+					...(isCoreTrigger(row.kind)
+						? {}
+						: { config: configOf(row.triggerConfig) }),
+				},
 				action: { id: row.action, config: configOf(row.config) },
 				enabled: row.enabled,
 			};
 		}),
 	),
-	// Every rule's config must be an object that its action's schema accepts.
+	// Every rule's configs must be objects that the schemas of its trigger and its action accept.
 	v.check(
 		(rules) =>
-			rules.every((rule) => {
-				const config = rule.action.config;
-				const entry = ruleAction(rule.action.id);
-				return (
-					config !== undefined &&
-					entry !== undefined &&
-					v.safeParse(entry.config, config).success
-				);
-			}),
+			rules.every(
+				({ trigger, action }) =>
+					(isCoreTrigger(trigger.kind) ||
+						accepts(ruleTrigger(trigger.kind), trigger.config)) &&
+					accepts(ruleAction(action.id), action.config),
+			),
 		() => m.meeting_type_error_rule_config(),
 	),
 	v.transform((rules) =>

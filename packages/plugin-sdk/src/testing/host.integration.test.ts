@@ -6,7 +6,7 @@ import type { ServerContext } from "../plugin/context.ts";
 import { AccessDenied } from "../plugin/errors.ts";
 import type { PluginManifest } from "../plugin/manifest.ts";
 import { defineServer } from "../plugin/define.ts";
-import type { TestPlugin, TestHost, TestProtocol } from "./host.ts";
+import type { TestHost, TestPlugin, TestProtocol, TestRule } from "./host.ts";
 import { createTestHost, databaseFromEnv } from "./host.ts";
 import type { SyntaxNode } from "../syntax/types.ts";
 import type { ActorRef } from "../runtime/acting.ts";
@@ -32,6 +32,18 @@ vi.mock("../../../../tests/fixtures/plugins/example-lib-v1/i18n.gen.js", () =>
 );
 vi.mock("../../../../tests/fixtures/plugins/example-consumer/i18n.gen.js", () =>
 	sampleMessages("plugin_example_consumer_", ["title", "description"]),
+);
+
+vi.mock("../../../../tests/fixtures/plugins/example-surface/i18n.gen.js", () =>
+	sampleMessages("plugin_example_surface_", [
+		"title",
+		"description",
+		"permission_use",
+		"docs_note",
+		"starred",
+		"marker",
+		"trigger_note_taken",
+	]),
 );
 
 const fixture = (name: string) => `../../../../tests/fixtures/plugins/${name}`;
@@ -1469,6 +1481,112 @@ describe("changing the protocols of the testkit", () => {
 			expect(await status("w")).toBe("in-progress");
 		} finally {
 			await host.close();
+		}
+	});
+});
+
+describe("the testkit's rules", () => {
+	const database = useTestDatabase();
+
+	it("starts the rules that wait for a plugin's trigger, once per occasion", async () => {
+		const hello = await load("example-hello");
+		let captured: ServerContext | undefined;
+		const server = defineServer({
+			manifest: {},
+			actions: {},
+			setup: (ctx) => {
+				captured = ctx;
+			},
+		}) as never;
+		const trigger = "example:hello/greeted";
+		const manifest = {
+			...hello.manifest,
+			ruleTriggers: [
+				{
+					id: trigger,
+					label: hello.manifest.title,
+					config: v.object({ times: v.optional(v.number(), 1) }),
+				},
+			],
+		};
+		const host = await createTestHost({
+			database: databaseFromEnv((await database).env),
+			plugins: [{ ...hello, manifest, server }],
+			rules: [
+				{ id: "first", trigger },
+				{ id: "third", trigger, config: { times: 3 } },
+				{ id: "other", trigger: "example:other/greeted" },
+			],
+		});
+		const { rules } = captured!;
+		try {
+			const greeted = (key: string, count: number) =>
+				rules.fire({
+					trigger,
+					protocolId: "p",
+					key,
+					matches: ({ times }) => count >= (times as number),
+				});
+			await greeted("anna", 1);
+			await greeted("anna", 1);
+			await greeted("ben", 3);
+			expect(host.ruleStarts).toEqual([
+				{ rule: "first", protocolId: "p", key: "anna" },
+				{ rule: "first", protocolId: "p", key: "ben" },
+				{ rule: "third", protocolId: "p", key: "ben" },
+			]);
+			await expect(
+				rules.fire({
+					trigger: "example:other/greeted",
+					protocolId: "p",
+					key: "k",
+				}),
+			).rejects.toThrow("declares no rule trigger");
+		} finally {
+			await host.close();
+		}
+	});
+
+	it("runs the sample plugin's trigger: only for the word a rule names, and nothing without rules", async () => {
+		const surface = await load("example-surface");
+		const id = "example:surface" as PluginId;
+		const trigger = "example:surface/note-taken";
+		const start = async (rules?: TestRule[]) =>
+			createTestHost({
+				database: databaseFromEnv((await database).env),
+				plugins: [surface],
+				...(rules === undefined ? {} : { rules }),
+			});
+		const take = (host: TestHost) =>
+			(
+				host.exportsOf(id) as {
+					noteTaken(
+						protocol: string,
+						note: string,
+						text: string,
+					): Promise<void>;
+				}
+			).noteTaken("p", "n1", "Bring the keys");
+		const host = await start([
+			{ id: "any", trigger },
+			{ id: "keys", trigger, config: { word: "keys" } },
+			{ id: "cake", trigger, config: { word: "cake" } },
+		]);
+		try {
+			await take(host);
+			expect(host.ruleStarts.map((entry) => entry.rule)).toEqual([
+				"any",
+				"keys",
+			]);
+		} finally {
+			await host.close();
+		}
+		const without = await start();
+		try {
+			await take(without);
+			expect(without.ruleStarts).toEqual([]);
+		} finally {
+			await without.close();
 		}
 	});
 });

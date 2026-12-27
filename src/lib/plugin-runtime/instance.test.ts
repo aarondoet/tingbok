@@ -24,6 +24,8 @@ vi.mock("../server/audit/core.ts", () => ({
 	auditHookFailed: vi.fn(async () => undefined),
 }));
 vi.mock("../server/db/index.ts", () => ({ db: () => "the-pool" }));
+const publish = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock("../server/bus/index.ts", () => ({ bus: () => ({ publish }) }));
 vi.mock("../server/startup.ts", () => ({ config: () => ({}) }));
 vi.mock("./db.ts", () => ({
 	pluginDb: () => ({
@@ -58,6 +60,7 @@ describe("the events of the engine", () => {
 		const tx = { execute } as never;
 		await hookEngine.run(point as never, { n: 1 }, { tx });
 		expect(execute).toHaveBeenCalledTimes(1);
+		expect(publish).toHaveBeenCalledExactlyOnceWith(tx, "plugin-events", "");
 		expect(emit).not.toHaveBeenCalled();
 		await hookEngine.run(
 			"user.created",

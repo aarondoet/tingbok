@@ -31,7 +31,7 @@ A plugin keeps its own tables. Without a boundary it could read core's data (use
 - A deployment that enables plugins needs a migrating login with `CREATEROLE`. The README says so. The login is the one that creates the schemas, so the app login needs nothing new when a separate migrating login is used.
 - A change of `DB_USER` after plugins were provisioned leaves the new app login without the relay's grants on their outboxes, because grants are made at provisioning. The upgrade path re-provisions a plugin, which re-applies them; an operator changing the app login re-enables the plugins.
 - A plugin's role password is derived from `SETTINGS_ENCRYPTION_KEY`. Rotating that key changes the passwords; the next provisioning sets them again, so a rotation must be followed by re-enabling the plugins.
-- The relay has a delay of up to one minute. Plugins cannot enqueue jobs themselves, since they have no grant on the queue's schema.
+- The relay has a delay of up to one minute. (Since B19 the transaction that records an event also signals the instances over the bus, and the relay runs at once; the schedule every minute remains for a lost signal.) Plugins cannot enqueue jobs themselves, since they have no grant on the queue's schema.
 - Dropping a role in use by another instance's pool is allowed by PostgreSQL. The role has no privileges once its schema is gone, so the pool's remaining connections can run nothing, and they end at their idle timeout.
 - Everything here is provisioned by the migrating login, not by the request path, so the serving login never runs DDL.
 - The plugin runtime wires these functions to the enable action (P3-9) and to `ctx.db` and `ctx.events.emit` (P3-7). Until then nothing calls them outside tests.

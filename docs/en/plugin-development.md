@@ -258,7 +258,7 @@ ctx.hooks.before("protocol.create", (_payload, context) => {
 
 **Nobody is locked out by a mistake.** At `auth.login` and `plugin.disable` only a `HookAbort` refuses. A `before` handler that fails there in another way, or takes too long, is logged and skipped.
 
-**Other plugins' events.** A plugin observes an event another plugin emits with `ctx.hooks.after("<ns>:<name>/<event>", handler)`, through the same outbox delivery. It may observe its own events and those of the plugins it declares as dependencies (required, optional or recommended); any other event is refused when the plugin starts. The producer types its payload by augmenting `PluginEvents`.
+**Other plugins' events.** A plugin observes an event another plugin emits with `ctx.hooks.after("<ns>:<name>/<event>", handler)`, through the same outbox delivery. It may observe its own events and those of the plugins it declares as dependencies (required, optional or recommended); any other event is refused when the plugin starts. The producer types its payload by augmenting `PluginEvents`. An event usually arrives a few seconds after the transaction that emitted it; when the instances' connection to each other is down, it takes up to a minute.
 
 ## Whose rights your code has
 
@@ -334,6 +334,58 @@ await ctx.protocols.edit({
 **Creating once.** Give `create` an `originKey` when a hook, a job or an import may run twice. The second call returns the first protocol with `created: false`. All plugins share these keys, so start yours with your plugin's id.
 
 **Publishing takes seconds**, because it renders the PDFs. Do it in a job, never in a hook that runs in a transaction.
+
+## Rules of meeting types
+
+People who manage a meeting type set up [rules](meeting-types.md#rules): what a rule waits for, a delay, and what it then does. A plugin can add to both lists. The manifest declares each entry with a label and the Valibot schema of what a rule may choose about it; the rule editor builds the fields from the schema.
+
+```ts
+// manifest.ts
+export const QUORUM_REACHED = "acme:quorum/reached";
+
+ruleTriggers: [
+	{
+		id: QUORUM_REACHED,
+		label: m.trigger_reached,
+		config: v.object({
+			least: v.pipe(v.optional(v.number(), 10), v.title("trigger_least")),
+		}),
+	},
+],
+ruleActions: [
+	{ id: "acme:quorum/announce", label: m.action_announce, config: v.object({}) },
+],
+```
+
+**Triggers.** Report each occasion with `ctx.rules.fire`. It starts the enabled rules of the protocol's meeting type that wait for the trigger, each after its own delay.
+
+```ts
+ctx.hooks.after("acme:quorum/counted", ({ protocolId, count }) =>
+	ctx.rules.fire({
+		trigger: QUORUM_REACHED,
+		protocolId,
+		key: "reached",
+		matches: ({ least }) => count >= (least as number),
+	}),
+);
+```
+
+- `key` names the occasion within the protocol. A rule starts once per key, so a repeated report does nothing. Use the ID of what happened, or a fixed word for something that happens once.
+- `matches` gets the config of each waiting rule, with the schema's defaults, and decides whether the occasion is one for it. Without it every waiting rule starts.
+- A rule does what the people who manage the meeting type chose, so it runs whatever the rights are of whoever your code acts for. Only report what really happened.
+- `fire` has a transaction of its own. Call it from the handler of an event that you emit with your change, as above: the handler runs only when the change is stored, and again when the call fails.
+- A rule that is added or switched on later does not start for earlier occasions.
+
+**Actions.** The host hands a run to your plugin through the `rule.action` hook, at least once. Check `actionId`, because the hook brings the actions of every plugin, and use `ruleRunId` as the key of what you write.
+
+```ts
+ctx.hooks.after("rule.action", async ({ actionId, protocolId, ruleRunId }) => {
+	if (actionId !== "acme:quorum/announce") return;
+	// …
+});
+```
+
+While your plugin is switched off, rules with one of its triggers or actions wait, and the editor shows them as inactive. In tests, `createTestHost({ rules: [{ id, trigger, config }] })` gives the rules, and `host.ruleStarts` lists what your plugin started.
 
 ## Protocols, access and other plugins
 

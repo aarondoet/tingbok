@@ -6,5 +6,7 @@
 	"tool": "Beispiel einfügen",
 	"starred": "Markiert",
 	"docs_note": "Eine Notiz des Oberflächenbeispiels.",
-	"note_of": "Notiz zu {$title}"
+	"note_of": "Notiz zu {$title}",
+	"trigger_note_taken": "Eine Notiz wird gemacht",
+	"trigger_word": "Nur bei Notizen mit diesem Wort"
 }

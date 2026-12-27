@@ -44,6 +44,7 @@ const silent = {
 
 let privateId = "";
 let openId = "";
+let ruledId = "";
 
 beforeAll(async () => {
 	await migrateDatabase(config.db);
@@ -51,15 +52,28 @@ beforeAll(async () => {
 	await startBus(config, { log: silent as never });
 	startPermissions(config);
 	await startPluginActivation();
-	const [open, closed] = await db()
+	const [open, closed, ruled] = await db()
 		.insert(meetingType)
 		.values([
 			{ name: "Open council", shortName: "Oc" },
 			{ name: "Private board", shortName: "Pb" },
+			{
+				name: "Ruled council",
+				shortName: "Rc",
+				rules: [
+					{
+						id: "r1",
+						enabled: true,
+						trigger: { kind: "example:gone/arrived", config: {} },
+						action: { id: "example:gone/greet", config: {} },
+					},
+				],
+			},
 		])
 		.returning({ id: meetingType.id, name: meetingType.name });
 	openId = open!.id;
 	privateId = closed!.id;
+	ruledId = ruled!.id;
 	await transaction((tx) =>
 		replaceAccessLists(
 			tx,
@@ -125,6 +139,9 @@ function loadFor(locals: object, id: string) {
 			languages: { tag: string; label: string }[];
 			instanceIndexing: string;
 			settings: { name: string };
+			rules: { kind: string; action: string }[];
+			ruleTriggers: unknown[];
+			ruleActions: unknown[];
 		}
 	>;
 }
@@ -196,6 +213,16 @@ describe("the meeting type settings page", () => {
 			tag: "en",
 			label: expect.any(String),
 		});
+	});
+
+	it("offers a type's own trigger and action beside core's, also when their plugin is off", async () => {
+		const data = await loadFor(admin, ruledId);
+		expect(data.rules).toMatchObject([
+			{ kind: "example:gone/arrived", action: "example:gone/greet" },
+		]);
+		const offered = JSON.stringify([data.ruleTriggers, data.ruleActions]);
+		expect(offered).toContain("example:gone/arrived");
+		expect(offered).toContain("example:gone/greet");
 	});
 
 	it("shows the administrator the group suggestions, and whether the type has protocols", async () => {

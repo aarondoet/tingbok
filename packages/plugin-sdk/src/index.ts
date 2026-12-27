@@ -28,6 +28,7 @@ export type * from "./plugin/datasets.ts";
 export type * from "./plugin/views.ts";
 export type * from "./plugin/protocol-writes.ts";
 export type * from "./plugin/attachments.ts";
+export type * from "./plugin/rules.ts";
 export {
 	PROTOCOL_ACCESS_RIGHTS,
 	ProtocolDraftError,
@@ -64,6 +65,7 @@ export type {
 	PluginDependencies,
 	PluginManifest,
 	RuleActionDef,
+	RuleTriggerDef,
 } from "./plugin/manifest.ts";
 export { LEVELS, ruleFitsScope } from "./plugin/permissions.ts";
 export {

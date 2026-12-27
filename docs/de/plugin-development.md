@@ -258,7 +258,7 @@ ctx.hooks.before("protocol.create", (_payload, context) => {
 
 **Ein Fehler sperrt niemanden aus.** Bei `auth.login` und `plugin.disable` lehnt nur ein `HookAbort` ab. Ein `before`-Handler, der dort anders scheitert oder zu lange braucht, wird protokolliert und übersprungen.
 
-**Ereignisse anderer Plugins.** Ein Plugin beobachtet das Ereignis eines anderen mit `ctx.hooks.after("<ns>:<name>/<event>", handler)`, über dieselbe Zustellung. Es darf seine eigenen Ereignisse beobachten und die der Plugins, die es als Abhängigkeit erklärt (vorgeschrieben, optional oder empfohlen); jedes andere wird beim Start abgelehnt. Wer das Ereignis auslöst, typisiert seine Nutzdaten, indem er `PluginEvents` erweitert.
+**Ereignisse anderer Plugins.** Ein Plugin beobachtet das Ereignis eines anderen mit `ctx.hooks.after("<ns>:<name>/<event>", handler)`, über dieselbe Zustellung. Es darf seine eigenen Ereignisse beobachten und die der Plugins, die es als Abhängigkeit erklärt (vorgeschrieben, optional oder empfohlen); jedes andere wird beim Start abgelehnt. Wer das Ereignis auslöst, typisiert seine Nutzdaten, indem er `PluginEvents` erweitert. Ein Ereignis kommt meist wenige Sekunden nach der Transaktion an, die es ausgelöst hat; ist die Verbindung der Instanzen untereinander gestört, dauert es bis zu einer Minute.
 
 ## Mit wessen Rechten dein Code läuft
 
@@ -334,6 +334,58 @@ await ctx.protocols.edit({
 **Nur einmal anlegen.** Gib `create` einen `originKey`, wenn ein Hook, ein Job oder ein Import zweimal laufen kann. Der zweite Aufruf gibt das erste Protokoll mit `created: false` zurück. Alle Plugins teilen sich diese Schlüssel, also beginne deine mit der ID deines Plugins.
 
 **Veröffentlichen dauert Sekunden**, weil dabei die PDFs entstehen. Mach es in einem Job, nie in einem Hook, der in einer Transaktion läuft.
+
+## Regeln von Sitzungsarten
+
+Wer eine Sitzungsart verwaltet, richtet [Regeln](meeting-types.md#regeln) ein: worauf eine Regel wartet, einen Abstand und was sie dann tut. Ein Plugin kann beide Listen ergänzen. Das Manifest erklärt jeden Eintrag mit einer Bezeichnung und dem Valibot-Schema dessen, was eine Regel dazu wählen darf; der Regeleditor baut die Felder aus dem Schema.
+
+```ts
+// manifest.ts
+export const QUORUM_REACHED = "acme:quorum/reached";
+
+ruleTriggers: [
+	{
+		id: QUORUM_REACHED,
+		label: m.trigger_reached,
+		config: v.object({
+			least: v.pipe(v.optional(v.number(), 10), v.title("trigger_least")),
+		}),
+	},
+],
+ruleActions: [
+	{ id: "acme:quorum/announce", label: m.action_announce, config: v.object({}) },
+],
+```
+
+**Auslöser.** Melde jeden Anlass mit `ctx.rules.fire`. Das startet die aktiven Regeln der Sitzungsart des Protokolls, die auf den Auslöser warten, jede nach ihrem eigenen Abstand.
+
+```ts
+ctx.hooks.after("acme:quorum/counted", ({ protocolId, count }) =>
+	ctx.rules.fire({
+		trigger: QUORUM_REACHED,
+		protocolId,
+		key: "reached",
+		matches: ({ least }) => count >= (least as number),
+	}),
+);
+```
+
+- `key` benennt den Anlass innerhalb des Protokolls. Eine Regel startet einmal je Schlüssel, eine wiederholte Meldung bewirkt also nichts. Nimm die ID dessen, was passiert ist, oder ein festes Wort für etwas, das nur einmal passiert.
+- `matches` bekommt die Einstellungen jeder wartenden Regel, mit den Vorgaben des Schemas, und entscheidet, ob der Anlass einer für sie ist. Ohne `matches` startet jede wartende Regel.
+- Eine Regel tut, was die Verwaltenden der Sitzungsart gewählt haben. Sie läuft deshalb unabhängig davon, welche Rechte die Person hat, für die dein Code gerade läuft. Melde nur, was wirklich passiert ist.
+- `fire` hat eine eigene Transaktion. Rufe es im Handler eines Ereignisses auf, das du mit deiner Änderung auslöst, wie oben: Der Handler läuft nur, wenn die Änderung gespeichert ist, und noch einmal, wenn der Aufruf scheitert.
+- Eine Regel, die später hinzukommt oder eingeschaltet wird, startet nicht für frühere Anlässe.
+
+**Aktionen.** Der Host übergibt einen Lauf über den Hook `rule.action` an dein Plugin, mindestens einmal. Prüfe `actionId`, denn der Hook bringt die Aktionen aller Plugins, und nimm `ruleRunId` als Schlüssel für das, was du schreibst.
+
+```ts
+ctx.hooks.after("rule.action", async ({ actionId, protocolId, ruleRunId }) => {
+	if (actionId !== "acme:quorum/announce") return;
+	// …
+});
+```
+
+Solange dein Plugin ausgeschaltet ist, warten Regeln mit einem seiner Auslöser oder einer seiner Aktionen, und der Editor zeigt sie als inaktiv. In Tests gibt `createTestHost({ rules: [{ id, trigger, config }] })` die Regeln vor, und `host.ruleStarts` nennt, was dein Plugin gestartet hat.
 
 ## Protokolle, Zugriff und andere Plugins
 

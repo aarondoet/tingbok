@@ -6,6 +6,7 @@ import {
 	provisionPlugin,
 	relayPluginEvents,
 } from "#lib/plugin-runtime/db.ts";
+import { recordPluginEvent } from "#lib/plugin-runtime/events.ts";
 import { hookEngine } from "#lib/plugin-runtime/instance.ts";
 import { config } from "#lib/server/startup.ts";
 import type { RequestHandler } from "./$types";
@@ -19,7 +20,7 @@ const observed: Record<string, unknown[]> = {};
 /**
  * Test-only. `?op=provision&id=…&folder=…` provisions a plugin (its schema, login and migrations) on
  * this instance. `?op=emit&id=…&name=…&n=…` writes events into the plugin's outbox through its own
- * pool, as a plugin does. `?op=relay` relays the pending events to the core outbox once.
+ * pool, as a plugin does; `?op=record` does so with the host's signal to the relay. `?op=relay` relays the pending events to the core outbox once.
  */
 async function handle(url: URL) {
 	const id = url.searchParams.get("id") as PluginId;
@@ -44,6 +45,17 @@ async function handle(url: URL) {
 				}
 			});
 			return json({ emitted: count, marker: MARKER });
+		}
+		case "record": {
+			// As the host does for a plugin's hook points and events: the relay is told in the same transaction.
+			const name = url.searchParams.get("name") ?? "";
+			const count = Number(url.searchParams.get("n") ?? "1");
+			await pluginDb(config(), id).transaction(async (tx) => {
+				for (let i = 0; i < count; i++) {
+					await recordPluginEvent(tx, { name, payload: { i } });
+				}
+			});
+			return json({ recorded: count, marker: MARKER });
 		}
 		case "observe": {
 			const name = url.searchParams.get("name") ?? "";

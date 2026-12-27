@@ -93,6 +93,7 @@ import { toPlainText } from "#lib/syntax/plain-text.ts";
 import { auth } from "../server/auth/index.ts";
 import { acting, userActor } from "./acting.ts";
 import { actionActorOf } from "./actions.ts";
+import { startPluginRelay } from "./events.ts";
 import {
 	activePluginIds,
 	hookEngine,
@@ -123,6 +124,9 @@ import { instancePublishDeps } from "../server/protocols/publish-instance.ts";
 import { instanceDatasets } from "../server/export/index.ts";
 import { pluginSeo } from "../server/seo/plugin.ts";
 import { instanceNoindex, seoSettings } from "../server/seo/index.ts";
+import { recordOccasion } from "../server/rules/engine.ts";
+import { instanceRulesDeps } from "../server/rules/instance.ts";
+import { pluginRules } from "./rules.ts";
 import { settingsStore } from "./settings-instance.ts";
 import { PluginRegistry, registryWarnings } from "@tingbok/plugin-sdk/runtime";
 import {
@@ -230,6 +234,7 @@ export async function startPluginActivation(): Promise<Activation> {
 	const refresh = () => refreshInBackground(activation, logger);
 	bus().subscribe("plugin", refresh);
 	bus().onResync(refresh);
+	startPluginRelay();
 	return activation.refresh();
 }
 
@@ -562,6 +567,9 @@ function contextFor(
 		users: userDirectory(),
 		timeZone: zoneForPlugin,
 		attachments: livePluginAttachments(entry),
+		rules: pluginRules(entry.manifest, (occasion) =>
+			recordOccasion(instanceRulesDeps(), occasion),
+		),
 		storage: pluginFileStorage(id, livePluginFileDeps),
 		rateLimit: pluginRateLimit(id),
 		cache: pluginCache(id),

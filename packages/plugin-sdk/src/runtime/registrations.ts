@@ -16,7 +16,6 @@ import type {
 	RouteContext,
 	SitemapSource,
 } from "../index.ts";
-import { sql } from "drizzle-orm";
 import * as v from "valibot";
 import type { GenericSchema } from "valibot";
 import { Temporal } from "../time/index.ts";
@@ -39,7 +38,6 @@ export type AvailabilityPredicate = (
 	actor: AvailabilityActor,
 ) => boolean | Promise<boolean>;
 import { OUTBOX_NAME_PATTERN } from "./outbox.ts";
-import { OUTBOX_TABLE, pluginSchemaName } from "./database.ts";
 
 export class RegistrationError extends Error {}
 
@@ -127,6 +125,11 @@ const SITEMAP_SOURCE_ID = /^[a-z0-9][a-z0-9-]*$/;
 export type RegistrationDeps = {
 	/** Whether the plugin is enabled and set up on this instance (the plugin registry decides). */
 	isActive(plugin: PluginId): boolean;
+	/** Records an event the plugin emits, in the plugin's transaction. */
+	recordEvent(
+		tx: PluginDb,
+		event: { name: string; payload: unknown },
+	): Promise<unknown>;
 	/** Subscribes the webhook subsystem to an event name, so webhooks receive the plugin's events. */
 	subscribeEvent(eventName: string): void;
 	/** Runs a job's handler at system level (`acting.ts`). */
@@ -572,14 +575,10 @@ export function createRegistrations(deps: RegistrationDeps): Registrations {
 					}
 					events.add(full);
 					deps.subscribeEvent(full);
-					const schemaName = pluginSchemaName(plugin);
 					return {
 						async emit(tx: PluginDb, payload) {
 							const parsed = v.parse(schema, payload);
-							// raw-sql: writes the plugin's own _outbox, a host-managed table that Drizzle does not know; the name check is the table's.
-							await tx.execute(
-								sql`INSERT INTO ${sql.identifier(schemaName)}.${sql.identifier(OUTBOX_TABLE)} (name, payload) VALUES (${full}, ${JSON.stringify(parsed)}::text::jsonb)`,
-							);
+							await deps.recordEvent(tx, { name: full, payload: parsed });
 						},
 					};
 				},

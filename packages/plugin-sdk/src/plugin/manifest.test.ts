@@ -232,36 +232,42 @@ describe("manifest validation", () => {
 		]);
 	});
 
-	it("checks rule actions: the namespace, labels, schemas and duplicates", () => {
-		const action = (patch: Record<string, unknown> = {}) => ({
-			id: "myorg:budget/approve",
-			label: label("approve"),
-			config: v.object({}),
-			...patch,
-		});
-		expect(
-			codes({
-				...base(),
-				ruleActions: [
-					action({ id: "other/approve" }),
-					action({ id: "myorg:budget/Bad" }),
-					action({ id: "myorg:budget/b", label: "not a message" }),
-					action({ id: "myorg:budget/c", config: { kind: "validation" } }),
-					action({ id: "myorg:budget/d" }),
-					action({ id: "myorg:budget/d" }),
-				],
-			} as unknown as PluginManifest),
-		).toEqual([
-			["invalid-rule-action", "ruleActions[0].id"],
-			["invalid-rule-action", "ruleActions[1].id"],
-			["invalid-field", "ruleActions[2].label"],
-			["invalid-field", "ruleActions[3].config"],
-			["duplicate", "ruleActions[5].id"],
-		]);
-		expect(
-			codes({ ...base(), ruleActions: [action()] } as PluginManifest),
-		).toEqual([]);
-	});
+	it.each([
+		["ruleActions", "invalid-rule-action"],
+		["ruleTriggers", "invalid-rule-trigger"],
+	])(
+		"checks %s: the namespace, labels, schemas and duplicates",
+		(field, code) => {
+			const part = (patch: Record<string, unknown> = {}) => ({
+				id: "myorg:budget/approve",
+				label: label("approve"),
+				config: v.object({}),
+				...patch,
+			});
+			expect(
+				codes({
+					...base(),
+					[field]: [
+						part({ id: "other/approve" }),
+						part({ id: "myorg:budget/Bad" }),
+						part({ id: "myorg:budget/b", label: "not a message" }),
+						part({ id: "myorg:budget/c", config: { kind: "validation" } }),
+						part({ id: "myorg:budget/d" }),
+						part({ id: "myorg:budget/d" }),
+					],
+				} as unknown as PluginManifest),
+			).toEqual([
+				[code, `${field}[0].id`],
+				[code, `${field}[1].id`],
+				["invalid-field", `${field}[2].label`],
+				["invalid-field", `${field}[3].config`],
+				["duplicate", `${field}[5].id`],
+			]);
+			expect(codes({ ...base(), [field]: [part()] } as PluginManifest)).toEqual(
+				[],
+			);
+		},
+	);
 });
 
 describe("definePlugin", () => {

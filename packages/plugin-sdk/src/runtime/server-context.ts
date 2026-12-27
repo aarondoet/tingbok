@@ -10,6 +10,7 @@ import { sql } from "drizzle-orm";
 import { AUDIT_TABLE, pluginSchemaName } from "./database.ts";
 import type { PluginAccess, PluginExports } from "../plugin/exports.ts";
 import type { Attachments } from "../plugin/attachments.ts";
+import type { Rules } from "../plugin/rules.ts";
 import type { PluginId } from "../plugin/id.ts";
 import type {
 	ProtocolReader,
@@ -156,6 +157,8 @@ export type ContextServices = {
 	protocols?: ProtocolReader;
 	/** The files of protocols (`ctx.attachments`); unavailable when the host does not provide them. */
 	attachments?: Attachments;
+	/** The rules of meeting types (`ctx.rules`); unavailable when the host does not provide them. */
+	rules?: Rules;
 	/** The plugin's own files (`ctx.storage`); unavailable when the host does not provide them. */
 	storage?: ServerContext["storage"];
 	/** The database-backed rate limit (`ctx.rateLimit`); unavailable when the host does not provide one. */
@@ -255,6 +258,7 @@ export function buildServerContext(services: ContextServices): ServerContext {
 		attachments:
 			services.attachments ??
 			unavailable("attachments", Object.keys(ATTACHMENT_METHODS)),
+		rules: services.rules ?? unavailable("rules", ["fire"]),
 		text: services.text ?? unavailable("text", ["toPlainText"]),
 		identity: {
 			assign: (handler: IdentityAssign) =>

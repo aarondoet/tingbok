@@ -90,6 +90,20 @@ describe("setupRegistrations", () => {
 		});
 	});
 
+	it("accepts an event that setup emits (nobody hears it while the API is read)", async () => {
+		const entry: SetupEntry = {
+			actions: {},
+			async setup(ctx) {
+				const started = ctx.events.define("started", v.object({}));
+				await started.emit(undefined as never, {});
+			},
+		};
+		await expect(setupRegistrations(ID, "1.0.0", entry)).resolves.toEqual({
+			actions: {},
+			events: ["started"],
+		});
+	});
+
 	it("lets setup act for somebody else, as it can in the app", async () => {
 		const seen: unknown[] = [];
 		const entry: SetupEntry = {
@@ -455,6 +469,7 @@ describe("generateApiSnapshot", () => {
 			slots: {},
 			components: {},
 			ruleActions: {},
+			ruleTriggers: {},
 			syntax: {},
 			settings: {},
 		});
@@ -477,28 +492,31 @@ describe("generateApiSnapshot", () => {
 		});
 	});
 
-	it("records rule actions by id, with their config schema and without their labels", async () => {
-		const { program } = programOf({ "none.ts": "export default {};" });
-		const snapshot = await generateApiSnapshot({
-			manifest: {
-				id: ID,
-				version: "0.1.0",
-				ruleActions: [
-					{
-						id: `${ID}/notify`,
-						label: message,
-						config: v.object({ days: v.number() }),
-					},
-				],
-			} as unknown as PluginManifest,
-			program,
-		});
-		expect(snapshot.api.ruleActions).toEqual({
-			[`${ID}/notify`]: {
-				config: { schema: "object", entries: { days: { schema: "number" } } },
-			},
-		});
-	});
+	it.each(["ruleActions", "ruleTriggers"] as const)(
+		"records the %s by id, with their config schema and without their labels",
+		async (part) => {
+			const { program } = programOf({ "none.ts": "export default {};" });
+			const snapshot = await generateApiSnapshot({
+				manifest: {
+					id: ID,
+					version: "0.1.0",
+					[part]: [
+						{
+							id: `${ID}/notify`,
+							label: message,
+							config: v.object({ days: v.number() }),
+						},
+					],
+				} as unknown as PluginManifest,
+				program,
+			});
+			expect(snapshot.api[part]).toEqual({
+				[`${ID}/notify`]: {
+					config: { schema: "object", entries: { days: { schema: "number" } } },
+				},
+			});
+		},
+	);
 });
 
 describe("deprecated manifest parts", () => {

@@ -17,6 +17,7 @@ const OTHER = "builtin:other" as PluginId;
 function setup(active: readonly PluginId[] = [TODOS, OTHER]) {
 	const deps = {
 		isActive: vi.fn((plugin: PluginId) => active.includes(plugin)),
+		recordEvent: vi.fn(async () => undefined),
 		subscribeEvent: vi.fn(),
 		asSystem: <T>(fn: () => T) => fn(),
 		enqueue: vi.fn(async () => "job-id"),
@@ -194,6 +195,7 @@ describe("declared actions", () => {
 	it("refuses an action its server entry does not declare, and names the ones setup left out", () => {
 		const registrations = createRegistrations({
 			isActive: () => true,
+			recordEvent: async () => undefined,
 			subscribeEvent: vi.fn(),
 			asSystem: <T>(fn: () => T) => fn(),
 			enqueue: vi.fn(async () => null),
@@ -216,6 +218,7 @@ describe("declared actions", () => {
 	it("refuses an action that names both a protocol and a meeting type", () => {
 		const registrations = createRegistrations({
 			isActive: () => true,
+			recordEvent: async () => undefined,
 			subscribeEvent: vi.fn(),
 			asSystem: <T>(fn: () => T) => fn(),
 			enqueue: vi.fn(async () => null),
@@ -239,13 +242,14 @@ describe("events", () => {
 		const schema = v.object({ id: v.string() });
 		const handle = todos.events.define("task-done", schema);
 		expect(deps.subscribeEvent).toHaveBeenCalledWith("builtin:todos/task-done");
-		const execute = vi.fn(async () => []);
-		await handle.emit({ execute } as never, { id: "t1" });
-		expect(execute).toHaveBeenCalledTimes(1);
-		await expect(
-			handle.emit({ execute } as never, { id: 1 } as never),
-		).rejects.toThrow();
-		expect(execute).toHaveBeenCalledTimes(1);
+		const tx = {} as never;
+		await handle.emit(tx, { id: "t1" });
+		expect(deps.recordEvent).toHaveBeenCalledExactlyOnceWith(tx, {
+			name: "builtin:todos/task-done",
+			payload: { id: "t1" },
+		});
+		await expect(handle.emit(tx, { id: 1 } as never)).rejects.toThrow();
+		expect(deps.recordEvent).toHaveBeenCalledOnce();
 	});
 
 	it("refuses an invalid name and a second definition of the same event", () => {
