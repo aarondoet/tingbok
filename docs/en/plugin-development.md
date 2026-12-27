@@ -432,7 +432,7 @@ While your plugin is switched off, rules with one of its triggers or actions wai
 - `builtin:people` also shows whether a person or group wants reminders (`reminders`).
 - `builtin:mail` sends mail with `sendMail`, when `isConfigured()` says that mail is set up. A handler of `builtin:mail/mail.before-queue` sees each new mail with the plugin that sends it, and changes its recipients, copies, answer address, text and files, or refuses it. `registerTransport` adds a way to send mail and `registerRecipientType` a kind of recipients, see below.
 - `builtin:printer` prints a protocol or a block (`printDocument`) or any PDF of yours (`printPdf`), for whoever your code acts for or, as the system, for nobody; `jobStatus` says where the job stands. A handler of `builtin:printer/job.before-queue` sees each new job with the plugin that prints it, and changes its name, options and document or refuses it. The events `builtin:printer/job.completed` and `job.failed` report its end. `registerTransport` adds a way to reach printers, see below.
-- `tingbok:online-meetings` (an official plugin that is installed separately) says with `roomOf` when the room of a meeting is open for whoever your code acts for. The event `tingbok:online-meetings/meeting.joined` reports each person who was sent into a room. `registerProvider` adds a video service, see below.
+- Official plugins, which are installed separately, describe in their own guides what they offer to other plugins.
 
 ### A field on people
 
@@ -514,27 +514,6 @@ ctx.plugins.get("builtin:printer")?.registerTransport({
 - `status` is asked every 30 seconds, for a day at most. A service that cannot be asked answers `completed` in `send`, once it has taken over the job.
 - People see the reasons in their job list, so leave secrets out of them.
 - While your plugin is off, its printers are not offered, and waiting jobs are tried again and then fail. They never go to another printer.
-
-### A video service
-
-`tingbok:online-meetings` runs meetings on Jitsi and BigBlueButton. For any other service, register a provider in your setup, and again when that plugin is enabled later:
-
-```ts
-ctx.plugins.get("tingbok:online-meetings")?.registerProvider({
-	id: "rooms",
-	label: m.service_name,
-	isReady: async (typeId) => (await accountOf(typeId)) !== undefined,
-	open: async (room) => createRoom(room.id, room.name),
-	joinUrl: async (room, person) => linkFor(room.id, person.name, person.moderator),
-});
-```
-
-- An admin chooses the service for each meeting type. What yours needs to know about a type is in your plugin's own settings; `isReady` says whether they are complete. It is asked for every meeting in a list, so answer from your own data and never wait for another server. Without it, the service can always be used.
-- `open` runs when somebody joins, once for everybody who joins within a few seconds. It runs with the rights of a visitor: use `ctx.asSystem` to read or store more. Leave it out when rooms open by themselves.
-- `joinUrl` runs for the person who joins, and returns the link into the room.
-- When either of them throws, people are asked to try again and the log shows the message of the error, so leave secrets out of it.
-- `room.id`, `room.name`, `person.id` and `person.name` are meant for the service. `room.protocolId`, `room.typeId` and `person.userId` are for looking something up in Tingbok: do not send them.
-- While your plugin is off, the meetings that use it have no room. They never move to another service.
 
 ### Letting others add to your plugin
 
