@@ -344,6 +344,7 @@ await ctx.protocols.edit({
 - Only the lines you changed are written, so the authorship of the others and the cursors of open editors stay.
 - The draft shows internal parts, also when the caller did not ask for them. Return nothing from them.
 - Items are named by their `anchor`, blocks by their `position`. Read `agenda` or `blocks()` again after a change that adds, moves or removes one.
+- `draft.replaceBlock(position, markdown)` puts text in the place of a block, and an empty text takes it away.
 - `draft.ids` lists the IDs in the text: those of blocks and task lines (`M-12`, `T-4`) and those in references (`[[M-12]]`). `draft.renameIds({ "M-12": "M-40" })` changes an item and every reference to it in this text, and `null` takes an ID away.
 
 **A text from elsewhere**, such as an import, has IDs that name other items on this instance. Create the protocol first, ask `issueIds` for new ones in the namespace (`M` for `M-12`), and write the text with `renameIds` in the same `edit`.

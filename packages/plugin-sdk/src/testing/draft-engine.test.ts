@@ -292,3 +292,11 @@ votes: "5/1/2"
 `);
 	});
 });
+
+it("puts text in the place of a block", () => {
+	expect(
+		after("One\n\n```note\nRaise\n```\n\nTwo\n", (draft) =>
+			draft.replaceBlock(0, "A line.\n"),
+		),
+	).toBe("One\n\nA line.\n\nTwo\n");
+});

@@ -241,6 +241,22 @@ export function draftEngine(registry: SyntaxRegistry): DraftEngine {
 				},
 				registry,
 			),
+		withoutBlock: (text, position, markdown) =>
+			editedText(
+				text,
+				(tree) => {
+					const { block, path } = blocksOf(tree, text, registry)[position]!;
+					const above = path.slice(0, -1);
+					const { children } = (above.at(-1) ?? tree) as {
+						children: unknown[];
+					};
+					const nodes = parse(markdown, registry.parseOptions).children;
+					// They have the positions of their own text, so they are written canonically.
+					markRewritten([...above, ...nodes]);
+					children.splice(children.indexOf(block), 1, ...nodes);
+				},
+				registry,
+			),
 		ids: (text) =>
 			idsOf(parse(text, registry.parseOptions), text, registry).map(
 				({ id, kind }) => ({ id, kind }),

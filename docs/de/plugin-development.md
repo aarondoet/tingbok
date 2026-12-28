@@ -344,6 +344,7 @@ await ctx.protocols.edit({
 - Geschrieben werden nur die Zeilen, die du geändert hast. Die Urheberschaft der übrigen und die Cursor offener Editoren bleiben.
 - Der Entwurf zeigt interne Teile, auch wenn der Aufrufer nicht danach gefragt hat. Gib nichts daraus zurück.
 - Tagesordnungspunkte benennt ihr `anchor`, Blöcke ihre `position`. Lies `agenda` oder `blocks()` neu, nachdem du etwas hinzugefügt, verschoben oder entfernt hast.
+- `draft.replaceBlock(position, markdown)` setzt Text an die Stelle eines Blocks, und ein leerer Text entfernt ihn.
 - `draft.ids` listet die IDs im Text: die von Blöcken und Aufgabenzeilen (`M-12`, `T-4`) und die in Verweisen (`[[M-12]]`). `draft.renameIds({ "M-12": "M-40" })` ändert einen Eintrag und jeden Verweis darauf in diesem Text, und `null` entfernt eine ID.
 
 **Ein Text von anderswo**, etwa aus einem Import, hat IDs, die auf dieser Instanz andere Einträge benennen. Lege zuerst das Protokoll an, hole dir mit `issueIds` neue für den Namensraum (`M` bei `M-12`) und schreibe den Text im selben `edit` mit `renameIds`.

@@ -253,3 +253,51 @@ describe("the IDs of a draft", () => {
 		]);
 	});
 });
+
+describe("replacing a block of a draft", () => {
+	const text = [
+		"## One",
+		"",
+		"Before *it*.",
+		"",
+		"```motion",
+		"---",
+		"votes: 5/1/2",
+		"---",
+		"```",
+		"",
+		"````internal",
+		"First",
+		"",
+		"```motion",
+		"Secret",
+		"```",
+		"````",
+		"",
+		"## Two",
+		"",
+	].join("\n");
+
+	it("puts text in its place, also inside an internal part, and leaves the rest", () => {
+		expect(
+			after(text, (draft) => {
+				// The first motion, then the one inside the internal part.
+				draft.replaceBlock(2, "Now *text*.\n\n- [ ] And a task\n");
+				draft.replaceBlock(0, "");
+			}),
+		).toBe(
+			"## One\n\nBefore *it*.\n\n```internal\nFirst\n\nNow *text*.\n\n- [ ] And a task\n```\n\n## Two\n",
+		);
+	});
+
+	it("is refused for a block that is not there, and for text that changes the agenda", () => {
+		const draft = draftOf(text);
+		expect(() => draft.replaceBlock(3, "")).toThrow(
+			refusedWith("invalid-input"),
+		);
+		expect(() => draft.replaceBlock(0, "## Three")).toThrow(
+			refusedWith("append-changes-agenda"),
+		);
+		expect(draft.text).toBe(text);
+	});
+});

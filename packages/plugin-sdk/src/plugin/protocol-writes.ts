@@ -102,6 +102,8 @@ export interface ProtocolDraft {
 			readonly body?: string;
 		},
 	): void;
+	/** Puts Markdown in the place of a block, or takes the block away with an empty text. */
+	replaceBlock(position: number, markdown: string): void;
 	/**
 	 * The IDs that stand in the text, in order (an item before what it contains), each as often as it does, also
 	 * those inside internal parts. The IDs

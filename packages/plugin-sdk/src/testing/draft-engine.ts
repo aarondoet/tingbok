@@ -223,6 +223,12 @@ export const testDraftEngine: DraftEngine = {
 		);
 		return lines.join("\n");
 	},
+	withoutBlock(text, position, markdown) {
+		const { fence } = found(text)[position]!;
+		const lines = text.split("\n");
+		lines.splice(fence.open, fence.close - fence.open + 1, markdown.trimEnd());
+		return lines.join("\n");
+	},
 	ids: (text) => Array.from(text.matchAll(IDS), ([match]) => draftIdOf(match)),
 	withIds: (text, names) =>
 		text
