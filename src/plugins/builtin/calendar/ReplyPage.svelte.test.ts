@@ -5,6 +5,7 @@ import { forEachPointer } from "../../../../tests/helpers/pointer.ts";
 import { setContextProvider } from "../../../lib/i18n/runtime.ts";
 import client from "./client.ts";
 import ReplyPage from "./ReplyPage.svelte";
+import { without } from "./payload.ts";
 import type { InvitationPageData } from "./types.ts";
 
 vi.mock("./i18n.gen.js", async () => {
@@ -19,6 +20,7 @@ beforeEach(() =>
 afterEach(() => setContextProvider(() => undefined));
 
 const OPEN: InvitationPageData = {
+	differing: [],
 	state: "open",
 	title: "Dinner",
 	when: "1 February 2027, 18:00 (Europe/Berlin)",
@@ -107,6 +109,24 @@ describe("the page of an invitation's link", () => {
 			.toBeChecked();
 	});
 
+	it("says how a series repeats, and which of its dates differ", async () => {
+		const screen = await mount(
+			{ token: "t-1" },
+			{
+				...OPEN,
+				repeats: "Every week on Monday",
+				differing: ["8 February 2027: does not take place"],
+			},
+		);
+		await expect
+			.element(screen.getByText("Repeats: Every week on Monday"))
+			.toBeVisible();
+		await expect
+			.element(screen.getByText("8 February 2027: does not take place"))
+			.toBeVisible();
+		await expectNoAxeViolationsInBothThemes(screen.container);
+	});
+
 	it("chooses nothing for somebody who has not answered", async () => {
 		const screen = await mount({ token: "t-1" }, OPEN);
 		for (const name of ["Accept", "Maybe", "Decline"]) {
@@ -117,7 +137,9 @@ describe("the page of an invitation's link", () => {
 	});
 
 	it("takes no answer for an event that is over", async () => {
-		const screen = await mount({ token: "t-1" }, { ...OPEN, state: "over" });
+		// A series without a date to come has no next one.
+		const ended = without(OPEN, "when");
+		const screen = await mount({ token: "t-1" }, { ...ended, state: "over" });
 		await expect
 			.element(screen.getByText(/This event is over or was cancelled/))
 			.toBeVisible();

@@ -43,7 +43,20 @@
 			<Alert kind="success">{m.reply_saved()}</Alert>
 		{/if}
 		<div class="flex flex-col gap-1">
-			<P>{invitation.when}</P>
+			{#if invitation.when !== undefined}
+				<P>{invitation.when}</P>
+			{/if}
+			{#if invitation.repeats !== undefined}
+				<P>{m.series_repeats({ text: invitation.repeats })}</P>
+			{/if}
+			{#if invitation.differing.length > 0}
+				<P>{m.series_exceptions()}</P>
+				<ul class="list-disc pl-5 text-sm">
+					{#each invitation.differing as line (line)}
+						<li>{line}</li>
+					{/each}
+				</ul>
+			{/if}
 			{#if invitation.location !== undefined}
 				<P>{m.mail_where({ location: invitation.location })}</P>
 			{/if}
