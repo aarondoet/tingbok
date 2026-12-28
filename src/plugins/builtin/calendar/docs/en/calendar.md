@@ -34,6 +34,18 @@ Under **What you receive** you see each kind of event the app can send, such as 
 
 The dashboard shows **My upcoming**: your events for the next 14 days, from the calendars you chose to show. Recurring events appear on each date they happen, and an event that someone changed in a calendar app is marked *Changed in the calendar*. The app fetches changes from the calendar servers at most every five minutes, when a calendar's copy is older than that and someone opens the list. A calendar server that cannot be reached leaves its last copy in place. Events of a shared calendar that is shown appear for every signed-in person.
 
+## Invitations
+
+When you create an event, you can invite people: choose **People and groups** from the people directory, and type **Mail addresses** of others, one per line, with a name if you like. A group stands for the members it has at that moment. Everybody gets a mail with the event as a calendar file and links to accept, decline or answer maybe. Nobody needs an account to answer: the link opens a page that shows the event, and the answer counts once it is sent there. Everybody can change their answer until the event is over.
+
+Attendees see each other's names and answers, never the mail addresses. Somebody invited by address without a name is shown as *Guest*. A person without a mail address gets no mail.
+
+The page **Events** in the navigation lists your open invitations, which you can answer there, and the coming events you created, with the answers so far. If you have an account and a calendar that receives events, an event that invites you is also written there, unless you decline. The kind **Events you are invited to** under **What you receive** switches this off.
+
+Another date, time, place or title is sent to everybody as a change, and a cancelled event as a cancellation. After a change of the date or time everybody is asked again. The buttons that some mail programs show for an invitation do not reach the app; use the links.
+
+Invitations need mail to be set up. Until it is, nobody gets one, but the page **Events** shows them. You can create 20 events an hour that invite people by address.
+
 ## The Upcoming block
 
 A protocol shows the events of shared calendars with a block whose fence name is `upcoming` (or `calendar`). Its front matter sets the window and the calendars:
@@ -90,12 +102,13 @@ Plugins write events through the exports of `builtin:calendar`:
 
 - `registerSourceKind` declares a kind of event (with its label and whether it is on by default) for people to choose. Call it in `ctx.plugins.extend`, so that every instance knows the kind.
 - `upsertEvent` writes an event with a stable source key, its title, its start and end as wall-clock dates and times, a location, a description, a status, reminders, and its audience: users, groups, everyone, or the shared calendar. The shared calendar is that of the meeting type the event's context names, or of the type of the protocol it names. Writing the same event again updates it. When another plugin refuses the event, it is removed, and `refused` holds the reason.
-- `removeEvent` removes an event by its source key.
+- `attendees` of an event are people by their `personId` or others by their `address`, with a `name` if you like. Leaving somebody out of the next `upsertEvent` takes them off the list and tells them. `attendeesOf` lists them with their answers, and the event `builtin:calendar/attendee.replied` reports each new answer. Without an `audience` only the attendees receive the event.
+- `removeEvent` removes an event by its source key. Its attendees are told that it is cancelled, unless you pass `{ notify: false }`.
 - `registerProvider` adds a calendar service beside CalDAV. The plugin guide describes it under "A calendar service".
-- `createEvent` creates a single event in one calendar, for whoever your code acts for: a user needs the right to create events and a calendar they may write to; at system level it is any calendar that receives events. The app does not change or remove the event afterwards.
+- `createEvent` creates a single event in one calendar, for whoever your code acts for: a user needs the right to create events and a calendar they may write to; at system level it is any calendar that receives events. It can have `attendees` too. The answer holds the event's key, for `attendeesOf`.
 
 A reminder is a number of minutes before the start (`reminders: [{ minutesBefore: 30 }]`, up to four weeks). The calendar app of whoever receives the event shows it; an all-day event starts at midnight. Many calendar apps ignore the reminders of a subscribed feed.
 
-A handler of `builtin:calendar/event.before-write` sees each event before it is written, with the plugin that writes it: those of `upsertEvent` and `createEvent`, and those somebody types into the calendar's form. It changes the title, times, details, reminders and, for `upsertEvent`, the audience, or refuses the event with a reason. An event that is already written passes it again only when its plugin writes it again.
+A handler of `builtin:calendar/event.before-write` sees each event before it is written, with the plugin that writes it: those of `upsertEvent` and `createEvent`, and those somebody types into the calendar's form. It changes the title, times, details, reminders, attendees and, for `upsertEvent`, the audience, or refuses the event with a reason. An event that is already written passes it again only when its plugin writes it again.
 
 The `CalendarPicker` component lets a plugin offer a calendar choice; the `EventForm`, `EventList` and `CalendarBadge` components show events and create them. These components need the Calendar plugin; without it, the plugin that uses them should hide them.

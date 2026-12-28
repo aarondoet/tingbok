@@ -1,0 +1,242 @@
+{
+	"permission_reply": {
+		"message": "Answer invitations",
+		"description": "Label of the permission to answer an invitation through the link in its mail. Everybody has it."
+	},
+	"kind_invitations": {
+		"message": "Events you are invited to",
+		"description": "Name of the kind of events that others created and that invite the user, in the calendar settings."
+	},
+	"attendee_guest": {
+		"message": "Guest",
+		"description": "Shown instead of a name for an attendee who was invited by mail address without a name."
+	},
+	"error_attendee_unknown": {
+		"message": "One of the people is not known.",
+		"description": "Error: an invited person is not in the people directory, or the user may not see them."
+	},
+	"error_attendee_address": {
+		"message": "One of the mail addresses is not valid.",
+		"description": "Error: an address among the invited people is not a mail address."
+	},
+	"error_too_many_attendees": {
+		"message": "An event can invite at most 1000 people.",
+		"description": "Error: the list of attendees is too long."
+	},
+	"error_too_many_invitations": {
+		"message": "You invited people by address too often. Try again in an hour.",
+		"description": "Error: the hourly limit of events with outside addresses is reached."
+	},
+	"error_invitation_over": {
+		"message": "This invitation can no longer be answered.",
+		"description": "Error: the event took place, was cancelled or no longer invites the user."
+	},
+	"form_attendees": {
+		"message": "Who is invited",
+		"description": "Heading of the attendee fields of the event form."
+	},
+	"form_attendees_hint": {
+		"message": "Everybody gets a mail with links to answer. Attendees see each other's names, never the addresses.",
+		"description": "Explains below the heading of the attendee fields what happens to the invited people."
+	},
+	"form_people": {
+		"message": "People and groups (optional)",
+		"description": "Label of the field that chooses people and people groups to invite."
+	},
+	"form_addresses": {
+		"message": "Mail addresses (optional)",
+		"description": "Label of the field for the addresses of people who are not in the directory."
+	},
+	"form_addresses_hint": {
+		"message": "One per line, with or without a name: Anna Example <anna@example.org>",
+		"description": "Hint below the field for mail addresses; the angle brackets are part of the format."
+	},
+	"form_addresses_wrong": {
+		"message": "This line is not a mail address: {$line}",
+		"description": "Error below the field for mail addresses; {$line} is the line that cannot be read."
+	},
+	"nav_events": {
+		"message": "Events",
+		"description": "Name of the page with the user's invitations and own events, in the navigation."
+	},
+	"events_page_title": {
+		"message": "Events",
+		"description": "Title of the page with the user's invitations and own events."
+	},
+	"events_invited": {
+		"message": "Invitations",
+		"description": "Heading of the list of events that invite the user."
+	},
+	"events_invited_none": {
+		"message": "No event invites you at the moment.",
+		"description": "Shown when the user has no open invitations."
+	},
+	"events_created": {
+		"message": "Your events",
+		"description": "Heading of the list of upcoming events the user created."
+	},
+	"events_created_none": {
+		"message": "You have created no upcoming events.",
+		"description": "Shown when the user created no event that is still to come."
+	},
+	"events_new": {
+		"message": "New event",
+		"description": "Heading of the form that creates an event."
+	},
+	"events_loading": {
+		"message": "Loading your events.",
+		"description": "Announced while the page of events loads."
+	},
+	"events_load_failed": {
+		"message": "The events could not be loaded.",
+		"description": "Shown when the page of events cannot load its lists."
+	},
+	"events_in_calendar": {
+		"message": "In the calendar {$calendar}",
+		"description": "Says in which calendar an event was created; {$calendar} is its name."
+	},
+	"events_calendar_gone": {
+		"message": "Its calendar is no longer connected.",
+		"description": "Shown for an event whose calendar was removed from the app."
+	},
+	"attendees_label": {
+		"message": "Attendees of {$title}",
+		"description": "Accessible name of the list of attendees; {$title} is the event."
+	},
+	"reply_accepted": {
+		"message": "Accepted",
+		"description": "The answer of an attendee who comes."
+	},
+	"reply_declined": {
+		"message": "Declined",
+		"description": "The answer of an attendee who does not come."
+	},
+	"reply_tentative": {
+		"message": "Maybe",
+		"description": "The answer of an attendee who does not know yet."
+	},
+	"reply_none": {
+		"message": "No answer yet",
+		"description": "Shown for an attendee who has not answered."
+	},
+	"reply_label": {
+		"message": "Your answer to {$title}",
+		"description": "Label of the choice between accepting, declining and maybe; {$title} is the event."
+	},
+	"reply_accept": {
+		"message": "Accept",
+		"description": "Choice: the user comes to the event."
+	},
+	"reply_decline": {
+		"message": "Decline",
+		"description": "Choice: the user does not come to the event."
+	},
+	"reply_maybe": {
+		"message": "Maybe",
+		"description": "Choice: the user does not know yet whether they come."
+	},
+	"reply_saved": {
+		"message": "Your answer was saved.",
+		"description": "Announced after an answer to an invitation was stored."
+	},
+	"reply_page_title": {
+		"message": "Invitation",
+		"description": "Title of the page that a link in an invitation mail opens."
+	},
+	"reply_page_for": {
+		"message": "For {$name}",
+		"description": "Says on the page of an invitation who is invited; {$name} is their name."
+	},
+	"reply_page_question": {
+		"message": "Do you attend?",
+		"description": "Label of the choice on the page of an invitation."
+	},
+	"reply_page_submit": {
+		"message": "Send answer",
+		"description": "Button that stores the answer to an invitation."
+	},
+	"reply_page_attendees": {
+		"message": "Who is invited",
+		"description": "Heading of the list of attendees on the page of an invitation."
+	},
+	"reply_page_over": {
+		"message": "This event is over or was cancelled, so it can no longer be answered.",
+		"description": "Shown on the page of an invitation that can no longer be answered."
+	},
+	"reply_page_gone": {
+		"message": "This link leads to no invitation. You may have been taken off the list.",
+		"description": "Shown when the link of an invitation is wrong or no longer valid."
+	},
+	"mail_subject_invitation": {
+		"message": "Invitation: {$title}",
+		"description": "Subject of the mail that invites somebody to an event; {$title} is the event."
+	},
+	"mail_subject_change": {
+		"message": "Changed: {$title}",
+		"description": "Subject of the mail about an event that changed; {$title} is the event."
+	},
+	"mail_subject_cancellation": {
+		"message": "Cancelled: {$title}",
+		"description": "Subject of the mail about an event that is cancelled, or no longer invites the reader; {$title} is the event."
+	},
+	"mail_intro_invitation": {
+		"message": "You are invited to this event:",
+		"description": "First line of the mail that invites somebody."
+	},
+	"mail_intro_change": {
+		"message": "This event has changed. If its time is another one, please answer again:",
+		"description": "First line of the mail about an event that changed."
+	},
+	"mail_intro_cancellation": {
+		"message": "This event is cancelled, or you are no longer invited:",
+		"description": "First line of the mail about an event that is cancelled or no longer invites the reader."
+	},
+	"mail_when": {
+		"message": "{$start :datetime} ({$zone})",
+		"description": "The start of an event; {$zone} is the name of its time zone, such as Europe/Berlin."
+	},
+	"mail_when_until": {
+		"message": "{$start :datetime} to {$end :datetime} ({$zone})",
+		"description": "The start and the end of an event; {$zone} is the name of its time zone."
+	},
+	"mail_where": {
+		"message": "Where: {$location}",
+		"description": "The place of an event in a mail."
+	},
+	"mail_attendees": {
+		"message": "Invited: {$names :list}",
+		"description": "The names of everybody an event invites, in a mail."
+	},
+	"mail_accept": {
+		"message": "Accept: {$link}",
+		"description": "Line of a mail with the link to accept an invitation."
+	},
+	"mail_tentative": {
+		"message": "Maybe: {$link}",
+		"description": "Line of a mail with the link to answer an invitation with maybe."
+	},
+	"mail_decline": {
+		"message": "Decline: {$link}",
+		"description": "Line of a mail with the link to decline an invitation."
+	},
+	"export_when": {
+		"message": "When",
+		"description": "Label of an event's date and time in the summary of a data export."
+	},
+	"export_location": {
+		"message": "Where",
+		"description": "Label of an event's place in the summary of a data export."
+	},
+	"export_url": {
+		"message": "Link",
+		"description": "Label of an event's web address in the summary of a data export."
+	},
+	"export_description": {
+		"message": "Description",
+		"description": "Label of an event's description in the summary of a data export."
+	},
+	"export_reply": {
+		"message": "Answer",
+		"description": "Label of the answer to an invitation in the summary of a data export."
+	}
+}

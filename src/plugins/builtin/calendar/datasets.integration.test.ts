@@ -13,7 +13,14 @@ import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import en from "./messages/english.ts";
 import manifest from "./manifest.ts";
 import { CALDAV } from "./providers.ts";
-import { account, calendar } from "./schema.ts";
+import {
+	account,
+	attendee,
+	calendar,
+	link,
+	sourceEvent,
+	task,
+} from "./schema.ts";
 import server from "./server.ts";
 
 vi.mock("./i18n.gen.js", () =>
@@ -140,5 +147,175 @@ it("names the service by its key, and the fields by their ids, while its plugin 
 		expect(record!.summary).toContain("rowing");
 	} finally {
 		await seeded.host.close();
+	}
+});
+
+const EVENTS = `${ID}/events`;
+const INVITATIONS = `${ID}/invitations`;
+const keyOf = (id: string) => `${ID}/event:${id}`;
+
+/** An event of u-1 that is over and one far ahead, one of u-2, and one of another plugin; each invites somebody. */
+async function eventSetup(): Promise<DatasetSeed> {
+	const { host } = await setup();
+	const db = host.db(ID);
+	await db.delete(task);
+	await db.delete(link);
+	await db.delete(sourceEvent);
+	const event = (
+		sourceKey: string,
+		createdBy: string | null,
+		payload: Record<string, unknown>,
+	) => ({
+		sourceKey,
+		pluginId: createdBy === null ? "example:shop" : ID,
+		kind: "event",
+		payload: { allDay: false, status: "confirmed", reminders: [], ...payload },
+		audience: {},
+		payloadHash: "h",
+		createdBy,
+		updatedAt: day(1),
+	});
+	await db.insert(sourceEvent).values([
+		event(keyOf("e-1"), "u-1", {
+			title: "Dinner",
+			start: "2020-02-01T18:00:00",
+			end: "2020-02-01T22:00:00",
+			location: "Canteen",
+			description: "Bring bread",
+			url: "https://example.org/dinner",
+		}),
+		event(keyOf("e-2"), "u-1", {
+			title: "Trip",
+			start: "2999-02-01",
+			allDay: true,
+		}),
+		event(keyOf("e-3"), "u-2", {
+			title: "Lunch",
+			start: "2999-03-01T12:00:00",
+		}),
+		event("example:shop/sale:1", null, { title: "Sale", start: "2020-01-01" }),
+	]);
+	const invited = (
+		id: string,
+		sourceKey: string,
+		who: { personId: string } | { address: string; name?: string },
+		on: number,
+		more: Partial<typeof attendee.$inferInsert> = {},
+	) => ({
+		id,
+		sourceKey,
+		position: 0,
+		...who,
+		tokenHash: `hash-${id}`,
+		token: "SECRET-sealed",
+		createdAt: day(on),
+		...more,
+	});
+	await db.insert(attendee).values([
+		invited("i-1", keyOf("e-1"), { personId: "P-1" }, 1, {
+			reply: "declined",
+			repliedAt: day(2),
+		}),
+		invited(
+			"i-2",
+			keyOf("e-1"),
+			{ address: "gus@example.org", name: "Gus" },
+			1,
+			{
+				position: 1,
+			},
+		),
+		invited("i-3", keyOf("e-2"), { personId: "P-2" }, 4),
+		invited("i-4", keyOf("e-3"), { personId: "P-1" }, 4, { removed: true }),
+		invited("i-5", "example:shop/sale:1", { personId: "P-1" }, 4),
+	]);
+	await db.insert(link).values({
+		id: "l-1",
+		sourceKey: keyOf("e-1"),
+		calendarId: "c-1",
+		uid: "u",
+		href: "https://dav.example.org/c-1/u.ics",
+		lastPushedHash: "h",
+		state: "synced",
+		createdAt: day(1),
+		updatedAt: day(1),
+	});
+	return {
+		host,
+		cutoff: Temporal.Instant.from("2026-12-03T00:00:00Z"),
+		owners: { user: "u-1" },
+	};
+}
+
+for (const check of datasetChecks({ dataset: EVENTS, setup: eventSetup })) {
+	it(check.name, check.run);
+}
+for (const check of datasetChecks({
+	dataset: INVITATIONS,
+	setup: async () => ({ ...(await eventSetup()), owners: { person: "P-1" } }),
+})) {
+	it(check.name, check.run);
+}
+
+it("gives a user the events they created, without whom they invited", async () => {
+	const { host } = await eventSetup();
+	try {
+		const disclose = (key: string, ids: string[], subject: object) =>
+			host.as({ kind: "user" }, () =>
+				host.datasets.disclose(key, {
+					ids,
+					subject,
+					locale: "en",
+					timeZone: "UTC",
+				}),
+			);
+		const [dinner, ...rest] = await disclose(
+			EVENTS,
+			[keyOf("e-1"), keyOf("e-3"), "example:shop/sale:1"],
+			{ user: ["u-1"] },
+		);
+		expect(rest).toEqual([]);
+		expect(dinner).toMatchObject({
+			others: 2,
+			data: { title: "Dinner", location: "Canteen", attendees: [] },
+		});
+		expect(JSON.stringify(dinner)).not.toContain("gus@example.org");
+		expect(dinner!.summary).toContain("Bring bread");
+
+		const invitations = await disclose(INVITATIONS, ["i-1", "i-4", "i-5"], {
+			person: ["P-1"],
+		});
+		expect(
+			invitations.map(({ id, data }) => [
+				id,
+				(data as { title: string; reply: string | null }).title,
+				(data as { title: string; reply: string | null }).reply,
+			]),
+		).toEqual([
+			["i-1", "Dinner", "declined"],
+			["i-5", "Sale", null],
+		]);
+		expect(JSON.stringify(invitations)).not.toMatch(/gus@|SECRET/);
+	} finally {
+		await host.close();
+	}
+});
+
+it("purges an event with its invitations, but none that is still to come", async () => {
+	const { host } = await eventSetup();
+	try {
+		await expect(
+			host.datasets.purge(EVENTS, {
+				ids: [keyOf("e-1"), keyOf("e-2")],
+				actor: { kind: "system" },
+			}),
+		).resolves.toEqual([keyOf("e-1")]);
+		const db = host.db(ID);
+		expect(
+			(await db.select().from(attendee)).map(({ id }) => id).sort(),
+		).toEqual(["i-3", "i-4", "i-5"]);
+		await expect(db.select().from(link)).resolves.toEqual([]);
+	} finally {
+		await host.close();
 	}
 });

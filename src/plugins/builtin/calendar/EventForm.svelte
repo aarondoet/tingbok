@@ -4,14 +4,20 @@
 	failure is named in an alert with the reason. Needs JavaScript (the action is a remote call).
 -->
 <script lang="ts">
-	import { usePluginActions } from "@tingbok/plugin-sdk/client";
+	import {
+		usePluginAccess,
+		usePluginActions,
+	} from "@tingbok/plugin-sdk/client";
 	import {
 		Alert,
 		Button,
 		Checkbox,
+		type ComboboxOption,
 		Field,
 		Input,
+		Textarea,
 	} from "@tingbok/plugin-sdk/ui";
+	import { readAddresses } from "./addresses.ts";
 	import { m } from "./i18n.gen.js";
 	import CalendarPicker from "./CalendarPicker.svelte";
 	import { errorText } from "./errors.ts";
@@ -26,6 +32,9 @@
 	} = $props();
 
 	const actions = usePluginActions("builtin:calendar");
+	const access = usePluginAccess();
+	// Without the people directory, others are invited by their address.
+	const PersonPicker = $derived(access.get("builtin:people")?.PersonPicker);
 
 	let calendarId = $state("");
 	let title = $state("");
@@ -34,18 +43,33 @@
 	let end = $state("");
 	let location = $state("");
 	let description = $state("");
+	let invited = $state<ComboboxOption[]>([]);
+	let addresses = $state("");
 	let titleError = $state("");
+	let addressError = $state("");
 	let failure = $state("");
 	let announcement = $state("");
 	let busy = $state(false);
 
+	/** The ids of the chosen people or groups; an option of the picker is `person:<id>` or `group:<id>`. */
+	const chosen = (prefix: string): string[] =>
+		invited
+			.filter(({ value }) => value.startsWith(prefix))
+			.map(({ value }) => value.slice(prefix.length));
+
 	async function submit(event: SubmitEvent): Promise<void> {
 		event.preventDefault();
 		titleError = "";
+		addressError = "";
 		failure = "";
 		announcement = "";
 		if (title.trim() === "") {
 			titleError = m.form_title_required();
+			return;
+		}
+		const typed = readAddresses(addresses);
+		if ("wrong" in typed) {
+			addressError = m.form_addresses_wrong({ line: typed.wrong });
 			return;
 		}
 		busy = true;
@@ -60,6 +84,9 @@
 				...(description.trim() === ""
 					? {}
 					: { description: description.trim() }),
+				people: chosen("person:"),
+				groups: chosen("group:"),
+				addresses: typed.addresses,
 			};
 			const created = shared
 				? await actions.createSharedEvent(input)
@@ -70,6 +97,8 @@
 			end = "";
 			location = "";
 			description = "";
+			invited = [];
+			addresses = "";
 			oncreated?.(created.href);
 		} catch (error) {
 			failure = errorText(error);
@@ -97,6 +126,22 @@
 	<Field label={m.form_description()}>
 		<Input bind:value={description} />
 	</Field>
+	<fieldset class="flex flex-col gap-4">
+		<legend class="font-medium">{m.form_attendees()}</legend>
+		<p class="text-sm">{m.form_attendees_hint()}</p>
+		{#if PersonPicker}
+			<Field label={m.form_people()}>
+				<PersonPicker multiple includeGroups bind:selected={invited} />
+			</Field>
+		{/if}
+		<Field
+			label={m.form_addresses()}
+			hint={m.form_addresses_hint()}
+			error={addressError}
+		>
+			<Textarea bind:value={addresses} />
+		</Field>
+	</fieldset>
 	{#if failure !== ""}
 		<Alert kind="danger">{failure}</Alert>
 	{/if}

@@ -166,6 +166,41 @@ describe("ics", () => {
 	});
 });
 
+describe("attendees", () => {
+	const invited = event({
+		sequence: 3,
+		attendees: [
+			{ id: "a-1", name: "Ana", reply: "accepted" },
+			{ id: "a-2", name: "Ben", reply: "declined" },
+			{ id: "a-3", name: "Cleo", reply: "tentative" },
+			{ id: "a-4", name: "Dora" },
+		],
+	});
+
+	it("are written by name with their answer, without an address, and no server is to invite them", () => {
+		const text = buildIcs(invited, "UTC");
+		const parsed = parsedEvent(text);
+		const attendees = parsed.getAllProperties("attendee");
+		expect(
+			attendees.map((item) => [
+				item.getParameter("cn"),
+				item.getParameter("partstat"),
+				item.getFirstValue(),
+			]),
+		).toEqual([
+			["Ana", "ACCEPTED", "MAILTO:a-1@attendee.invalid"],
+			["Ben", "DECLINED", "MAILTO:a-2@attendee.invalid"],
+			["Cleo", "TENTATIVE", "MAILTO:a-3@attendee.invalid"],
+			["Dora", "NEEDS-ACTION", "MAILTO:a-4@attendee.invalid"],
+		]);
+		for (const item of attendees) {
+			expect(item.getParameter("schedule-agent")).toBe("NONE");
+		}
+		expect(parsed.getFirstPropertyValue("sequence")).toBe(3);
+		expect(text).not.toContain("ORGANIZER");
+	});
+});
+
 describe("buildICS (a feed of several events)", () => {
 	it("writes one VEVENT per entry, in order, each in its own zone", () => {
 		const text = buildICS([

@@ -245,6 +245,17 @@ export const PLUGIN_PAGES: Record<string, readonly SweepPage[]> = {
 			path: "/x/builtin/attendance/statistics",
 		},
 	],
+	"calendar /events": [
+		{ name: "the events of a user", path: "/x/builtin/calendar/events" },
+	],
+	"calendar /reply": [
+		{
+			name: "an invitation behind a link that leads nowhere",
+			path: "/p/x/builtin/calendar/reply?token=none",
+			anonymous: true,
+			noJs: true,
+		},
+	],
 	"motions /": [{ name: "the motions", path: "/x/builtin/motions" }],
 	"motions /:id": [
 		{

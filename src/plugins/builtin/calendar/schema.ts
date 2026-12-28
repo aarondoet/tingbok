@@ -23,6 +23,8 @@ import type { TimezoneContext } from "@tingbok/plugin-sdk";
  *   do with it; the default calendar of a user is the one with `is_default` (owner set, push on).
  * - `source_event` holds what other plugins registered through `upsertEvent`, with the audience and the
  *   time zone context the caller gave. It is a tombstone (`removed`) once `removeEvent` ran.
+ *   An event somebody created in one calendar is a `source_event` of this plugin, with `calendar_id` and `created_by`.
+ * - `attendee` is somebody an event invites: a person or an address, their answer, and what they were last told.
  * - `link` is one event in one calendar: the object's id at the service and its version, and the hash of what was last pushed.
  * - `task` is the outbox of the pushes: one row per link that must change, written in the transaction of
  *   the change and removed by the push job once it converged. `version` counts the changes, so a newer
@@ -158,10 +160,76 @@ export const sourceEvent = calendarSchema.table(
 		/** The time zone context the caller passed, sent to `ctx.time.getTimezone` when the event is written. */
 		context: jsonb("context").$type<TimezoneContext>(),
 		payloadHash: text("payload_hash").notNull(),
+		/** Counts the changes of the event (`SEQUENCE` of its calendar text). */
+		revision: integer("revision").notNull().default(0),
+		/** The calendar of an event that somebody created in it; null for an event of another plugin. */
+		calendarId: text("calendar_id").references(() => calendar.id, {
+			onDelete: "set null",
+		}),
+		/** The user who created it, if any. */
+		createdBy: text("created_by"),
 		removed: boolean("removed").notNull().default(false),
 		updatedAt: text("updated_at").notNull(),
 	},
-	(table) => [index("calendar_source_kind_idx").on(table.pluginId, table.kind)],
+	(table) => [
+		index("calendar_source_kind_idx").on(table.pluginId, table.kind),
+		index("calendar_source_creator_idx").on(table.createdBy),
+	],
+);
+
+/** The answers of an attendee. */
+export const REPLIES = ["accepted", "declined", "tentative"] as const;
+
+/**
+ * Somebody an event invites. `person_id` or `address` says who. An attendee who is taken off the list keeps the row
+ * (`removed`) until they were told. The token of the reply link is found by its hash and kept sealed, so every mail
+ * about the event has the same link.
+ */
+export const attendee = calendarSchema.table(
+	"attendee",
+	{
+		id: text("id").primaryKey(),
+		sourceKey: text("source_key")
+			.notNull()
+			.references(() => sourceEvent.sourceKey, { onDelete: "cascade" }),
+		/** The place in the list of the event. */
+		position: integer("position").notNull(),
+		personId: text("person_id"),
+		/** In lower case. */
+		address: text("address"),
+		name: text("name"),
+		reply: text("reply").$type<(typeof REPLIES)[number]>(),
+		repliedAt: text("replied_at"),
+		tokenHash: text("token_hash").notNull(),
+		/** The token, sealed (scope `attendee:<id>`). */
+		token: text("token").notNull(),
+		/** The hash of what the last mail said; null while there was none, and after one that cancelled. */
+		told: text("told"),
+		removed: boolean("removed").notNull().default(false),
+		createdAt: text("created_at").notNull(),
+	},
+	(table) => [
+		uniqueIndex("calendar_attendee_person_idx").on(
+			table.sourceKey,
+			table.personId,
+		),
+		uniqueIndex("calendar_attendee_address_idx").on(
+			table.sourceKey,
+			table.address,
+		),
+		uniqueIndex("calendar_attendee_token_idx").on(table.tokenHash),
+		index("calendar_attendee_who_idx").on(table.personId),
+		check(
+			"calendar_attendee_who",
+			// raw-sql: an attendee is a person or an address, never both; Drizzle has no helper for that rule.
+			sql`(${table.personId} IS NULL) <> (${table.address} IS NULL)`,
+		),
+		check(
+			"calendar_attendee_reply",
+			// raw-sql: a check constraint names the replies, which Drizzle has no helper for.
+			sql`${table.reply} IN ('accepted', 'declined', 'tentative')`,
+		),
+	],
 );
 
 export const link = calendarSchema.table(

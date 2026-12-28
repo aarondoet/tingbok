@@ -14,9 +14,10 @@ import ICAL from "ical.js";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
+import { nobody } from "../../../../tests/helpers/invited-people.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
-import { type FeedEnv, feedBody, feedTokenHash } from "./feed.ts";
 import en from "./messages/english.ts";
+import { type FeedEnv, feedBody, feedTokenHash } from "./feed.ts";
 import { feedToken } from "./schema.ts";
 import type { CalendarExports } from "./types.ts";
 
@@ -418,6 +419,7 @@ describe("the feed's times", () => {
 		const env: FeedEnv = {
 			baseUrl: BASE,
 			removeMode: async () => "delete",
+			people: nobody,
 			zoneOf: async (context) =>
 				context?.typeId === "type-berlin" ? "Europe/Berlin" : "UTC",
 			withGroups: async () => [],

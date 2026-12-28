@@ -2,6 +2,7 @@ import { getTableConfig } from "drizzle-orm/pg-core";
 import { describe, expect, it } from "vitest";
 import {
 	account,
+	attendee,
 	calendar,
 	calendarEvent,
 	feedToken,
@@ -18,6 +19,7 @@ describe("the calendar schema", () => {
 			account,
 			calendar,
 			sourceEvent,
+			attendee,
 			link,
 			task,
 			kindSetting,
@@ -44,7 +46,11 @@ describe("the calendar schema", () => {
 		expect(getTableConfig(calendar).indexes.map((i) => i.config.name)).toEqual(
 			expect.arrayContaining(["calendar_href_idx", "calendar_default_idx"]),
 		);
-		expect(getTableConfig(sourceEvent).indexes).toHaveLength(1);
+		expect(getTableConfig(sourceEvent).indexes).toHaveLength(2);
+		expect(getTableConfig(attendee).checks.map((c) => c.name)).toEqual([
+			"calendar_attendee_who",
+			"calendar_attendee_reply",
+		]);
 		expect(getTableConfig(kindSetting).primaryKeys).toHaveLength(1);
 		expect(getTableConfig(feedToken).indexes.map((i) => i.config.name)).toEqual(
 			["calendar_feed_token_hash_idx"],

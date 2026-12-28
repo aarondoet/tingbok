@@ -11,6 +11,9 @@
 			"deleteSharedAccount": "builtin:calendar.manage",
 			"events": "builtin:calendar.read",
 			"feedStatus": "builtin:calendar.read",
+			"invitation": "builtin:calendar.reply",
+			"invitations": "builtin:calendar.read",
+			"reply": "builtin:calendar.read",
 			"resyncAll": "builtin:calendar.manage",
 			"rotateFeed": "builtin:calendar.read",
 			"saveAccount": "builtin:calendar.read",
@@ -32,7 +35,9 @@
 			"typeSettings": "core:meeting-type.manage"
 		},
 		"components": {},
-		"events": {},
+		"events": {
+			"attendee.replied": "event"
+		},
 		"exports": {
 			"client": {
 				"CalendarBadge": "LegacyComponentType",
@@ -42,15 +47,16 @@
 				"EventRow": "LegacyComponentType"
 			},
 			"server": {
+				"attendeesOf": "(sourceKey: string) => Promise<CalendarAttendee[]>",
 				"buildICS": "(entries: IcsEntry[]) => string",
-				"createEvent": "(input: NewCalendarEvent, context?: TimezoneContext | undefined) => Promise<{ href: string; }>",
+				"createEvent": "(input: NewCalendarEvent, context?: TimezoneContext | undefined) => Promise<{ sourceKey: string; href: string; }>",
 				"flaggedSourceKeys": "(sourceKeys: string[]) => Promise<string[]>",
 				"getDefaultCalendar": "(userId: string) => Promise<CalendarRef | undefined>",
 				"listCalendars": "(userId: string, options?: { writable?: boolean | undefined; } | undefined) => Promise<CalendarRef[]>",
 				"listEvents": "(query: { userId?: string | undefined; calendarIds: string[]; from: Instant; to: Instant; }) => Promise<EventOccurrence[]>",
 				"registerProvider": "(provider: CalendarProvider) => void",
 				"registerSourceKind": "(kind: CalendarSourceKind) => void",
-				"removeEvent": "(sourceKey: string) => Promise<void>",
+				"removeEvent": "(sourceKey: string, options?: { notify?: boolean | undefined; } | undefined) => Promise<void>",
 				"syncNow": "(userId: string) => Promise<void>",
 				"upsertEvent": "(input: CalendarEventInput, context?: TimezoneContext | undefined) => Promise<{ refused?: I18nKey | undefined; }>"
 			}
@@ -80,6 +86,12 @@
 			"builtin:calendar.read": {
 				"rule": {
 					"authenticated": true
+				},
+				"scope": "global"
+			},
+			"builtin:calendar.reply": {
+				"rule": {
+					"anyone": true
 				},
 				"scope": "global"
 			},
@@ -186,5 +198,5 @@
 		}
 	},
 	"id": "builtin:calendar",
-	"version": "0.9.0"
+	"version": "0.10.0"
 }

@@ -20,8 +20,14 @@ const plugin: TestPlugin = {
 	migrations: fileURLToPath(new URL("./drizzle", import.meta.url)),
 };
 
+const dep0: TestPlugin = {
+	manifest: (await import("../people/manifest.ts")).default,
+	server: (await import("../people/server.ts")).default as never,
+	migrations: fileURLToPath(new URL("../people/drizzle", import.meta.url)),
+};
+
 for (const check of conformanceChecks({
-	plugins: [plugin],
+	plugins: [plugin, dep0],
 	id: "builtin:calendar",
 	database: () => databaseFromEnv(database.env),
 })) {

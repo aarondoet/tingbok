@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { type FakeCaldav, startFakeCaldav } from "@tingbok/plugin-sdk/testing";
 import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
+import { nobody } from "../../../../tests/helpers/invited-people.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import en from "./messages/english.ts";
 import { caldavProvider } from "./caldav.ts";
@@ -705,6 +706,7 @@ describe("retry after a crash", () => {
 			now: () => Temporal.Now.instant(),
 			baseUrl: "http://localhost",
 			removeMode: async () => "delete" as const,
+			people: nobody,
 			zoneOf: async () => "UTC",
 			providerOf: () =>
 				caldavProvider(async (url, init) => {

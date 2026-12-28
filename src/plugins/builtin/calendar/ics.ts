@@ -9,11 +9,20 @@
  */
 import ical, {
 	ICalAlarmType,
+	type ICalAttendeeScheduleAgent,
+	ICalAttendeeStatus,
 	ICalEventStatus,
 	type ICalEventData,
 } from "ical-generator";
 import { Temporal } from "@tingbok/plugin-sdk/time";
+import type { AttendeeReply, CalendarAttendee } from "./types.ts";
 import { instantOf, type WallClock } from "./values.ts";
+
+const PARTSTAT: Record<AttendeeReply, ICalAttendeeStatus> = {
+	accepted: ICalAttendeeStatus.ACCEPTED,
+	declined: ICalAttendeeStatus.DECLINED,
+	tentative: ICalAttendeeStatus.TENTATIVE,
+};
 
 export type IcsStatus = "CONFIRMED" | "TENTATIVE" | "CANCELLED";
 
@@ -30,6 +39,9 @@ export interface IcsEvent {
 	status: IcsStatus;
 	/** Reminders (`VALARM`), in minutes before the start. */
 	reminders?: readonly number[];
+	/** Counts the changes of the event (`SEQUENCE`). */
+	sequence?: number;
+	attendees?: readonly CalendarAttendee[];
 }
 
 /** One event of a calendar text, with the zone its wall-clock times are in. */
@@ -85,6 +97,19 @@ export function buildICS(entries: readonly IcsEntry[]): string {
 				type: ICalAlarmType.display,
 				triggerBefore: minutes * 60,
 				description: event.title,
+			})),
+			...(event.sequence === undefined ? {} : { sequence: event.sequence }),
+			// The format names attendees by address, but nobody is to see one: the address leads nowhere. The app
+			// invites, so a calendar server is told to send nothing; without an organizer it has no reason to either.
+			attendees: (event.attendees ?? []).map(({ id, name, reply }) => ({
+				name,
+				email: `${id}@attendee.invalid`,
+				status:
+					reply === undefined
+						? ICalAttendeeStatus.NEEDSACTION
+						: PARTSTAT[reply],
+				// The library exports the type of these values, not the values.
+				scheduleAgent: "NONE" as ICalAttendeeScheduleAgent,
 			})),
 		});
 	}

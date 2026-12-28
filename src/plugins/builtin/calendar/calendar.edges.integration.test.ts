@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { type FakeCaldav, startFakeCaldav } from "@tingbok/plugin-sdk/testing";
 import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
+import { nobody } from "../../../../tests/helpers/invited-people.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import en from "./messages/english.ts";
 import { calendarsFor } from "./accounts.ts";
@@ -647,6 +648,19 @@ describe("events at their edges", () => {
 		).rejects.toThrow("error_calendar_not_found");
 	});
 
+	it("refuses to invite a group while the people directory is off", async () => {
+		const [own] = await act<{ id: string }[]>("calendars", {});
+		await expect(
+			act("createEvent", {
+				calendarId: own!.id,
+				title: "Nobody",
+				start: "2026-12-23T09:00:00",
+				allDay: false,
+				groups: ["G-1"],
+			}),
+		).rejects.toThrow("error_attendee_unknown");
+	});
+
 	it("writes an event that a lost link was keeping, as a new object", async () => {
 		await api().upsertEvent(MEETING(72, { users: ["u-ana"] }, "Lost link"));
 		// A crash between removing a link and its object's row leaves a task without its link.
@@ -766,6 +780,7 @@ describe("events at their edges", () => {
 				now: () => Temporal.Now.instant(),
 				baseUrl: "http://localhost",
 				removeMode: async () => "cancel",
+				people: nobody,
 				zoneOf: async () => "UTC",
 				...anaAccess(),
 			},
@@ -838,6 +853,7 @@ describe("events at their edges", () => {
 				now: () => Temporal.Now.instant(),
 				baseUrl: "http://localhost",
 				removeMode: async () => "delete",
+				people: nobody,
 				zoneOf: async () => "UTC",
 				...anaAccess(),
 			},
@@ -931,6 +947,7 @@ describe("events at their edges", () => {
 					now: () => Temporal.Now.instant(),
 					baseUrl: "http://localhost",
 					removeMode: async () => "delete",
+					people: nobody,
 					zoneOf: async () => "UTC",
 					...anaAccess(async () => {
 						throw "offline";

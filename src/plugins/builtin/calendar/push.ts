@@ -7,6 +7,7 @@
 import { and, eq } from "drizzle-orm";
 import type { PluginDb, TimezoneContext } from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
+import { attendeesFor, type InvitedPeople } from "./attendees.ts";
 import { buildIcs } from "./ics.ts";
 import { connect, type ProviderEnv } from "./providers.ts";
 import {
@@ -18,6 +19,7 @@ import {
 	uidOf,
 } from "./source.ts";
 import { calendar, account, link, sourceEvent, task } from "./schema.ts";
+import type { CalendarAttendee, CalendarEventDetails } from "./types.ts";
 
 /** The services a push needs from the plugin. */
 export interface PushEnv extends ProviderEnv {
@@ -27,6 +29,7 @@ export interface PushEnv extends ProviderEnv {
 	removeMode(): Promise<"delete" | "cancel">;
 	/** The time zone of an event's context (`ctx.time.getTimezone`). */
 	zoneOf(context: TimezoneContext | null): Promise<string>;
+	people: Pick<InvitedPeople, "person" | "userOf">;
 }
 
 /** The job a push runs for: one target of one event, at the version the job was queued for. */
@@ -84,6 +87,54 @@ export async function runPush(
 		.where(and(eq(task.id, current.id), eq(task.version, current.version)));
 }
 
+/** What a calendar gets of an event: its details, the attendees when its owner may see them, and the calendar text. */
+export async function copyOf(
+	db: PluginDb,
+	env: Pick<PushEnv, "people">,
+	{
+		source,
+		ownerId,
+		uid,
+		zone,
+		cancelledAt,
+	}: {
+		source: typeof sourceEvent.$inferSelect;
+		/** The owner of the calendar; null for a shared one. */
+		ownerId: string | null;
+		uid: string;
+		zone: string;
+		/** When the event is written as cancelled because it was removed. */
+		cancelledAt?: Temporal.Instant;
+	},
+): Promise<{
+	event: CalendarEventDetails;
+	attendees?: CalendarAttendee[];
+	ics: string;
+}> {
+	const payload = source.payload as StoredPayload;
+	const attendees = await attendeesFor(db, env.people, source, ownerId);
+	const seen = attendees === undefined ? {} : { attendees };
+	const ics = buildIcs(
+		{
+			...icsOf(payload),
+			...seen,
+			uid,
+			sequence: source.revision,
+			stamp: cancelledAt ?? Temporal.Instant.from(source.updatedAt),
+			...(cancelledAt === undefined ? {} : { status: "CANCELLED" }),
+		},
+		zone,
+	);
+	return {
+		event: {
+			...detailsOf(payload),
+			...(cancelledAt === undefined ? {} : { status: "cancelled" }),
+		},
+		...seen,
+		ics,
+	};
+}
+
 /** Writes or removes the target as the event says now. */
 async function converge(
 	db: PluginDb,
@@ -135,16 +186,13 @@ async function converge(
 	}
 
 	const zone = await env.zoneOf(source.context);
-	const payload = source.payload as StoredPayload;
-	const ics = buildIcs(
-		{
-			...icsOf(payload),
-			uid,
-			stamp: removing ? stamp : Temporal.Instant.from(source.updatedAt),
-			...(removing ? { status: "CANCELLED" } : {}),
-		},
+	const { event, attendees, ics } = await copyOf(db, env, {
+		source,
+		ownerId: targetCalendar.ownerId,
+		uid,
 		zone,
-	);
+		...(removing ? { cancelledAt: stamp } : {}),
+	});
 	const hash = hashOf(ics);
 	// A removal never has the same text as the event it cancels, so an unchanged write is a synced event.
 	if (
@@ -161,10 +209,8 @@ async function converge(
 			...(existing?.href ? { id: existing.href } : {}),
 			...(existing?.etag ? { version: existing.etag } : {}),
 			uid,
-			event: {
-				...detailsOf(payload),
-				...(removing ? { status: "cancelled" } : {}),
-			},
+			event,
+			...(attendees === undefined ? {} : { attendees }),
 			timeZone: zone,
 			ics,
 		}),
