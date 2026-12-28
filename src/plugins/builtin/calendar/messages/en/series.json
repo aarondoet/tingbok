@@ -1,0 +1,194 @@
+{
+	"repeat_daily": {
+		"message": ".input {$n :integer}\n.match $n\none {{Every day}}\n* {{Every {$n} days}}",
+		"description": "How a series repeats; {$n} is the number of days from one date to the next."
+	},
+	"repeat_weekly": {
+		"message": ".input {$n :integer}\n.match $n\none {{Every week on {$days :list}}}\n* {{Every {$n} weeks on {$days :list}}}",
+		"description": "How a series repeats; {$n} is the number of weeks, {$days} are names of weekdays."
+	},
+	"repeat_monthly_day": {
+		"message": ".input {$n :integer}\n.match $n\none {{Every month on day {$day :integer}}}\n* {{Every {$n} months on day {$day :integer}}}",
+		"description": "How a series repeats; {$n} is the number of months, {$day} the day of the month."
+	},
+	"repeat_monthly_weekdays": {
+		"message": ".input {$n :integer}\n.match $n\none {{Every month on {$days :list}}}\n* {{Every {$n} months on {$days :list}}}",
+		"description": "How a series repeats; {$n} is the number of months, {$days} are texts such as \"the first Monday\"."
+	},
+	"repeat_yearly": {
+		"message": ".input {$n :integer}\n.match $n\none {{Every year on {$day :date month=long day=numeric}}}\n* {{Every {$n} years on {$day :date month=long day=numeric}}}",
+		"description": "How a series repeats; {$n} is the number of years, {$day} the date in the year."
+	},
+	"repeat_other": {
+		"message": "On the dates of a rule of its own",
+		"description": "How a series repeats when no simple text describes its rule; only plugins create such series."
+	},
+	"repeat_first": {
+		"message": "the first {$day :date weekday=long}",
+		"description": "A weekday of the month, used in \"Every month on …\"; {$day} is shown as the name of a weekday."
+	},
+	"repeat_second": {
+		"message": "the second {$day :date weekday=long}",
+		"description": "A weekday of the month, used in \"Every month on …\"; {$day} is shown as the name of a weekday."
+	},
+	"repeat_third": {
+		"message": "the third {$day :date weekday=long}",
+		"description": "A weekday of the month, used in \"Every month on …\"; {$day} is shown as the name of a weekday."
+	},
+	"repeat_fourth": {
+		"message": "the fourth {$day :date weekday=long}",
+		"description": "A weekday of the month, used in \"Every month on …\"; {$day} is shown as the name of a weekday."
+	},
+	"repeat_fifth": {
+		"message": "the fifth {$day :date weekday=long}",
+		"description": "A weekday of the month, used in \"Every month on …\"; {$day} is shown as the name of a weekday."
+	},
+	"repeat_last": {
+		"message": "the last {$day :date weekday=long}",
+		"description": "A weekday of the month, used in \"Every month on …\"; {$day} is shown as the name of a weekday."
+	},
+	"repeat_weekday": {
+		"message": "{$day :date weekday=long}",
+		"description": "The name of a weekday. Keep the placeholder as it is."
+	},
+	"repeat_until": {
+		"message": "{$text}, until {$until :date}",
+		"description": "How a series repeats, with its last day; {$text} is a text such as \"Every week on Monday\"."
+	},
+	"repeat_times": {
+		"message": ".input {$count :integer}\n.match $count\none {{{$text}, once}}\n* {{{$text}, {$count} times}}",
+		"description": "How a series repeats, with the number of its dates; {$text} is a text such as \"Every week on Monday\"."
+	},
+	"series_repeats": {
+		"message": "Repeats: {$text}",
+		"description": "A line that says how an event repeats; {$text} is a text such as \"Every week on Monday\"."
+	},
+	"series_exceptions": {
+		"message": "Dates that differ:",
+		"description": "Line above the dates of a series that are left out or changed, in a mail."
+	},
+	"series_left_out": {
+		"message": "{$day :date}: does not take place",
+		"description": "A date of a series that was cancelled; {$day} is the day it would have been on."
+	},
+	"series_changed": {
+		"message": "{$day :date}: {$now :list}",
+		"description": "A date of a series that differs; {$day} is the day it would have been on, {$now} its title, times and place."
+	},
+	"form_repeats": {
+		"message": "The event repeats",
+		"description": "Label of the checkbox that makes an event a series."
+	},
+	"form_repeats_start": {
+		"message": "Enter the start first. The repeat begins there.",
+		"description": "Shown in place of the repeat options while the start of the event is not a valid date."
+	},
+	"form_attendees_stay": {
+		"message": "Stay invited",
+		"description": "Label of the list of people an event invites already; unchecking one takes them off the list."
+	},
+	"form_more_people": {
+		"message": "More people and groups (optional)",
+		"description": "Label of the field that invites more people to an event that exists."
+	},
+	"form_more_addresses": {
+		"message": "More mail addresses (optional)",
+		"description": "Label of the field that invites more addresses to an event that exists."
+	},
+	"form_zone": {
+		"message": "The times are in the time zone {$zone}.",
+		"description": "Shown in the form of an event whose times are in another time zone than the user's."
+	},
+	"form_save": {
+		"message": "Save changes",
+		"description": "Button that saves the changes of an event."
+	},
+	"series_change": {
+		"message": "Change event",
+		"description": "Button that opens the form to change an event."
+	},
+	"series_change_label": {
+		"message": "Change event: {$title}",
+		"description": "Name of the button that opens the form to change an event; starts with the button's text."
+	},
+	"series_change_title": {
+		"message": "Change “{$title}”",
+		"description": "Title of the dialog that changes an event; {$title} is the event."
+	},
+	"series_changed_saved": {
+		"message": "The event was changed.",
+		"description": "Announced after an event was changed."
+	},
+	"series_cancel": {
+		"message": "Cancel event",
+		"description": "Button that calls an event off. It does not close a dialog."
+	},
+	"series_cancel_label": {
+		"message": "Cancel event: {$title}",
+		"description": "Name of the button that calls an event off; starts with the button's text."
+	},
+	"series_cancel_title": {
+		"message": "Cancel “{$title}”?",
+		"description": "Title of the dialog that calls an event off; {$title} is the event."
+	},
+	"series_cancel_effect": {
+		"message": "It is removed from the calendars, and everybody who was invited is told.",
+		"description": "Says in the dialog what calling an event off does."
+	},
+	"series_cancelled": {
+		"message": "The event was cancelled.",
+		"description": "Announced after an event was called off."
+	},
+	"series_scope": {
+		"message": "Which dates?",
+		"description": "Label of the choice between one date, the following ones and the whole series."
+	},
+	"series_scope_this": {
+		"message": "Only this date",
+		"description": "Choice: a change is only about the chosen date of a series."
+	},
+	"series_scope_following": {
+		"message": "This date and all following",
+		"description": "Choice: a change is about the chosen date of a series and all later ones."
+	},
+	"series_scope_all": {
+		"message": "The whole series",
+		"description": "Choice: a change is about every date of a series."
+	},
+	"series_date": {
+		"message": "Date",
+		"description": "Label of the choice of a date of a series."
+	},
+	"series_date_option": {
+		"message": "{$when :datetime}",
+		"description": "A date of a series in the list to choose from. Keep the placeholder as it is."
+	},
+	"series_day_option": {
+		"message": "{$day :date dateStyle=full}",
+		"description": "A whole day of a series in the list to choose from. Keep the placeholder as it is."
+	},
+	"series_keep_note": {
+		"message": "A changed date that was moved keeps its own time.",
+		"description": "Shown when the whole series is changed: dates that were changed one by one stay as they are."
+	},
+	"error_event_unknown": {
+		"message": "This event no longer exists, or somebody else created it.",
+		"description": "Error: an event to change is gone or belongs to somebody else."
+	},
+	"error_event_date": {
+		"message": "This date of the series no longer takes place.",
+		"description": "Error: the chosen date of a series was cancelled or moved meanwhile."
+	},
+	"error_event_changed": {
+		"message": "The event was changed in the meantime. Load the page again.",
+		"description": "Error: somebody changed the event while the user did."
+	},
+	"error_repeat": {
+		"message": "This repeat is not possible. Check its weekdays and its end.",
+		"description": "Error: the rule of a series gives no date or runs too long."
+	},
+	"export_repeats": {
+		"message": "Repeats",
+		"description": "Label of how an event repeats, in the summary of a data export."
+	}
+}

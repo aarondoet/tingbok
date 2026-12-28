@@ -168,6 +168,13 @@ export const sourceEvent = calendarSchema.table(
 		}),
 		/** The user who created it, if any. */
 		createdBy: text("created_by"),
+		/** For a series that began as the later dates of another one: the key of that one. */
+		follows: text("follows"),
+		/**
+		 * The last day the event had before the changes its attendees were not told yet; null once they were. A change can
+		 * leave an event without any date to come, and they have to know all the same.
+		 */
+		pendingUntil: text("pending_until"),
 		removed: boolean("removed").notNull().default(false),
 		updatedAt: text("updated_at").notNull(),
 	},

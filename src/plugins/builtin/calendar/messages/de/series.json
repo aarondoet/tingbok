@@ -1,0 +1,194 @@
+{
+	"repeat_daily": {
+		"message": ".input {$n :integer}\n.match $n\none {{Jeden Tag}}\n* {{Alle {$n} Tage}}",
+		"description": "How a series repeats; {$n} is the number of days from one date to the next."
+	},
+	"repeat_weekly": {
+		"message": ".input {$n :integer}\n.match $n\none {{Jede Woche am {$days :list}}}\n* {{Alle {$n} Wochen am {$days :list}}}",
+		"description": "How a series repeats; {$n} is the number of weeks, {$days} are names of weekdays."
+	},
+	"repeat_monthly_day": {
+		"message": ".input {$n :integer}\n.match $n\none {{Jeden Monat am {$day :integer}.}}\n* {{Alle {$n} Monate am {$day :integer}.}}",
+		"description": "How a series repeats; {$n} is the number of months, {$day} the day of the month."
+	},
+	"repeat_monthly_weekdays": {
+		"message": ".input {$n :integer}\n.match $n\none {{Jeden Monat am {$days :list}}}\n* {{Alle {$n} Monate am {$days :list}}}",
+		"description": "How a series repeats; {$n} is the number of months, {$days} are texts such as \"the first Monday\"."
+	},
+	"repeat_yearly": {
+		"message": ".input {$n :integer}\n.match $n\none {{Jedes Jahr am {$day :date month=long day=numeric}}}\n* {{Alle {$n} Jahre am {$day :date month=long day=numeric}}}",
+		"description": "How a series repeats; {$n} is the number of years, {$day} the date in the year."
+	},
+	"repeat_other": {
+		"message": "An Daten nach einer eigenen Regel",
+		"description": "How a series repeats when no simple text describes its rule; only plugins create such series."
+	},
+	"repeat_first": {
+		"message": "ersten {$day :date weekday=long}",
+		"description": "A weekday of the month, used in \"Every month on …\"; {$day} is shown as the name of a weekday."
+	},
+	"repeat_second": {
+		"message": "zweiten {$day :date weekday=long}",
+		"description": "A weekday of the month, used in \"Every month on …\"; {$day} is shown as the name of a weekday."
+	},
+	"repeat_third": {
+		"message": "dritten {$day :date weekday=long}",
+		"description": "A weekday of the month, used in \"Every month on …\"; {$day} is shown as the name of a weekday."
+	},
+	"repeat_fourth": {
+		"message": "vierten {$day :date weekday=long}",
+		"description": "A weekday of the month, used in \"Every month on …\"; {$day} is shown as the name of a weekday."
+	},
+	"repeat_fifth": {
+		"message": "fünften {$day :date weekday=long}",
+		"description": "A weekday of the month, used in \"Every month on …\"; {$day} is shown as the name of a weekday."
+	},
+	"repeat_last": {
+		"message": "letzten {$day :date weekday=long}",
+		"description": "A weekday of the month, used in \"Every month on …\"; {$day} is shown as the name of a weekday."
+	},
+	"repeat_weekday": {
+		"message": "{$day :date weekday=long}",
+		"description": "The name of a weekday. Keep the placeholder as it is."
+	},
+	"repeat_until": {
+		"message": "{$text}, bis {$until :date}",
+		"description": "How a series repeats, with its last day; {$text} is a text such as \"Every week on Monday\"."
+	},
+	"repeat_times": {
+		"message": ".input {$count :integer}\n.match $count\none {{{$text}, einmal}}\n* {{{$text}, {$count}-mal}}",
+		"description": "How a series repeats, with the number of its dates; {$text} is a text such as \"Every week on Monday\"."
+	},
+	"series_repeats": {
+		"message": "Wiederholung: {$text}",
+		"description": "A line that says how an event repeats; {$text} is a text such as \"Every week on Monday\"."
+	},
+	"series_exceptions": {
+		"message": "Abweichende Termine:",
+		"description": "Line above the dates of a series that are left out or changed, in a mail."
+	},
+	"series_left_out": {
+		"message": "{$day :date}: fällt aus",
+		"description": "A date of a series that was cancelled; {$day} is the day it would have been on."
+	},
+	"series_changed": {
+		"message": "{$day :date}: {$now :list}",
+		"description": "A date of a series that differs; {$day} is the day it would have been on, {$now} its title, times and place."
+	},
+	"form_repeats": {
+		"message": "Der Termin wiederholt sich",
+		"description": "Label of the checkbox that makes an event a series."
+	},
+	"form_repeats_start": {
+		"message": "Gib zuerst den Beginn ein. Dort beginnt die Wiederholung.",
+		"description": "Shown in place of the repeat options while the start of the event is not a valid date."
+	},
+	"form_attendees_stay": {
+		"message": "Bleiben eingeladen",
+		"description": "Label of the list of people an event invites already; unchecking one takes them off the list."
+	},
+	"form_more_people": {
+		"message": "Weitere Personen und Gruppen (optional)",
+		"description": "Label of the field that invites more people to an event that exists."
+	},
+	"form_more_addresses": {
+		"message": "Weitere Mailadressen (optional)",
+		"description": "Label of the field that invites more addresses to an event that exists."
+	},
+	"form_zone": {
+		"message": "Die Zeiten gelten in der Zeitzone {$zone}.",
+		"description": "Shown in the form of an event whose times are in another time zone than the user's."
+	},
+	"form_save": {
+		"message": "Änderungen speichern",
+		"description": "Button that saves the changes of an event."
+	},
+	"series_change": {
+		"message": "Termin ändern",
+		"description": "Button that opens the form to change an event."
+	},
+	"series_change_label": {
+		"message": "Termin ändern: {$title}",
+		"description": "Name of the button that opens the form to change an event; starts with the button's text."
+	},
+	"series_change_title": {
+		"message": "„{$title}“ ändern",
+		"description": "Title of the dialog that changes an event; {$title} is the event."
+	},
+	"series_changed_saved": {
+		"message": "Der Termin wurde geändert.",
+		"description": "Announced after an event was changed."
+	},
+	"series_cancel": {
+		"message": "Termin absagen",
+		"description": "Button that calls an event off. It does not close a dialog."
+	},
+	"series_cancel_label": {
+		"message": "Termin absagen: {$title}",
+		"description": "Name of the button that calls an event off; starts with the button's text."
+	},
+	"series_cancel_title": {
+		"message": "„{$title}“ absagen?",
+		"description": "Title of the dialog that calls an event off; {$title} is the event."
+	},
+	"series_cancel_effect": {
+		"message": "Er wird aus den Kalendern entfernt, und alle Eingeladenen erfahren davon.",
+		"description": "Says in the dialog what calling an event off does."
+	},
+	"series_cancelled": {
+		"message": "Der Termin wurde abgesagt.",
+		"description": "Announced after an event was called off."
+	},
+	"series_scope": {
+		"message": "Welche Termine?",
+		"description": "Label of the choice between one date, the following ones and the whole series."
+	},
+	"series_scope_this": {
+		"message": "Nur dieser Termin",
+		"description": "Choice: a change is only about the chosen date of a series."
+	},
+	"series_scope_following": {
+		"message": "Dieser und alle folgenden",
+		"description": "Choice: a change is about the chosen date of a series and all later ones."
+	},
+	"series_scope_all": {
+		"message": "Die ganze Serie",
+		"description": "Choice: a change is about every date of a series."
+	},
+	"series_date": {
+		"message": "Termin",
+		"description": "Label of the choice of a date of a series."
+	},
+	"series_date_option": {
+		"message": "{$when :datetime}",
+		"description": "A date of a series in the list to choose from. Keep the placeholder as it is."
+	},
+	"series_day_option": {
+		"message": "{$day :date dateStyle=full}",
+		"description": "A whole day of a series in the list to choose from. Keep the placeholder as it is."
+	},
+	"series_keep_note": {
+		"message": "Ein einzeln verschobener Termin behält seine Zeit.",
+		"description": "Shown when the whole series is changed: dates that were changed one by one stay as they are."
+	},
+	"error_event_unknown": {
+		"message": "Diesen Termin gibt es nicht mehr, oder jemand anderes hat ihn erstellt.",
+		"description": "Error: an event to change is gone or belongs to somebody else."
+	},
+	"error_event_date": {
+		"message": "Dieser Termin der Serie findet nicht mehr statt.",
+		"description": "Error: the chosen date of a series was cancelled or moved meanwhile."
+	},
+	"error_event_changed": {
+		"message": "Der Termin wurde inzwischen geändert. Lade die Seite neu.",
+		"description": "Error: somebody changed the event while the user did."
+	},
+	"error_repeat": {
+		"message": "Diese Wiederholung ist nicht möglich. Prüfe die Wochentage und das Ende.",
+		"description": "Error: the rule of a series gives no date or runs too long."
+	},
+	"export_repeats": {
+		"message": "Wiederholung",
+		"description": "Label of how an event repeats, in the summary of a data export."
+	}
+}

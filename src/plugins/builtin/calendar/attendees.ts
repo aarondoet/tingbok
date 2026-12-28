@@ -100,7 +100,8 @@ export const tokenOf = (
 	row: Pick<AttendeeRow, "id" | "token">,
 ): string => env.open(row.token, tokenScope(row.id));
 
-const same = (a: StoredInvitee, b: StoredInvitee) =>
+/** Whether two entries of lists are the same person or address. */
+export const same = (a: StoredInvitee, b: StoredInvitee) =>
 	a.personId === b.personId && a.address === b.address;
 
 /**
@@ -198,6 +199,28 @@ export async function namedAttendees(
 		});
 	}
 	return named;
+}
+
+/**
+ * Who an event invites, for the form of whoever created it. An address without a name is shown as it is, because its
+ * creator typed it and has to tell it from others.
+ */
+export async function invitedByCreator(
+	db: PluginDb,
+	people: Pick<InvitedPeople, "person">,
+	sourceKey: string,
+): Promise<{ id: string; name: string }[]> {
+	const invited: { id: string; name: string }[] = [];
+	for (const row of await attendeesOf(db, sourceKey)) {
+		invited.push({
+			id: row.id,
+			name:
+				row.name === null && row.address !== null
+					? row.address
+					: await nameOf(people, row),
+		});
+	}
+	return invited;
 }
 
 /**

@@ -2,6 +2,9 @@ import ICAL from "ical.js";
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import { describe, expect, it } from "vitest";
 import { buildICS, buildIcs, type IcsEvent } from "./ics.ts";
+import { occurrencesOf, parseObject } from "./expand.ts";
+import { icsOf, payloadOf } from "./payload.ts";
+import { upcomingDates } from "./series.ts";
 import { instantOf, wallClockOf, wallClockText } from "./values.ts";
 
 const STAMP = Temporal.Instant.from("2026-12-01T10:00:00Z");
@@ -244,5 +247,130 @@ describe("buildICS (a feed of several events)", () => {
 		expect(buildIcs(single, "UTC")).toBe(
 			buildICS([{ event: single, zone: "UTC" }]),
 		);
+	});
+});
+
+describe("a series", () => {
+	const time = (text: string) => Temporal.PlainDateTime.from(text);
+	const day = (text: string) => Temporal.PlainDate.from(text);
+	const RULE = "FREQ=WEEKLY;BYDAY=MO";
+	const timed = payloadOf({
+		title: "Practice",
+		start: time("2027-03-22T18:00"),
+		end: time("2027-03-22T20:00"),
+		recurrence: {
+			rule: `${RULE};UNTIL=20270430`,
+			exceptions: [
+				{ at: time("2027-04-05T18:00") },
+				{ at: time("2027-04-12T18:00") },
+				{
+					at: time("2027-04-19T18:00"),
+					event: { title: "Concert", start: time("2027-04-20T19:00") },
+				},
+			],
+		},
+	});
+	const series = (
+		payload = timed,
+		zone = "Europe/Berlin",
+		rest: Partial<IcsEvent> = {},
+	) => buildIcs({ uid: "u-1", stamp: STAMP, ...icsOf(payload), ...rest }, zone);
+
+	it("keeps its time of day in a named zone, with the rules of the zone", () => {
+		const text = series();
+		expect(text).toContain("BEGIN:VTIMEZONE\r\nTZID:Europe/Berlin\r\n");
+		expect(text).toContain("DTSTART;TZID=Europe/Berlin:20270322T180000\r\n");
+		expect(text).toContain("DTEND;TZID=Europe/Berlin:20270322T200000\r\n");
+		// The last day until its end, which is in summer time.
+		expect(text).toContain(`RRULE:${RULE};UNTIL=20270430T215959Z\r\n`);
+		expect(text).toContain("EXDATE;TZID=Europe/Berlin:20270405T180000\r\n");
+		expect(text).toContain("EXDATE;TZID=Europe/Berlin:20270412T180000\r\n");
+		expect(text).toContain(
+			"RECURRENCE-ID;TZID=Europe/Berlin:20270419T180000\r\n",
+		);
+		expect(text.match(/BEGIN:VEVENT/g)).toHaveLength(2);
+	});
+
+	it("reads back as the same dates across the change of the clocks", () => {
+		const events = parseObject(series());
+		const master = events.find(({ recurrenceKey }) => recurrenceKey === "")!;
+		const changed = events.filter(({ recurrenceKey }) => recurrenceKey !== "");
+		expect(master).toMatchObject({ recurs: true, tzid: "Europe/Berlin" });
+		expect(changed).toMatchObject([
+			{ recurrenceKey: "2027-04-19T18:00:00", summary: "Concert" },
+		]);
+		const starts = occurrencesOf(series(), master, "2028-01-01")
+			.map(({ startWall }) => startWall)
+			.filter((start) => start !== "2027-04-19T18:00:00");
+		expect(
+			[...starts, ...changed.map(({ startWall }) => startWall)].sort(),
+		).toEqual(
+			upcomingDates(
+				timed,
+				"Europe/Berlin",
+				Temporal.Instant.from("2027-01-01T00:00:00Z"),
+				50,
+			).map(({ event }) => event.start),
+		);
+	});
+
+	it("of whole days names days only", () => {
+		const text = series(
+			payloadOf({
+				title: "Camp",
+				start: day("2027-07-01"),
+				end: day("2027-07-03"),
+				recurrence: {
+					rule: "FREQ=YEARLY;UNTIL=20300701",
+					exceptions: [
+						{ at: day("2028-07-01") },
+						{
+							at: day("2029-07-01"),
+							event: { title: "Camp", start: day("2029-07-08") },
+						},
+					],
+				},
+			}),
+		);
+		expect(text).not.toContain("VTIMEZONE");
+		expect(text).toContain("RRULE:FREQ=YEARLY;UNTIL=20300701\r\n");
+		expect(text).toContain("EXDATE;VALUE=DATE:20280701\r\n");
+		expect(text).toContain("RECURRENCE-ID;VALUE=DATE:20290701\r\n");
+	});
+
+	it("in UTC names its left out dates as instants", () => {
+		const text = series(timed, "UTC");
+		expect(text).toContain("EXDATE:20270405T180000Z\r\n");
+		expect(text).toContain(`RRULE:${RULE};UNTIL=20270430T235959Z\r\n`);
+	});
+
+	it("that is cancelled has no changed date that takes place", () => {
+		const text = series(timed, "Europe/Berlin", { status: "CANCELLED" });
+		expect(text.match(/STATUS:CANCELLED/g)).toHaveLength(2);
+	});
+
+	it("describes a zone once for all series in it, and leaves the other events in UTC", () => {
+		const entry = (start: string, recurrence: boolean) => ({
+			zone: "Europe/Berlin",
+			event: {
+				uid: start,
+				stamp: STAMP,
+				title: "Event",
+				start: time(start),
+				status: "CONFIRMED" as const,
+				...(recurrence ? { recurrence: { rule: RULE, exceptions: [] } } : {}),
+			},
+		});
+		const text = buildICS([
+			entry("2027-01-04T18:00", true),
+			entry("2030-01-07T18:00", true),
+			entry("2026-01-05T18:00", true),
+			entry("2027-01-05T12:00", false),
+		]);
+		expect(text.match(/BEGIN:VTIMEZONE/g)).toHaveLength(1);
+		expect(text).toContain("DTSTART:20270105T110000Z\r\n");
+		// From the change before the first start until twenty years after the last one.
+		expect(text).toContain("DTSTART:20251026T030000\r\n");
+		expect(text).toContain("RDATE:20491031T030000\r\n");
 	});
 });

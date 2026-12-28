@@ -39,22 +39,40 @@ import { buildICS } from "./ics.ts";
 import {
 	attendeeOfToken,
 	type AttendeeRow,
+	attendeesOf,
 	forgetAttendee,
 	type InvitedPeople,
+	inviteesOf,
 	isAddress,
 	mergeAttendees,
+	invitedByCreator,
 	namedAttendees,
+	same,
 	storeReply,
 } from "./attendees.ts";
-import { runInvitations, whenText } from "./invitations.ts";
+import { runInvitations, whenParts } from "./invitations.ts";
+import {
+	dateDetailsOf,
+	detailsOf,
+	payloadOf,
+	type StoredPayload,
+} from "./payload.ts";
+import { reaches, upcomingDates } from "./series.ts";
+import { type Selection, selected } from "./change.ts";
+import { wallClockOf, wallClockText } from "./values.ts";
 import { listEventsFor } from "./listing.ts";
 import {
+	cancelOwn,
+	changeOwn,
 	createOwn,
 	dropEnded,
 	invitationFor,
+	inviteeOf,
 	isAhead,
 	listInvitations,
 	listOwn,
+	ownEvent,
+	type SourceRecord,
 	type ViewEnv,
 } from "./own.ts";
 import { pullKeyOf, runPull, type PullEnv } from "./pull.ts";
@@ -96,13 +114,14 @@ import {
 	reconcileBatch,
 	removeSource,
 	type SourceEnv,
-	type StoredPayload,
 	upsertSource,
 } from "./source.ts";
 import type {
 	CalendarAudience,
 	CalendarBeforeWrite,
 	CalendarEventInput,
+	CalendarEventPatch,
+	CalendarEventSelection,
 	CalendarExports,
 	CalendarInvitee,
 	CalendarProvider,
@@ -122,6 +141,10 @@ const PERMISSION_SHARED_NAMES = "builtin:calendar.shared-names";
 /** The section of the meeting type form is for those who manage the type. */
 const PERMISSION_TYPE = "core:meeting-type.manage";
 const PLUGIN_ID = "builtin:calendar" as PluginId;
+/** The dates of a series the form offers to change. */
+const DATES_OFFERED = 100;
+/** The most dates `listDates` answers. */
+const MAX_DATES_LISTED = 200;
 
 const id = v.pipe(v.string(), v.minLength(1), v.maxLength(64));
 const label = v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(100));
@@ -160,15 +183,18 @@ const accountInput = v.object({
 	fields: accountFields,
 });
 
-/** A new event, as the user writes it: a date (all day) or a date and time, with an optional end and details. */
-const eventInput = v.object({
-	calendarId: id,
+const wallClockInput = v.pipe(v.string(), v.minLength(10), v.maxLength(19));
+
+/** An event, as the user writes it: a date (all day) or a date and time, with an optional end and details. */
+const typedFields = {
 	title: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(300)),
-	start: v.pipe(v.string(), v.minLength(10), v.maxLength(19)),
-	end: v.optional(v.pipe(v.string(), v.minLength(10), v.maxLength(19))),
+	start: wallClockInput,
+	end: v.optional(wallClockInput),
 	allDay: v.boolean(),
 	location: v.optional(v.pipe(v.string(), v.maxLength(300))),
 	description: v.optional(v.pipe(v.string(), v.maxLength(5000))),
+	/** An RFC 5545 `RRULE`, for an event that repeats. */
+	rule: v.optional(v.pipe(v.string(), v.maxLength(500))),
 	/** Who is invited: people, everybody in a people group now, and addresses. */
 	people: v.optional(v.pipe(v.array(id), v.maxLength(200))),
 	groups: v.optional(v.pipe(v.array(id), v.maxLength(20))),
@@ -183,7 +209,15 @@ const eventInput = v.object({
 			v.maxLength(50),
 		),
 	),
-});
+};
+const eventInput = v.object({ calendarId: id, ...typedFields });
+
+/** The dates of an event that a change is about; `at` names one by the start its rule gives. */
+const selectionInput = {
+	sourceKey: v.pipe(v.string(), v.maxLength(200)),
+	scope: v.optional(v.picklist(["this", "following", "all"]), "all"),
+	at: v.optional(wallClockInput),
+};
 
 const reply = v.picklist(REPLIES);
 const token = v.pipe(v.string(), v.minLength(1), v.maxLength(100));
@@ -201,6 +235,8 @@ const eventView = {
 	start: v.string(),
 	end: v.optional(v.string()),
 	allDay: v.boolean(),
+	/** How a series repeats; its times are those of its next date. */
+	repeats: v.optional(v.string()),
 	location: v.optional(v.string()),
 	attendees: v.array(attendeeView),
 };
@@ -209,6 +245,18 @@ const wallClock = v.union([
 	v.instance(Temporal.PlainDate),
 	v.instance(Temporal.PlainDateTime),
 ]);
+
+/** What one date of an event says. */
+const dateFields = {
+	title: v.pipe(v.string(), v.trim(), v.minLength(1)),
+	start: wallClock,
+	end: v.optional(wallClock),
+	description: v.optional(v.string()),
+	location: v.optional(v.string()),
+	url: v.optional(v.string()),
+	status: v.optional(v.picklist(["confirmed", "tentative", "cancelled"])),
+	reminders: v.optional(v.array(v.object({ minutesBefore: v.number() }))),
+};
 
 /** An event as `event.before-write` shows it, and as its handlers' changes must leave it. */
 const beforeWriteSchema = v.object({
@@ -225,14 +273,20 @@ const beforeWriteSchema = v.object({
 	calendarId: v.optional(v.string()),
 	createdBy: v.optional(v.string()),
 	context: v.optional(v.custom<TimezoneContext>((value) => value !== null)),
-	title: v.pipe(v.string(), v.trim(), v.minLength(1)),
-	start: wallClock,
-	end: v.optional(wallClock),
-	description: v.optional(v.string()),
-	location: v.optional(v.string()),
-	url: v.optional(v.string()),
-	status: v.optional(v.picklist(["confirmed", "tentative", "cancelled"])),
-	reminders: v.optional(v.array(v.object({ minutesBefore: v.number() }))),
+	recurrence: v.optional(
+		v.object({
+			rule: v.string(),
+			exceptions: v.optional(
+				v.array(
+					v.object({
+						at: wallClock,
+						event: v.optional(v.object(dateFields)),
+					}),
+				),
+			),
+		}),
+	),
+	...dateFields,
 	attendees: v.optional(
 		v.array(
 			v.union([
@@ -423,6 +477,40 @@ const declared = {
 			),
 		}),
 	},
+	// An event the user created, to change it: what the chosen dates say now, at the times of the event's own zone.
+	ownEvent: {
+		input: v.object(selectionInput),
+		output: v.object({
+			/** The version, for `changeEvent`. */
+			revision: v.number(),
+			title: v.string(),
+			start: v.string(),
+			end: v.optional(v.string()),
+			allDay: v.boolean(),
+			location: v.optional(v.string()),
+			description: v.optional(v.string()),
+			rule: v.optional(v.string()),
+			/** The zone of the times, when it is not the user's. */
+			timeZone: v.optional(v.string()),
+			attendees: v.array(v.object({ id: v.string(), name: v.string() })),
+			/** The next dates of a series: their name (`at`), and when they start. */
+			dates: v.array(v.object({ at: v.string(), start: v.string() })),
+		}),
+	},
+	// Everything the form says replaces what the chosen dates said. `attendees` are the invited who stay.
+	changeEvent: {
+		input: v.object({
+			...selectionInput,
+			...typedFields,
+			revision: v.number(),
+			attendees: v.optional(v.pipe(v.array(id), v.maxLength(1000))),
+		}),
+		output: v.object({ sourceKey: v.string() }),
+	},
+	cancelEvent: {
+		input: v.object(selectionInput),
+		output: v.object({}),
+	},
 	reply: {
 		input: v.object({ id, reply }),
 		output: v.object({}),
@@ -435,6 +523,9 @@ const declared = {
 			state: v.picklist(["open", "over", "gone"]),
 			title: v.optional(v.string()),
 			when: v.optional(v.string()),
+			repeats: v.optional(v.string()),
+			/** The dates of a series that are left out or changed, as text. */
+			differing: v.array(v.string()),
 			location: v.optional(v.string()),
 			url: v.optional(v.string()),
 			description: v.optional(v.string()),
@@ -813,6 +904,28 @@ export default defineServer({
 			if (!allowed) throw new ActionAbort(m.error_too_many_invitations);
 		};
 
+		/** A calendar that receives events now, and that the user may write to. Without a user it is any such calendar. */
+		const targetFor = async (
+			db: PluginDb,
+			calendarId: string,
+			userId: string | undefined,
+		) => {
+			const [found] = await db
+				.select({ target: calendar, owner: account })
+				.from(calendar)
+				.innerJoin(account, eq(account.id, calendar.accountId))
+				.where(eq(calendar.id, calendarId));
+			const writable =
+				userId === undefined ||
+				(await calendarsFor(db, userId, { writable: true })).some(
+					(item) => item.id === calendarId,
+				);
+			if (found === undefined || !found.target.push || !writable) {
+				throw new ActionAbort(m.error_calendar_not_found);
+			}
+			return found;
+		};
+
 		/**
 		 * Creates an event in a calendar (see `own.ts`), after the other plugins saw it.
 		 * A `shared` create takes shared calendars only; the calendar must be one the user may write to. Without a
@@ -833,25 +946,10 @@ export default defineServer({
 			},
 			input: NewCalendarEvent,
 		): Promise<{ sourceKey: string; href: string }> => {
-			const [found] = await db
-				.select({ target: calendar, owner: account })
-				.from(calendar)
-				.innerJoin(account, eq(account.id, calendar.accountId))
-				.where(eq(calendar.id, input.calendarId));
-			const writable =
-				userId === undefined ||
-				(await calendarsFor(db, userId, { writable: true })).some(
-					(item) => item.id === input.calendarId,
-				);
-			if (
-				found === undefined ||
-				!found.target.push ||
-				!writable ||
-				(scope === "shared" && found.owner.scope !== "shared")
-			) {
+			const { target, owner } = await targetFor(db, input.calendarId, userId);
+			if (scope === "shared" && owner.scope !== "shared") {
 				throw new ActionAbort(m.error_calendar_not_found);
 			}
-			const { target, owner } = found;
 			if (userId !== undefined) {
 				await checkInvitees(userId, input.attendees ?? []);
 			}
@@ -867,6 +965,55 @@ export default defineServer({
 				{ ...sourceEnvWith(), ...providerEnv, zoneOf: zoneOfContext },
 				{ event: shown, target, owner, createdBy: userId, context },
 			);
+		};
+
+		/** An event the user created, or without a user any that somebody created. */
+		const ownEventOf = async (
+			db: PluginDb,
+			sourceKey: string,
+			userId: string | undefined,
+		): Promise<SourceRecord> => {
+			const own = await ownEvent(db, sourceKey, userId);
+			if (own === undefined) throw new ActionAbort(m.error_event_unknown);
+			return own;
+		};
+
+		/** Changes an event the user created (see `changeOwn`), when its calendar takes the change. */
+		const changeEventOf = async (
+			db: PluginDb,
+			{ userId, sender }: { userId: string | undefined; sender: PluginId },
+			own: SourceRecord,
+			selection: Selection,
+			change: CalendarEventPatch,
+		) => {
+			if (own.calendarId !== null) await targetFor(db, own.calendarId, userId);
+			if (userId !== undefined && change.attendees !== undefined) {
+				const invited = await inviteesOf(
+					people,
+					(await attendeesOf(db, own.sourceKey)).map(inviteeOf),
+				);
+				const listed = await inviteesOf(people, change.attendees);
+				await checkInvitees(
+					userId,
+					listed
+						.filter((item) => !invited.some((other) => same(item, other)))
+						.map(inviteeOf),
+				);
+			}
+			return changeOwn(db, sourceEnvWith(), { own, selection, change, sender });
+		};
+
+		/** Cancels an event the user created, or some dates of it, which its calendar has to take as a change. */
+		const cancelEventOf = async (
+			db: PluginDb,
+			{ userId, sender }: { userId: string | undefined; sender: PluginId },
+			own: SourceRecord,
+			selection: Selection,
+		) => {
+			if (selection.scope !== "all" && own.calendarId !== null) {
+				await targetFor(db, own.calendarId, userId);
+			}
+			await cancelOwn(db, sourceEnvWith(), { own, selection, sender });
 		};
 
 		/**
@@ -1020,7 +1167,7 @@ export default defineServer({
 						)) ||
 					(job.typeId !== undefined &&
 						audience.sharedCalendar === true &&
-						(row.payload as StoredPayload).start.slice(0, 10) >= today &&
+						reaches(row.payload as StoredPayload, today) &&
 						(await typeIdOf(row.context)) === job.typeId);
 				if (matches) {
 					await ctx.jobs.enqueue(
@@ -1482,16 +1629,14 @@ export default defineServer({
 			},
 		});
 
-		/** The event somebody typed into the form: its dates as text, all day or with a time. */
-		const typedEvent = async ({
-			allDay,
-			start,
-			end,
+		type TypedEvent = Omit<v.InferOutput<typeof eventInput>, "calendarId">;
+
+		/** Who somebody invites in the form: people, the members of groups now, and addresses. */
+		const typedInvitees = async ({
 			people: personIds = [],
 			groups = [],
 			addresses = [],
-			...details
-		}: v.InferOutput<typeof eventInput>): Promise<NewCalendarEvent> => {
+		}: TypedEvent): Promise<CalendarInvitee[]> => {
 			const members = await Promise.all(
 				groups.map(async (group) => {
 					const found = await directory()?.membersOf(group);
@@ -1501,7 +1646,7 @@ export default defineServer({
 					return found;
 				}),
 			);
-			const attendees: CalendarInvitee[] = [
+			return [
 				...personIds.map((personId) => ({ personId })),
 				...members.flat(),
 				...addresses.map(({ address, name }) => {
@@ -1511,14 +1656,44 @@ export default defineServer({
 					return { address, ...(name === undefined ? {} : { name }) };
 				}),
 			];
+		};
+
+		/** The times somebody typed: dates for all day, or dates with a time, and the rule of a repeat. */
+		const typedTimes = ({ allDay, start, end, rule }: TypedEvent) => {
 			const timeOf = (text: string) =>
 				allDay
 					? Temporal.PlainDate.from(text.slice(0, 10))
 					: Temporal.PlainDateTime.from(text);
-			return {
-				...details,
+			const times = {
 				start: timeOf(start),
-				...(end === undefined ? {} : { end: timeOf(end) }),
+				end: end === undefined ? undefined : timeOf(end),
+				recurrence: rule === undefined ? undefined : { rule },
+			};
+			if (rule !== undefined) {
+				try {
+					payloadOf({ title: "", start: times.start, recurrence: { rule } });
+				} catch {
+					throw new ActionAbort(m.error_repeat);
+				}
+			}
+			return times;
+		};
+
+		/** The event somebody typed into the form. */
+		const typedEvent = async (
+			input: v.InferOutput<typeof eventInput>,
+		): Promise<NewCalendarEvent> => {
+			const { calendarId, title, location, description } = input;
+			const { start, end, recurrence } = typedTimes(input);
+			const attendees = await typedInvitees(input);
+			return {
+				calendarId,
+				title,
+				start,
+				...(end === undefined ? {} : { end }),
+				...(location === undefined ? {} : { location }),
+				...(description === undefined ? {} : { description }),
+				...(recurrence === undefined ? {} : { recurrence }),
 				...(attendees.length === 0 ? {} : { attendees }),
 			};
 		};
@@ -1567,6 +1742,87 @@ export default defineServer({
 			},
 		});
 
+		ctx.actions.define("ownEvent", {
+			...declared.ownEvent,
+			permission: PERMISSION_CREATE,
+			handler: async ({ sourceKey, ...selection }, { actor, db }) => {
+				const userId = userOf(actor);
+				const own = await ownEventOf(db, sourceKey, userId);
+				const payload = own.payload as StoredPayload;
+				const { recurrence, ...details } = selected(payload, selection);
+				const { title, start, end, allDay, location, description } = details;
+				const zone = await zoneOfContext(own.context);
+				const readerZone = await ctx.time.getTimezone({ userId });
+				return {
+					revision: own.revision,
+					title,
+					start,
+					...(end === undefined ? {} : { end }),
+					allDay,
+					...(location === undefined ? {} : { location }),
+					...(description === undefined ? {} : { description }),
+					...(recurrence === undefined ? {} : { rule: recurrence.rule }),
+					...(zone === readerZone || allDay ? {} : { timeZone: zone }),
+					attendees: await invitedByCreator(db, people, sourceKey),
+					dates: upcomingDates(payload, zone, nowInstant(), DATES_OFFERED)
+						.filter(({ at }) => at !== undefined)
+						.map(({ at, event }) => ({ at: at!, start: event.start })),
+				};
+			},
+		});
+
+		ctx.actions.define("changeEvent", {
+			...declared.changeEvent,
+			permission: PERMISSION_CREATE,
+			handler: async (input, { actor, db }) => {
+				const userId = userOf(actor);
+				const { sourceKey, scope, at, revision, title } = input;
+				const own = await ownEventOf(db, sourceKey, userId);
+				if (own.revision !== revision) {
+					throw new ActionAbort(m.error_event_changed);
+				}
+				const { recurrence, ...times } = typedTimes(input);
+				const change: CalendarEventPatch = {
+					title,
+					...times,
+					location: input.location,
+					description: input.description,
+				};
+				if (scope !== "this") {
+					const staying = new Set(input.attendees);
+					change.recurrence = recurrence;
+					change.attendees = [
+						...(await attendeesOf(db, sourceKey))
+							.filter(({ id }) => staying.has(id))
+							.map(inviteeOf),
+						...(await typedInvitees(input)),
+					];
+				}
+				return changeEventOf(
+					db,
+					{ userId, sender: PLUGIN_ID },
+					own,
+					{ scope, at },
+					change,
+				);
+			},
+		});
+
+		ctx.actions.define("cancelEvent", {
+			...declared.cancelEvent,
+			permission: PERMISSION_CREATE,
+			handler: async ({ sourceKey, ...selection }, { actor, db }) => {
+				const userId = userOf(actor);
+				await cancelEventOf(
+					db,
+					{ userId, sender: PLUGIN_ID },
+					await ownEventOf(db, sourceKey, userId),
+					selection,
+				);
+				return {};
+			},
+		});
+
 		ctx.actions.define("reply", {
 			...declared.reply,
 			permission: PERMISSION_READ,
@@ -1592,7 +1848,9 @@ export default defineServer({
 					input.token === undefined
 						? undefined
 						: await attendeeOfToken(db, input.token);
-				if (found === undefined) return { state: "gone", attendees: [] };
+				if (found === undefined) {
+					return { state: "gone", differing: [], attendees: [] };
+				}
 				const { row, source } = found;
 				const ahead = await isAhead(
 					{ now: nowInstant, zoneOf: zoneOfContext },
@@ -1601,13 +1859,16 @@ export default defineServer({
 				const { title, location, url, description } =
 					source.payload as StoredPayload;
 				const attendees = await namedAttendees(db, people, row.sourceKey);
+				const { next, ...series } = whenParts(
+					source.payload as StoredPayload,
+					await zoneOfContext(source.context),
+					nowInstant(),
+				);
 				return {
 					state: ahead ? "open" : "over",
 					title,
-					when: whenText(
-						source.payload as StoredPayload,
-						await zoneOfContext(source.context),
-					),
+					...(next === undefined ? {} : { when: next }),
+					...series,
 					...(location === undefined ? {} : { location }),
 					// Another plugin gave the address; only one of the web becomes a link.
 					...(url !== undefined && /^https?:\/\//.test(url) ? { url } : {}),
@@ -1906,6 +2167,36 @@ export default defineServer({
 			if (kind !== "system" && id !== userId) throw new AccessDenied();
 		};
 
+		/** Who changes an event through an export: a user who may create events, or nobody for the system. */
+		const changing = async (): Promise<string | undefined> => {
+			const { kind, id: userId } = ctx.actor();
+			if (kind === "system") return undefined;
+			if (
+				userId === undefined ||
+				!(await ctx.permissions.allows({ permission: PERMISSION_CREATE }))
+			) {
+				throw new AccessDenied();
+			}
+			return userId;
+		};
+		/** An event for whoever asks: its creator, or the system. */
+		const readable = async (sourceKey: string) => {
+			const { kind, id: userId } = ctx.actor();
+			if (kind !== "system" && userId === undefined) return undefined;
+			return ownEvent(
+				ctx.db,
+				sourceKey,
+				kind === "system" ? undefined : userId,
+			);
+		};
+		const selectionOf = ({
+			scope = "all",
+			at,
+		}: CalendarEventSelection): Selection => ({
+			scope,
+			at: at === undefined ? undefined : wallClockText(at),
+		});
+
 		// The exports depend on the caller: a plugin writes events and registers kinds under its own id only.
 		return exportsFor((caller): CalendarExports => ({
 			upsertEvent: async (
@@ -1923,22 +2214,55 @@ export default defineServer({
 				);
 			},
 			createEvent: async (input, context) => {
-				const { kind, id: userId } = ctx.actor();
-				if (
-					kind !== "system" &&
-					(userId === undefined ||
-						!(await ctx.permissions.allows({ permission: PERMISSION_CREATE })))
-				) {
-					throw new AccessDenied();
-				}
+				const userId = await changing();
 				return createEventIn(
 					ctx.db,
-					{
-						userId: kind === "system" ? undefined : userId,
-						sender: caller,
-						context,
-					},
+					{ userId, sender: caller, context },
 					input,
+				);
+			},
+			getEvent: async (sourceKey) => {
+				const own = await readable(sourceKey);
+				if (own === undefined) return undefined;
+				return {
+					sourceKey,
+					...(own.calendarId === null ? {} : { calendarId: own.calendarId }),
+					...(own.createdBy === null ? {} : { createdBy: own.createdBy }),
+					event: detailsOf(own.payload as StoredPayload),
+					attendees: await namedAttendees(ctx.db, people, sourceKey),
+					timeZone: await zoneOfContext(own.context),
+				};
+			},
+			listDates: async (sourceKey, { limit = 20 } = {}) => {
+				const own = await readable(sourceKey);
+				if (own === undefined) return [];
+				return upcomingDates(
+					own.payload as StoredPayload,
+					await zoneOfContext(own.context),
+					nowInstant(),
+					Math.min(Math.max(limit, 1), MAX_DATES_LISTED),
+				).map(({ at, event }) => ({
+					...(at === undefined ? {} : { at: wallClockOf(at) }),
+					event: dateDetailsOf(event),
+				}));
+			},
+			changeEvent: async (selection, change) => {
+				const userId = await changing();
+				return changeEventOf(
+					ctx.db,
+					{ userId, sender: caller },
+					await ownEventOf(ctx.db, selection.sourceKey, userId),
+					selectionOf(selection),
+					change,
+				);
+			},
+			cancelEvent: async (selection) => {
+				const userId = await changing();
+				await cancelEventOf(
+					ctx.db,
+					{ userId, sender: caller },
+					await ownEventOf(ctx.db, selection.sourceKey, userId),
+					selectionOf(selection),
 				);
 			},
 			removeEvent: async (sourceKey, options) => {

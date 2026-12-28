@@ -228,6 +228,31 @@ it("hands the upcoming events to the next calendar, leaves past ones, and gives 
 	});
 });
 
+it("hands on a series that began long ago while it has dates to come, and leaves one that ended", async () => {
+	const series = (name: string, count: number) =>
+		api.upsertEvent(
+			{
+				sourceKey: `${CONSUMER}/meeting:${name}`,
+				title: name,
+				start: Temporal.PlainDateTime.from("2020-01-06T18:00:00"),
+				recurrence: { rule: `FREQ=YEARLY;COUNT=${count}` },
+				audience: { sharedCalendar: true },
+			},
+			{ typeId: BOARD },
+		);
+	const seriesIn = (name: string) =>
+		titlesIn(name).filter((title) => title.startsWith("series"));
+	await choose(office);
+	await series("series-ended", 2);
+	await series("series-goes-on", 90);
+	await runQueued();
+	expect(seriesIn("office")).toEqual(["series-ended", "series-goes-on"]);
+
+	await choose(team);
+	expect(seriesIn("team")).toEqual(["series-goes-on"]);
+	expect(seriesIn("office")).toEqual(["series-ended"]);
+});
+
 it("refuses a calendar that receives no events, but keeps one that stopped receiving them", async () => {
 	await expect(
 		act("saveTypeSettings", { typeId: BOARD, sharedCalendarId: "no-such" }),

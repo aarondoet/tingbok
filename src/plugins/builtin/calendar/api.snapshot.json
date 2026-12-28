@@ -4,7 +4,9 @@
 			"accounts": "builtin:calendar.read",
 			"blockEvents": "builtin:calendar.read",
 			"calendars": "builtin:calendar.read",
+			"cancelEvent": "builtin:calendar.create-event",
 			"captureNow": "builtin:calendar.read",
+			"changeEvent": "builtin:calendar.create-event",
 			"createEvent": "builtin:calendar.create-event",
 			"createSharedEvent": "builtin:calendar.create-event",
 			"deleteAccount": "builtin:calendar.read",
@@ -13,6 +15,7 @@
 			"feedStatus": "builtin:calendar.read",
 			"invitation": "builtin:calendar.reply",
 			"invitations": "builtin:calendar.read",
+			"ownEvent": "builtin:calendar.create-event",
 			"reply": "builtin:calendar.read",
 			"resyncAll": "builtin:calendar.manage",
 			"rotateFeed": "builtin:calendar.read",
@@ -49,10 +52,14 @@
 			"server": {
 				"attendeesOf": "(sourceKey: string) => Promise<CalendarAttendee[]>",
 				"buildICS": "(entries: IcsEntry[]) => string",
+				"cancelEvent": "(selection: CalendarEventSelection) => Promise<void>",
+				"changeEvent": "(selection: CalendarEventSelection, change: CalendarEventPatch) => Promise<{ sourceKey: string; }>",
 				"createEvent": "(input: NewCalendarEvent, context?: TimezoneContext | undefined) => Promise<{ sourceKey: string; href: string; }>",
 				"flaggedSourceKeys": "(sourceKeys: string[]) => Promise<string[]>",
 				"getDefaultCalendar": "(userId: string) => Promise<CalendarRef | undefined>",
+				"getEvent": "(sourceKey: string) => Promise<CalendarEvent | undefined>",
 				"listCalendars": "(userId: string, options?: { writable?: boolean | undefined; } | undefined) => Promise<CalendarRef[]>",
+				"listDates": "(sourceKey: string, options?: { limit?: number | undefined; } | undefined) => Promise<CalendarEventDate[]>",
 				"listEvents": "(query: { userId?: string | undefined; calendarIds: string[]; from: Instant; to: Instant; }) => Promise<EventOccurrence[]>",
 				"registerProvider": "(provider: CalendarProvider) => void",
 				"registerSourceKind": "(kind: CalendarSourceKind) => void",
@@ -198,5 +205,5 @@
 		}
 	},
 	"id": "builtin:calendar",
-	"version": "0.10.0"
+	"version": "0.11.0"
 }

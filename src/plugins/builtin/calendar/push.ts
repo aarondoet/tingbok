@@ -10,14 +10,8 @@ import { Temporal } from "@tingbok/plugin-sdk/time";
 import { attendeesFor, type InvitedPeople } from "./attendees.ts";
 import { buildIcs } from "./ics.ts";
 import { connect, type ProviderEnv } from "./providers.ts";
-import {
-	detailsOf,
-	hashOf,
-	icsOf,
-	newId,
-	type StoredPayload,
-	uidOf,
-} from "./source.ts";
+import { hashOf, newId, uidOf } from "./source.ts";
+import { detailsOf, icsOf, type StoredPayload } from "./payload.ts";
 import { calendar, account, link, sourceEvent, task } from "./schema.ts";
 import type { CalendarAttendee, CalendarEventDetails } from "./types.ts";
 

@@ -54,8 +54,8 @@ export interface CalendarAttendee {
 	reply?: AttendeeReply;
 }
 
-/** What an event says, wherever it is written to. */
-export interface CalendarEventDetails {
+/** What an event says of one date, wherever it is written to. */
+export interface CalendarDateDetails {
 	title: string;
 	/** A `PlainDate` for an all-day event, otherwise a `PlainDateTime` (wall-clock values). */
 	start: Temporal.PlainDate | Temporal.PlainDateTime;
@@ -66,6 +66,33 @@ export interface CalendarEventDetails {
 	url?: string;
 	status?: "confirmed" | "tentative" | "cancelled";
 	reminders?: CalendarReminder[];
+}
+
+/** What an event says, and how it repeats. */
+export interface CalendarEventDetails extends CalendarDateDetails {
+	/** For an event that repeats; its first date is `start`. */
+	recurrence?: CalendarRecurrence;
+}
+
+/** How an event repeats. Its dates keep their time of day when the clocks change. */
+export interface CalendarRecurrence {
+	/**
+	 * A rule of RFC 5545 with `FREQ` (`DAILY`, `WEEKLY`, `MONTHLY`, `YEARLY`), `INTERVAL`, `BYDAY`, `BYSETPOS`, and `UNTIL`
+	 * (a date, `20271231`) or `COUNT` (at most 2000); `@tingbok/plugin-sdk/recurrence` reads and writes them. When the start
+	 * is not a date of the rule, the series starts at the first one after it. A rule that gives no date, that is outside
+	 * this subset or that ends more than a hundred years later is refused.
+	 */
+	rule: string;
+	/** The dates that differ from the others, at most 1000. */
+	exceptions?: CalendarException[];
+}
+
+/** One date of a series that is left out, or that says something else. */
+export interface CalendarException {
+	/** The start the rule gives. An exception for any other time is ignored. */
+	at: Temporal.PlainDate | Temporal.PlainDateTime;
+	/** Everything this date says instead, with its own start; all day like the series. Absent: the date is left out. */
+	event?: CalendarDateDetails;
 }
 
 /** An event another plugin registers. `sourceKey` is `<pluginId>/<kind>:<entityId>` and stable for the entity. */
@@ -86,6 +113,56 @@ export interface NewCalendarEvent extends CalendarEventDetails {
 	attendees?: CalendarInvitee[];
 }
 
+/** Which dates of a series a change is about: one, that one and all later ones, or every date. */
+export type CalendarEventScope = "this" | "following" | "all";
+
+/** Some or all dates of an event that `createEvent` made. An event that does not repeat is always meant as a whole. */
+export interface CalendarEventSelection {
+	sourceKey: string;
+	/** By default every date. */
+	scope?: CalendarEventScope;
+	/** For `this` and `following` the date, by the start its rule gives (see `listDates`), also when it was moved. */
+	at?: Temporal.PlainDate | Temporal.PlainDateTime;
+}
+
+/**
+ * What a change makes different; what is absent stays, and `undefined` removes a detail. A new start without an end keeps
+ * the length. A series keeps its rule, and the dates that were changed one by one, unless `recurrence` replaces them.
+ */
+export interface CalendarEventPatch {
+	title?: string;
+	start?: Temporal.PlainDate | Temporal.PlainDateTime;
+	end?: Temporal.PlainDate | Temporal.PlainDateTime | undefined;
+	description?: string | undefined;
+	location?: string | undefined;
+	url?: string | undefined;
+	status?: "confirmed" | "tentative" | "cancelled";
+	reminders?: CalendarReminder[] | undefined;
+	/** Not for a single date. Without exceptions of its own the rule keeps those of the series, where it has their dates. */
+	recurrence?: CalendarRecurrence | undefined;
+	/** Everybody who is invited from now on, not for a single date. Who stays keeps their answer. */
+	attendees?: CalendarInvitee[];
+}
+
+/** An event that `createEvent` made, as it is now. A series starts with its first date. */
+export interface CalendarEvent {
+	sourceKey: string;
+	/** The calendar it was created in; absent once that is gone. */
+	calendarId?: string;
+	createdBy?: string;
+	event: CalendarEventDetails;
+	attendees: CalendarAttendee[];
+	/** The time zone of its times. */
+	timeZone: string;
+}
+
+/** One date of an event. */
+export interface CalendarEventDate {
+	/** Its name in the series, the start the rule gives; absent for an event that does not repeat. */
+	at?: Temporal.PlainDate | Temporal.PlainDateTime;
+	event: CalendarDateDetails;
+}
+
 /**
  * An event as `event.before-write` shows it, before it is stored or sent to a calendar server. A handler may patch
  * what the event says (`CalendarEventDetails`), its `attendees` and, for an event of a plugin, its `audience`; a value
@@ -94,10 +171,10 @@ export interface NewCalendarEvent extends CalendarEventDetails {
 export interface CalendarBeforeWrite {
 	/** The plugin that writes the event; `builtin:calendar` for one that somebody typed into the calendar's form. */
 	sender: PluginId;
-	/** For an event a plugin registers (`upsertEvent`): its key. */
+	/** For an event a plugin registers (`upsertEvent`), and for a change of a single one: its key. */
 	sourceKey?: string | undefined;
 	audience?: CalendarAudience | undefined;
-	/** For a single event (`createEvent`): the calendar it goes to, and the user it is created for, if any. */
+	/** For a single event or series (`createEvent`): the calendar it goes to, and the user it is created for, if any. */
 	calendarId?: string | undefined;
 	createdBy?: string | undefined;
 	context?: TimezoneContext | undefined;
@@ -109,6 +186,7 @@ export interface CalendarBeforeWrite {
 	url?: string | undefined;
 	status?: "confirmed" | "tentative" | "cancelled" | undefined;
 	reminders?: CalendarReminder[] | undefined;
+	recurrence?: CalendarRecurrence | undefined;
 	attendees?: CalendarInvitee[] | undefined;
 }
 
@@ -138,8 +216,12 @@ export interface InvitationPageData {
 	/** `over` for an event that took place or was cancelled, `gone` for a link that leads to nothing. */
 	state: "open" | "over" | "gone";
 	title?: string;
-	/** The times as text, in the zone of the event. */
+	/** The times as text, in the zone of the event; for a series those of its next date. */
 	when?: string;
+	/** How a series repeats. */
+	repeats?: string;
+	/** The dates of a series that are left out or changed, as text. */
+	differing: string[];
 	location?: string;
 	url?: string;
 	description?: string;
@@ -348,14 +430,37 @@ export interface CalendarExports {
 	 * Creates a single event in a calendar the caller may write to (at system level: any calendar that receives
 	 * events). Answers its key, and its id at the calendar service, for CalDAV its address. Its times are in the zone of
 	 * `context`, by default the caller's. Not idempotent: each call creates an event.
+	 *
+	 * With `recurrence` it is a series. Its attendees answer once for the whole series.
 	 */
 	createEvent(
 		input: NewCalendarEvent,
 		context?: TimezoneContext,
 	): Promise<{ sourceKey: string; href: string }>;
+	/**
+	 * An event that `createEvent` made. Like the three calls below it is for whoever created the event, and at system level
+	 * for every such event; anybody else gets nothing.
+	 */
+	getEvent(sourceKey: string): Promise<CalendarEvent | undefined>;
+	/** The next dates of an event that are not over, at most `limit` (20 by default, up to 200). */
+	listDates(
+		sourceKey: string,
+		options?: { limit?: number },
+	): Promise<CalendarEventDate[]>;
+	/**
+	 * Changes an event or some dates of a series, in its calendar and those of its attendees, who are told. To change a
+	 * date and all following ones, the series ends before that date and a new one begins: `sourceKey` in the answer is the
+	 * key of the event that has the change.
+	 */
+	changeEvent(
+		selection: CalendarEventSelection,
+		change: CalendarEventPatch,
+	): Promise<{ sourceKey: string }>;
+	/** Cancels an event or some dates of a series. Its attendees are told. */
+	cancelEvent(selection: CalendarEventSelection): Promise<void>;
 	/** Who is invited to an event of the calling plugin and what they answered, in the order they were given. */
 	attendeesOf(sourceKey: string): Promise<CalendarAttendee[]>;
-	/** The complete iCalendar text of the given events (one VEVENT each), as the subscription feed writes it. */
+	/** The complete iCalendar text of the given events, as the subscription feed writes it. */
 	buildICS(entries: IcsEntry[]): string;
 	/** The source keys of the given events that were changed in a calendar and overwritten by the app. */
 	flaggedSourceKeys(sourceKeys: string[]): Promise<string[]>;

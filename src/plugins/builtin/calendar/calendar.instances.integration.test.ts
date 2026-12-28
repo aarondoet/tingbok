@@ -18,7 +18,7 @@ import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import en from "./messages/english.ts";
 import { CALDAV } from "./providers.ts";
-import { attendee, link } from "./schema.ts";
+import { attendee, link, sourceEvent } from "./schema.ts";
 import type { CalendarExports } from "./types.ts";
 
 vi.mock("./i18n.gen.js", () =>
@@ -301,5 +301,93 @@ describe("two instances inviting", () => {
 		expect(await api(first).attendeesOf(sourceKey)).toEqual(
 			await api(second).attendeesOf(sourceKey),
 		);
+	});
+});
+
+describe("two instances changing one series", () => {
+	it("split it once, refuse the other change, and write to its attendees once", async () => {
+		const [work] = await act<{ id: string }[]>(first, "calendars", {});
+		const monday = Temporal.Now.plainDateISO("UTC");
+		const start = monday
+			.add({ days: 22 - monday.dayOfWeek })
+			.toPlainDateTime({ hour: 18 });
+		await act(first, "createEvent", {
+			calendarId: work!.id,
+			title: "Choir",
+			start: start.toString(),
+			end: start.add({ hours: 2 }).toString(),
+			allDay: false,
+			rule: "FREQ=WEEKLY;BYDAY=MO;COUNT=6",
+			people: [],
+			addresses: [{ address: "choir@example.org" }],
+		});
+		const own = async () =>
+			(
+				await first
+					.db(CAL)
+					.select()
+					.from(sourceEvent)
+					.where(eq(sourceEvent.pluginId, CAL))
+			).map(({ sourceKey, payload }) => ({
+				sourceKey,
+				...(payload as { title: string; recurrence: { rule: string } }),
+			}));
+		const { sourceKey } = (await own())[0]!;
+		await first.runJob(CAL, "invite", { sourceKey });
+		mails.clear();
+
+		// Both have the form open for the same version, and send it at the same time.
+		const selection = {
+			sourceKey,
+			scope: "following",
+			at: start.add({ weeks: 2 }).toString(),
+		};
+		const change = async (host: TestHost, title: string) => {
+			const shown = await act<{ attendees: { id: string }[] }>(
+				host,
+				"ownEvent",
+				selection,
+			);
+			return () =>
+				act<{ sourceKey: string }>(host, "changeEvent", {
+					...shown,
+					...selection,
+					title,
+					attendees: shown.attendees.map(({ id }) => id),
+					people: [],
+					addresses: [],
+				});
+		};
+		const sends = [
+			await change(first, "Choir one"),
+			await change(second, "Choir two"),
+		];
+		const results = await Promise.allSettled(sends.map((send) => send()));
+		const done = results.filter((result) => result.status === "fulfilled");
+		const refused = results.filter((result) => result.status === "rejected");
+		expect(done).toHaveLength(1);
+		expect(refused.map(({ reason }) => String(reason))).toEqual([
+			expect.stringContaining("error_event_changed"),
+		]);
+
+		const winner = results[0]!.status === "fulfilled" ? "one" : "two";
+		const next = done[0]!.value.sourceKey;
+		const events = await own();
+		expect(events).toHaveLength(2);
+		expect(events.find((event) => event.sourceKey === sourceKey)!.title).toBe(
+			"Choir",
+		);
+		expect(events.find((event) => event.sourceKey === next)!.title).toBe(
+			`Choir ${winner}`,
+		);
+
+		await Promise.all(
+			[first, second].flatMap((host) =>
+				[sourceKey, next].map((key) =>
+					host.runJob(CAL, "invite", { sourceKey: key }),
+				),
+			),
+		);
+		expect([...mails.values()]).toEqual(["choir@example.org"]);
 	});
 });

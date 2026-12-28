@@ -12,7 +12,8 @@ import { type ParsedEvent, parseObject } from "./expand.ts";
 import { buildIcs } from "./ics.ts";
 import { connect, type ProviderEnv } from "./providers.ts";
 import { account, calendar, calendarEvent, link } from "./schema.ts";
-import { hashOf, icsOf, newId, payloadOf } from "./source.ts";
+import { icsOf, payloadOf } from "./payload.ts";
+import { hashOf, newId } from "./source.ts";
 import type { CalendarServiceEvent } from "./types.ts";
 
 /** How long a mirror may be read as it is before a reader starts a refresh; also the pull's interval. */
