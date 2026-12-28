@@ -435,7 +435,7 @@ While your plugin is switched off, rules with one of its triggers or actions wai
 - `builtin:meetings` lists the meetings still to come (`upcoming`) and says whether the minutes of a protocol are approved (`approvalOf`), for whoever your code acts for. The events `builtin:meetings/meeting.planned`, `meeting.moved` (with the date and place before) and `meeting.cancelled` report every planned protocol, whether a meeting block, a recurrence or a person planned it. A handler of `builtin:meetings/protocol.before-approve` returns a reason to refuse an approval, whether an editor, another plugin or an accepted motion gives it. `ctx.hooks.resolve("builtin:meetings/meeting.url", …)` supplies the URL of an online meeting. The slots `builtin:meetings/meeting.card` and `builtin:meetings/approval.panel` add to each meeting of the card and the dashboard's list, and to the panel that approves the minutes.
 - `builtin:retention` lets you keep a protocol from being deleted with a legal hold of your own (`holdSet`, `holdLift`), and `isHeld` says whether anyone holds it. Each plugin lifts only its own hold. A handler of `builtin:retention/record.before-purge` throws `HookAbort` with a reason to keep a record that a run is about to purge; a handler that fails keeps it too. The events `builtin:retention/records.purged`, `hold.set` and `hold.lifted` report what happened. Data of your own gets rules when its dataset declares a purge.
 - `builtin:search` searches for whoever your code acts for (`query`), with the kinds, meeting types, dates and facets you name. A user's searches count towards their searches per minute. Put things of your own into the index at system level, in hooks, events and jobs: `registerSourceKind`, then `upsertEntry` and `removeEntry`, and a full sync (`beginSync`, `endSync`) in `ctx.hooks.after("builtin:search/rebuild", …)`. An entry is found by those its `access` and `audience` name, so push the public and the internal text as two entries. `ResultRow` draws a result: `ui.override("builtin:search/ResultRow", …)` draws your own kind and shows the original for all others. `registerExtractor` reads the text of attachments, see below.
-- `builtin:calendar` writes the events of your plugin into the calendars of whoever they are for (`upsertEvent`, `removeEvent`), under a kind you declare with `registerSourceKind`, and creates single events (`createEvent`) for whoever your code acts for. Events can have `reminders`. A handler of `builtin:calendar/event.before-write` sees each event before it is written, and changes or refuses it.
+- `builtin:calendar` writes the events of your plugin into the calendars of whoever they are for (`upsertEvent`, `removeEvent`), under a kind you declare with `registerSourceKind`, and creates single events (`createEvent`) for whoever your code acts for. Events can have `reminders`. A handler of `builtin:calendar/event.before-write` sees each event before it is written, and changes or refuses it. `registerProvider` adds a calendar service, see below.
 - Official plugins, which are installed separately, describe in their own guides what they offer to other plugins.
 
 ### Registering with another plugin
@@ -524,6 +524,43 @@ ctx.plugins.extend("builtin:printer", (printer) =>
 - `status` is asked every 30 seconds, for a day at most. A service that cannot be asked answers `completed` in `send`, once it has taken over the job.
 - People see the reasons in their job list, so leave secrets out of them.
 - While your plugin is off, its printers are not offered, and waiting jobs are tried again and then fail. They never go to another printer.
+
+### A calendar service
+
+`builtin:calendar` speaks CalDAV. For a service with an API of its own, register a provider in your setup. People then choose it when they add an account, and its calendars work like all others:
+
+```ts
+ctx.plugins.extend("builtin:calendar", (calendar) =>
+	calendar.registerProvider({
+		id: "cloud",
+		label: m.cloud_calendar,
+		signIn: {
+			start: async ({ state, redirectUrl }) => ({
+				url: authorizeUrl({ state, redirectUrl }),
+			}),
+			finish: async ({ query, redirectUrl }) => ({
+				secrets: await tokensFor(query.code, redirectUrl),
+			}),
+		},
+		calendars: async (account) => calendarsOf(await api(account)),
+		changes: async (account, { calendarId, cursor }) =>
+			changesOf(await api(account), calendarId, cursor),
+		write: async (account, { calendarId, id, uid, event, timeZone }) =>
+			save(await api(account), /* … */),
+		remove: async (account, { calendarId, id }) =>
+			remove(await api(account), calendarId, id),
+	}),
+);
+```
+
+- `fields` are what the form of an account asks for, such as an address or a key; `type: "secret"` is stored encrypted and never shown. `signIn` sends people to the service's own page instead, or afterwards. A provider can have both.
+- `start` answers the `https` address of that page, with `state` in it. The service sends people back to `redirectUrl`, which is `<address of the app>/api/v1/plugins/builtin/calendar/sign-in` for every provider: whoever runs the instance registers it with the service. What `finish` answers is stored with the account.
+- Every call gets the `account` with its `values` and `secrets`. When a token has run out, call `account.renew(async (secrets) => …)`: it stores the new ones, and only one instance at a time asks the service.
+- `changes` answers what changed since `cursor`, or everything without one. Name all events in `all` when the answer is about the whole calendar: those the app knows and you do not name are gone. `known` has the versions the app holds, for a service that cannot report changes.
+- An event has the form you prefer: as fields (`event`, `timeZone`, `uid`) or as iCalendar text (`ics`). `write` gets both.
+- `write` may be repeated when an answer was lost, so find an event by its `uid` before you create a second one. The app's version wins; say `overwritten` when somebody had changed the event at the service.
+- Throw an `ActionAbort` with a message of yours when an account cannot be used. Any other error is tried again, and its message may be stored, so leave secrets out of it.
+- While your plugin is off, its accounts stay, and what is due is written when it is on again.
 
 ### Text from attachments
 
