@@ -156,6 +156,24 @@ export default defineServer({
 				test: async () => m.shelf_ready(),
 			}),
 		);
+		/** A calendar can be a shelf too: one file for each event. It never reports a change. */
+		plugins.extend("builtin:calendar", (calendar) =>
+			calendar.registerProvider({
+				id: "shelf",
+				label: m.shelf,
+				fields: [{ id: "name", label: m.shelf_name }],
+				calendars: async ({ values }) => [
+					{ id: values["name"]!, name: values["name"]! },
+				],
+				changes: async () => ({ changed: [], removed: [] }),
+				write: async (_account, { calendarId, uid, ics }) => {
+					const id = `events/${calendarId}/${encodeURIComponent(uid)}.ics`;
+					await storage.put(id, new TextEncoder().encode(ics));
+					return { id };
+				},
+				remove: async (_account, { id }) => storage.delete(id),
+			}),
+		);
 		// Events are written as they are.
 		hooks.before("builtin:calendar/event.before-write", () => undefined);
 		/** Plain text files are found by what they say. */
