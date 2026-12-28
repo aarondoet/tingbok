@@ -38,6 +38,7 @@
 				"create": "(todo: NewTodo) => Promise<{ todoId: string; protocolId: string; }>",
 				"get": "(id: string) => Promise<TodoInfo | undefined>",
 				"list": "(query?: TodoQuery | undefined) => Promise<TodoInfo[]>",
+				"publicText": "(id: string) => Promise<PublicTodoText | undefined>",
 				"setStatus": "(id: string, status: \"open\" | \"waiting\" | \"in-progress\" | \"resolved\" | \"cancelled\") => Promise<{ changed: boolean; }>"
 			}
 		},
@@ -481,5 +482,5 @@
 		]
 	},
 	"id": "builtin:todos",
-	"version": "0.13.0"
+	"version": "0.14.0"
 }

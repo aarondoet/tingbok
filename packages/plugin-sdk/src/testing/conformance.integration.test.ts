@@ -87,7 +87,7 @@ const plugins = [
 	used("printer", "0.4.0"),
 	used("retention", "0.4.0"),
 	used("search", "0.3.0"),
-	used("todos", "0.13.0"),
+	used("todos", "0.14.0"),
 ];
 
 // Each sample runs the conformance checks against the others, on its own scratch database.

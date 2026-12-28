@@ -152,7 +152,7 @@ export const userSettings = v.object({
 
 export default definePlugin({
 	id: "builtin:todos",
-	version: "0.13.0",
+	version: "0.14.0",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,

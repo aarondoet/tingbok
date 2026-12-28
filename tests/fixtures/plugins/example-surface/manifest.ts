@@ -30,7 +30,7 @@ export default definePlugin({
 			"builtin:printer": "^0.4.0",
 			"builtin:retention": "^0.4.0",
 			"builtin:search": "^0.4.0",
-			"builtin:todos": "^0.13.0",
+			"builtin:todos": "^0.14.0",
 		},
 	},
 	permissions: [

@@ -47,7 +47,7 @@ export default definePlugin({
 	apiVersion: "^1.0.0",
 	title: m.title,
 	description: m.description,
-	dependencies: { required: { "builtin:todos": "^0.13.0" } },
+	dependencies: { required: { "builtin:todos": "^0.14.0" } },
 	// Whoever writes in the chat is not signed in here, so the plugin writes the todo itself.
 	protocolAccess: ["edit"],
 	settings: { global: connection },
