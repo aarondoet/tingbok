@@ -1,4 +1,5 @@
 import { defineClient, type PluginManifest } from "@tingbok/plugin-sdk";
+import { flushSync } from "svelte";
 import { describe, expect, it } from "vitest";
 import { render } from "vitest-browser-svelte";
 import { expectNoAxeViolations } from "../../../../tests/helpers/axe.ts";
@@ -360,5 +361,25 @@ describe("usePluginActions", () => {
 		await expect
 			.element(screen.container.querySelector<HTMLElement>("[data-answer]")!)
 			.toHaveTextContent("failed: No host runs this component");
+	});
+});
+
+describe("the calls of actions", () => {
+	it("do not make an effect run again, although the host counts the open calls", async () => {
+		let open = $state(0);
+		const runtime = new ClientRuntime([], async () => {
+			open += 1;
+		});
+		let runs = 0;
+		const stop = $effect.root(() => {
+			$effect(() => {
+				runs += 1;
+				void runtime.callAction!("builtin:one" as never, "read", {});
+			});
+		});
+		flushSync();
+		expect(open).toBe(1);
+		expect(runs).toBe(1);
+		stop();
 	});
 });
