@@ -3,7 +3,8 @@
  * exports, and installs the tarball into a scratch copy of `tests/fixtures/external-plugin` outside
  * the workspace. There the copy is generated (`tingbok-plugin i18n`), type checked, and its tests run
  * against PostgreSQL (the `DB_*` variables), and every export is resolved as a plugin would. A plugin
- * written by the tarball's `tingbok-plugin new` is then installed, type checked and tested the same way.
+ * written by the tarball's `tingbok-plugin new` is then installed, type checked and tested the same way. The
+ * prototypes of planned plugins (`tests/fixtures/plugins/roadmap-*`) are type checked next to them.
  *
  *   node scripts/sdk-pack-smoke.ts <scratch-dir> <tarball-dir>
  */
@@ -16,8 +17,12 @@ import {
 	rmSync,
 	writeFileSync,
 } from "node:fs";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+	INSTALLED_ROADMAP_PLUGIN,
+	ROADMAP_PLUGINS,
+} from "../src/lib/plugin-runtime/build/sources.ts";
 
 const REPOSITORY = fileURLToPath(new URL("..", import.meta.url));
 const SDK = join(REPOSITORY, "packages/plugin-sdk");
@@ -78,6 +83,13 @@ export function tarballProblems(
 		if (/\.ts$/.test(path) && !path.endsWith(".d.ts") && !template) {
 			problems.push(`TypeScript source ${path} is in the tarball`);
 		}
+	}
+	// Without its declarations a module is `any` for a plugin, and the compiler does not say so.
+	for (const path of paths) {
+		if (/^(bin|catalogue|template)\//.test(path)) continue;
+		const types = path.replace(/\.js$|(?<=\.svelte)$/, ".d.ts");
+		if (types !== path && !paths.includes(types))
+			problems.push(`no types for ${path}`);
 	}
 	for (const [key, target] of Object.entries(manifest.exports)) {
 		for (const file of targetsOf(target)) {
@@ -196,8 +208,23 @@ export function main(scratchArg: string, tarballArg: string): void {
 		scratch,
 	);
 	resolveExports(scratch, manifest);
+	checkPrototypes(scratch);
 	checkTemplate(scratch, tarball);
 	console.log("sdk:pack-smoke: passed");
+}
+
+/** Each prototype of a planned plugin type checks in the place of the scratch plugin, with what is installed there. */
+function checkPrototypes(scratch: string): void {
+	for (const path of [...ROADMAP_PLUGINS, INSTALLED_ROADMAP_PLUGIN]) {
+		const folder = join(scratch, "prototypes", basename(path));
+		cpSync(join(REPOSITORY, path), folder, {
+			recursive: true,
+			filter: (file) => !/i18n\.gen\./.test(file),
+		});
+		cpSync(join(scratch, "tsconfig.json"), join(folder, "tsconfig.json"));
+		run("npx", ["tingbok-plugin", "i18n"], folder);
+		run("npx", ["svelte-check", "--tsconfig", "./tsconfig.json"], folder);
+	}
 }
 
 /**

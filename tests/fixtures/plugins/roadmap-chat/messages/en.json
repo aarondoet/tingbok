@@ -1,0 +1,13 @@
+{
+	"title": "Chat",
+	"description": "Adds todos from a chat, and announces published protocols there.",
+	"signing_secret": "Signing secret of the chat",
+	"webhook_url": "Address for messages to the chat",
+	"language": "Language of announcements",
+	"channels": "Channels",
+	"channel": "Channel in the chat",
+	"type": "Short name of the meeting type",
+	"no_type": "No meeting type belongs to this channel.",
+	"added": "Noted as {$id}.",
+	"published": "A protocol was published: {$link}"
+}

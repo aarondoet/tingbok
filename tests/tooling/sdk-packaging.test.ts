@@ -2,12 +2,18 @@ import {
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
+	readdirSync,
 	readFileSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import {
+	builtinDeclarations,
+	builtinEntries,
+} from "../../packages/plugin-sdk/scripts/build-builtin-types.ts";
 import {
 	distExports,
 	distManifest,
@@ -19,6 +25,10 @@ import {
 	optionalPeers,
 	tarballProblems,
 } from "../../scripts/sdk-pack-smoke.ts";
+import {
+	INSTALLED_ROADMAP_PLUGIN,
+	ROADMAP_PLUGINS,
+} from "../../src/lib/plugin-runtime/build/sources.ts";
 
 /** A tree of files under a fresh folder. */
 function tree(files: Record<string, string>): string {
@@ -36,10 +46,13 @@ const SHIPPED = [
 	"index.d.ts",
 	"ui/theme.css",
 	"ui/Button.svelte",
+	"ui/Button.svelte.d.ts",
 	"bin/tingbok-plugin.js",
 	"i18n/runtime.js",
+	"i18n/runtime.d.ts",
 	"catalogue/m/ui_close.js",
 	"testing/vite.js",
+	"testing/vite.d.ts",
 	"template/package.json",
 	"template/manifest.ts",
 	"template/client.ts",
@@ -103,11 +116,102 @@ describe("tarballProblems", () => {
 		);
 	});
 
+	it("rejects a module or a component without types", () => {
+		expect(
+			tarballProblems([...SHIPPED, "time/index.js", "ui/A.svelte"], {
+				exports: {},
+			}),
+		).toEqual(["no types for time/index.js", "no types for ui/A.svelte"]);
+	});
+
 	it("rejects an export whose target is not in the tarball", () => {
 		expect(
 			tarballProblems(SHIPPED, { exports: { "./time": "./time/index.js" } }),
 		).toEqual(["export ./time points at missing time/index.js"]);
 	});
+});
+
+describe("the public types of the built-in plugins", () => {
+	const packageDir = join(import.meta.dirname, "../../packages/plugin-sdk");
+	const builtinDir = join(import.meta.dirname, "../../src/plugins/builtin");
+	const options = {
+		target: ts.ScriptTarget.ESNext,
+		module: ts.ModuleKind.ESNext,
+		moduleResolution: ts.ModuleResolutionKind.Bundler,
+		allowImportingTsExtensions: true,
+		strict: true,
+		skipLibCheck: true,
+	};
+
+	it("has an entry for each plugin with public types", () => {
+		const published = readdirSync(builtinDir)
+			.filter((name) => existsSync(join(builtinDir, name, "types.ts")))
+			.sort();
+		expect(builtinEntries(packageDir).sort()).toEqual(published);
+		const { exports } = JSON.parse(
+			readFileSync(join(packageDir, "package.json"), "utf8"),
+		) as { exports: Record<string, unknown> };
+		expect(
+			Object.keys(exports)
+				.filter((key) => key.startsWith("./builtin/"))
+				.sort(),
+		).toEqual(published.map((name) => `./builtin/${name}`));
+	});
+
+	it("takes along the files next to the types that they need", () => {
+		const root = tree({
+			"a/types.ts":
+				'import type { Dto } from "./dto.ts";\nexport interface A { dto: Dto }\n',
+			"a/dto.ts": "export type Dto = { id: string };\n",
+			"a/server.ts": "export const secret = 1;\n",
+		});
+		const files = builtinDeclarations(["a"], root, options);
+		expect([...files.keys()]).toEqual(["a/types.ts", "a/dto.ts"]);
+		expect(files.get("a/dto.ts")).toContain("id: string");
+	});
+
+	it("refuses types that need something the package does not bring", () => {
+		const library = tree({
+			"a/types.ts":
+				'import type { X } from "some-library";\nexport interface A { x: X }\n',
+		});
+		expect(() => builtinDeclarations(["a"], library, options)).toThrow(
+			"a/types.ts is public and needs some-library",
+		);
+		const outside = tree({
+			"core.ts": "export type X = string;\n",
+			"plugins/a/types.ts":
+				'import type { X } from "../../core.ts";\nexport interface A { x: X }\n',
+		});
+		expect(() =>
+			builtinDeclarations(["a"], join(outside, "plugins"), options),
+		).toThrow("The public types of a built-in plugin need ../core.ts");
+	});
+});
+
+describe("the prototypes of planned plugins", () => {
+	it.each([...ROADMAP_PLUGINS, INSTALLED_ROADMAP_PLUGIN])(
+		"%s imports only what the SDK offers",
+		(path) => {
+			const dir = join(import.meta.dirname, "../..", path);
+			const foreign = readdirSync(dir)
+				.filter((file) => /\.(ts|svelte)$/.test(file) && !/\.gen\./.test(file))
+				.flatMap((file) =>
+					[
+						...readFileSync(join(dir, file), "utf8").matchAll(
+							/(?:from|import\()\s*"([^"]+)"/g,
+						),
+					].map(([, specifier]) => specifier!),
+				)
+				.filter(
+					(specifier) =>
+						!/^(\.\/[^/]+|node:[a-z]+|svelte|valibot|@tingbok\/plugin-sdk(\/[a-z/]+)?)$/.test(
+							specifier,
+						),
+				);
+			expect(foreign).toEqual([]);
+		},
+	);
 });
 
 describe("optionalPeers", () => {

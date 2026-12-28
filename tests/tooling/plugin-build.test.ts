@@ -63,6 +63,9 @@ describe("the plugin build in development", () => {
 				["fixture:pack-a", "plugin_fixture_pack_a_title"],
 				["fixture:pack-b", "plugin_fixture_pack_b_title"],
 				["example:surface", "plugin_example_surface_title"],
+				["roadmap:import", "plugin_roadmap_import_title"],
+				["roadmap:chat", "plugin_roadmap_chat_title"],
+				["roadmap:suggest", "plugin_roadmap_suggest_title"],
 			]);
 			const migrations = (await server.ssrLoadModule(
 				"virtual:plugins/migrations",

@@ -1,0 +1,14 @@
+{
+	"title": "Import minutes",
+	"description": "Makes a protocol of a Markdown file and its attachments.",
+	"permission_use": "Import minutes",
+	"type": "Meeting type",
+	"files": "The Markdown file and its attachments",
+	"send": "Import",
+	"imported": "The minutes were imported.",
+	"known": "These minutes were imported before.",
+	"open": "Open the protocol",
+	"no_minutes": "Choose a Markdown file (.md).",
+	"no_date": "The file does not say when the meeting was.",
+	"failed": "The import failed."
+}

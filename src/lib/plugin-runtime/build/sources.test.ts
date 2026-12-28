@@ -7,6 +7,7 @@ import {
 	messageSources,
 	pluginEntries,
 	SAMPLE_PLUGIN,
+	ROADMAP_PLUGINS,
 	SURFACE_PLUGIN,
 	TEST_PACKS,
 	TEST_TRANSLATIONS,
@@ -37,6 +38,7 @@ describe("pluginEntries", () => {
 			SAMPLE_PLUGIN,
 			...TEST_PACKS,
 			SURFACE_PLUGIN,
+			...ROADMAP_PLUGINS,
 		]);
 		expect(pluginEntries(["a"], { TINGBOK_TEST_ROUTES: "0" })).toEqual(["a"]);
 	});

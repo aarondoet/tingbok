@@ -15,6 +15,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
+import { INSTALLED_ROADMAP_PLUGIN } from "../../src/lib/plugin-runtime/build/sources.ts";
 import { findPlugins } from "../check-no-official-plugins.ts";
 import {
 	OFFICIAL_DIR,
@@ -57,7 +58,8 @@ export function makeRepository(root: string, dir: string): string[] {
 		join(dir, "package.json"),
 		JSON.stringify({ name: "official", private: true, workspaces }),
 	);
-	const plugins = testedPlugins(root).map((folder) => {
+	const folders = [...testedPlugins(root), INSTALLED_ROADMAP_PLUGIN];
+	const plugins = folders.map((folder) => {
 		const target = `${OFFICIAL_DIR}/${basename(folder)}`;
 		cpSync(join(root, folder), join(dir, target), {
 			recursive: true,
@@ -77,7 +79,7 @@ export function makeRepository(root: string, dir: string): string[] {
 	});
 }
 
-/** Builds the app at `root` with every official plugin and fixture; throws when that fails. */
+/** Builds the app at `root` with every official plugin and fixture, and a plugin that builds on one; throws when that fails. */
 export function installOfficialPlugins(root: string): void {
 	const scratch = mkdtempSync(join(tmpdir(), "official-plugins-"));
 	try {

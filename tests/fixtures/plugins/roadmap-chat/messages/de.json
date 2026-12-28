@@ -1,0 +1,13 @@
+{
+	"title": "Chat",
+	"description": "Legt Aufgaben aus einem Chat an und meldet dort veröffentlichte Protokolle.",
+	"signing_secret": "Signaturgeheimnis des Chats",
+	"webhook_url": "Adresse für Nachrichten an den Chat",
+	"language": "Sprache der Ankündigungen",
+	"channels": "Kanäle",
+	"channel": "Kanal im Chat",
+	"type": "Kurzname der Sitzungsart",
+	"no_type": "Zu diesem Kanal gehört keine Sitzungsart.",
+	"added": "Notiert als {$id}.",
+	"published": "Ein Protokoll wurde veröffentlicht: {$link}"
+}

@@ -1,0 +1,13 @@
+{
+	"title": "Terminumfragen",
+	"description": "Lässt über den Termin einer Sitzung abstimmen und legt ihr Protokoll an.",
+	"permission_use": "An Terminumfragen teilnehmen",
+	"type": "Sitzungsart",
+	"question": "Frage",
+	"dates": "Termine",
+	"dates_hint": "Ein Datum pro Zeile, zum Beispiel 2027-01-14",
+	"open": "Umfrage starten",
+	"close": "Umfrage beenden",
+	"protocol": "Protokoll des gewählten Termins öffnen",
+	"gone": "Diese Umfrage gibt es nicht."
+}

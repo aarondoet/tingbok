@@ -1,0 +1,12 @@
+{
+	"name": "tingbok-roadmap-import",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"tingbokPlugin": {
+		"id": "roadmap:import",
+		"manifest": "./manifest.ts",
+		"server": "./server.ts",
+		"client": "./client.ts"
+	}
+}

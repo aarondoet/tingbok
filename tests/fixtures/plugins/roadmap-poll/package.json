@@ -1,0 +1,28 @@
+{
+	"name": "tingbok-roadmap-poll",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"tingbokPlugin": {
+		"id": "roadmap:poll",
+		"manifest": "./manifest.ts",
+		"server": "./server.ts",
+		"client": "./client.ts"
+	},
+	"peerDependencies": {
+		"@tingbok/plugin-sdk": "*",
+		"svelte": "*",
+		"valibot": "*"
+	},
+	"peerDependenciesMeta": {
+		"@tingbok/plugin-sdk": {
+			"optional": true
+		},
+		"svelte": {
+			"optional": true
+		},
+		"valibot": {
+			"optional": true
+		}
+	}
+}

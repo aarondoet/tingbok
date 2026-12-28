@@ -1,0 +1,13 @@
+{
+	"title": "Date polls",
+	"description": "Lets people vote on the date of a meeting, and creates its protocol.",
+	"permission_use": "Vote in date polls",
+	"type": "Meeting type",
+	"question": "Question",
+	"dates": "Dates",
+	"dates_hint": "One date per line, such as 2027-01-14",
+	"open": "Start the poll",
+	"close": "End the poll",
+	"protocol": "Open the protocol of the chosen date",
+	"gone": "This poll does not exist."
+}

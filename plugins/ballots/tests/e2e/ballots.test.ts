@@ -162,3 +162,43 @@ test("people vote on a motion in secret, and by roll call, and the protocol gets
 	await expect(source(page)).toContainText(/for:/, { timeout: 15_000 });
 	await expect(source(page)).not.toContainText("votes: 1/1/0");
 });
+
+/*
+ * The prototype of a planned plugin (`tests/fixtures/plugins/roadmap-poll`) uses only what the SDK's package and the
+ * guide of the ballots offer: people choose among dates, and the chosen one gets a protocol.
+ */
+test("another plugin holds a poll with options of its own, and acts on the result", async ({
+	page,
+	gotoHydrated,
+	expectAccessible,
+}) => {
+	test.setTimeout(120_000);
+	await signInMember(page, "Paula Poll");
+	// The person of a new account is created shortly after the first sign-in.
+	await draftProtocol(page);
+	const enabled = await page.request.get(
+		"/test/plugin-pages?active=builtin:people,builtin:attendance,builtin:motions,tingbok:ballots,roadmap:poll",
+	);
+	expect(enabled.status(), await enabled.text()).toBe(200);
+	const question = `When do we meet? ${randomUUID().slice(0, 8)}`;
+	const poll = page.getByRole("article", { name: question });
+
+	await gotoHydrated("/x/roadmap/poll");
+	await page.getByRole("textbox", { name: /^Question/ }).fill(question);
+	await page
+		.getByRole("textbox", { name: /^Dates/ })
+		.fill("2027-01-14\n2027-01-21");
+	await page.getByRole("button", { name: "Start the poll" }).click();
+	await poll
+		.getByRole("button", { name: "Thursday, January 21, 2027" })
+		.click();
+	await page.getByRole("button", { name: "Cast this vote" }).click();
+	await expect(poll.getByText("Your vote has been cast.")).toBeVisible();
+	await expectAccessible();
+
+	await poll.getByRole("button", { name: "End the poll" }).click();
+	await poll
+		.getByRole("link", { name: "Open the protocol of the chosen date" })
+		.click();
+	await expect(page).toHaveURL(/\/protocols\/.+-2027-01-21/);
+});
