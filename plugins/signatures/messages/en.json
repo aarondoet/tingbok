@@ -1,0 +1,201 @@
+{
+	"title": "Signatures",
+	"description": "Electronic signatures of published protocols by roles such as chair and minute taker.",
+	"permission_read": "See who signed a protocol",
+	"permission_sign": "Sign protocols",
+	"heading": {
+		"message": "To sign",
+		"description": "The page with the protocols somebody can sign, also in the navigation."
+	},
+	"heading_signatures": {
+		"message": "Signatures",
+		"description": "A heading above who signed a protocol."
+	},
+	"protocol_name": {
+		"message": "{$type}, {$date :date style=long}",
+		"description": "A protocol: its meeting type and its date."
+	},
+	"name_removed": {
+		"message": "Name removed",
+		"description": "In place of the name of somebody whose personal data was deleted."
+	},
+	"day": {
+		"message": "{$date :date style=medium}",
+		"description": "A date, on its own."
+	},
+	"badge_signed": {
+		"message": "Signed",
+		"description": "A badge at a protocol that everybody signed who has to."
+	},
+	"badge_missing": {
+		"message": "Signature missing: {$roles :list}",
+		"description": "A badge at a protocol. The roles are names such as Chair."
+	},
+	"badge_signature": {
+		"message": "{$role}: {$name}, {$date :date style=medium}",
+		"description": "A badge at a protocol: who signed for a role, and when."
+	},
+	"badge_void": {
+		"message": "Signatures void since {$date :date style=medium}",
+		"description": "A badge at a protocol that was unpublished after somebody signed it."
+	},
+	"load_failed": "The signatures could not be loaded.",
+	"noscript": "Signing needs JavaScript.",
+	"state_waiting": "This protocol can be signed as soon as its minutes are approved.",
+	"state_open": "This protocol is waiting for signatures.",
+	"state_signed": "Everybody who has to sign this protocol has signed it.",
+	"column_role": {
+		"message": "Role",
+		"description": "A column: in which role somebody signs, such as Chair."
+	},
+	"column_signature": {
+		"message": "Signature",
+		"description": "A column: who signed, and when."
+	},
+	"signed_by": {
+		"message": "{$name}, {$at :datetime dateStyle=medium timeStyle=short}",
+		"description": "Who signed, and when."
+	},
+	"missing": {
+		"message": "Missing",
+		"description": "In place of a signature nobody has given yet."
+	},
+	"zone": "Times are in the time zone {$zone}.",
+	"level_simple": {
+		"message": "Simple electronic signature",
+		"description": "The kind of signature, in the sense of the eIDAS regulation."
+	},
+	"level_note": "These are simple electronic signatures. Whoever signed confirmed directly before who they are by signing in again.",
+	"checksums": "Checksums of the signed files (SHA-256)",
+	"hash_public": "Public version",
+	"hash_internal": "Complete version",
+	"download_signed": {
+		"message": "Signed PDF",
+		"description": "A link to a download."
+	},
+	"download_signed_internal": {
+		"message": "Signed PDF (complete)",
+		"description": "A link to a download that includes the internal parts."
+	},
+	"details_link": {
+		"message": "Signatures",
+		"description": "A link to the page that says who signed a protocol."
+	},
+	"final_note": "Unpublishing this protocol makes its signatures void.",
+	"void_title": "Earlier signatures are void",
+	"void_body": "This protocol was signed before, but its publication was withdrawn on {$at :datetime dateStyle=medium timeStyle=short}. These signatures no longer count:",
+	"void_entry": {
+		"message": "{$role}: {$name}, {$at :datetime dateStyle=medium timeStyle=short}",
+		"description": "Who had signed for a role, and when."
+	},
+	"ask_intro": "This protocol was published before its meeting type needed signatures.",
+	"ask_button": "Request signatures",
+	"ask_title": "Request signatures for this protocol?",
+	"ask_body": "Everybody who may sign gets a mail as soon as the protocol can be signed.",
+	"ask_failed": "Signatures could not be requested. Load the page again to see how things are now.",
+	"sign_heading": "Your signature",
+	"sign_no_read": "You are named to sign, but you may not read the internal parts of this protocol. A signature covers the whole protocol, so ask for access first.",
+	"sign_read": "Read what you sign first:",
+	"sign_file_public": {
+		"message": "Public version (PDF)",
+		"description": "A link to a download."
+	},
+	"sign_file_internal": {
+		"message": "Complete version (PDF)",
+		"description": "A link to a download."
+	},
+	"sign_both": "Your signature covers both files.",
+	"sign_confirm_hint": "Before you sign, confirm who you are by signing in again. That counts for 5 minutes.",
+	"sign_confirm": {
+		"message": "Sign in again",
+		"description": "A link to the page that asks for a new sign-in before a signature."
+	},
+	"sign_until": "You confirmed who you are. You can sign until {$at :time style=short}.",
+	"sign_role": {
+		"message": "Sign as",
+		"description": "The label of a choice of roles, such as Chair."
+	},
+	"sign_button": {
+		"message": "Sign as {$role}",
+		"description": "A button. The role is a name such as Chair."
+	},
+	"sign_title": "Sign this protocol as {$role}?",
+	"sign_body": "Your name, your role and the time will be visible to everybody who may read this protocol. You cannot take a signature back.",
+	"sign_done": "You have signed this protocol.",
+	"sign_failed": "That did not work. Load the page again to see how things are now.",
+	"problem_gone": "The protocol was published again or withdrawn in the meantime. Nothing was signed. Load the page again.",
+	"problem_internal": "You may not read the internal parts of this protocol, so you cannot sign it.",
+	"problem_approval": "The minutes are not approved any more, so they cannot be signed now.",
+	"problem_taken": "Somebody else has signed for this role in the meantime.",
+	"problem_not_member": "You are not in the people group of this role any more.",
+	"problem_twice": "You have already signed this protocol. Nobody can sign it in two roles.",
+	"problem_confirm": "The 5 minutes are over. Sign in again, then sign.",
+	"problem_file": "The published PDF is missing or was changed, so nothing was signed. Tell an administrator.",
+	"details_missing": "There are no signatures to show for this protocol.",
+	"details_check": "The signed PDF starts with the published file and ends with a page about the signatures. That page says how to check the checksum.",
+	"list_empty": "Nothing is waiting for your signature.",
+	"list_intro": "These protocols are waiting for your signature. Open one to read and sign it.",
+	"list_more": "Only the first {$count :integer} are shown.",
+	"column_protocol": "Protocol",
+	"column_since": "Waiting since",
+	"roles": {
+		"message": "{$roles :list style=short type=disjunction}",
+		"description": "The roles somebody can sign for: one of them."
+	},
+	"type_intro": "Published protocols of this meeting type need a signature for each of these roles. Without roles nobody has to sign.",
+	"type_public": "Everybody who may read a published protocol sees who signed it, in which role and when, and can download the signed PDF. If the public may read the protocols, that is everybody.",
+	"type_loading": "Loading the signatures …",
+	"type_failed": "The settings of the signatures could not be loaded. Saving does not change them.",
+	"type_no_groups": "There are no people groups yet. Create one under People first, for example for the chairs.",
+	"type_role_name": "Name of role {$number :integer}",
+	"type_role_name_hint": "For example: Chair",
+	"type_role_group": "Who may sign for role {$number :integer}",
+	"type_role_group_hint": "Any member of this people group can sign. Members need an account and the right to read the internal parts.",
+	"type_level": "Level of the signatures",
+	"type_level_hint": "Every role of the meeting type signs at this level.",
+	"type_role_remove": "Remove role {$number :integer}",
+	"type_role_add": "Add role",
+	"type_approval": "Protocols can be signed only once the minutes are approved",
+	"type_remind": "Days until the reminder",
+	"type_remind_hint": "Whoever has not signed by then gets one more mail. 0 for no reminder.",
+	"type_scope": "A change applies to protocols that are published from now on and to those that wait for signatures but have none yet. A protocol with a signature keeps its roles. For an older protocol, an editor can request signatures on its page.",
+	"type_saved": "The signatures were saved.",
+	"type_save_failed": "The signatures could not be saved.",
+	"type_problem_names": "The signatures were not saved: every role needs a name of its own.",
+	"type_problem_group": "The signatures were not saved: a people group does not exist any more. Choose another one.",
+	"mail_subject": "Please sign: {$protocol}",
+	"mail_intro": "The protocol {$protocol} is waiting for your signature.",
+	"mail_reminder_subject": "Reminder: please sign {$protocol}",
+	"mail_reminder_intro": "The protocol {$protocol} is still waiting for a signature.",
+	"mail_roles": {
+		"message": "You can sign for: {$roles :list type=disjunction}.",
+		"description": "The roles are names such as Chair."
+	},
+	"copy_heading": {
+		"message": "Signatures",
+		"description": "The heading of the page that is added to a signed PDF."
+	},
+	"copy_intro": "This page was added to the published protocol. The people below signed the published protocol electronically.",
+	"copy_time": "Signed on {$at :datetime dateStyle=long timeStyle=short} ({$zone})",
+	"copy_public": "Checksum of the published public version (SHA-256)",
+	"copy_internal": "Checksum of the published complete version (SHA-256)",
+	"copy_check": "To check this file: its first {$bytes} bytes are the published file, unchanged. Their SHA-256 checksum has to be the one that was signed.",
+	"copy_level": "These are simple electronic signatures, given in Tingbok. Whoever signed confirmed directly before who they are by signing in again. They are not qualified electronic signatures.",
+	"copy_missing": "There is no signed copy of this protocol.",
+	"copy_changed": "The published file is missing or was changed, so there is no signed copy. Tell an administrator.",
+	"forget_signed": "This person has signed a protocol, and the signature is in force. Without the name it proves nothing.",
+	"dataset_signatures": {
+		"message": "Signatures of protocols",
+		"description": "A kind of stored data."
+	},
+	"export_role": {
+		"message": "Signed as",
+		"description": "A label in the export of a person's data."
+	},
+	"export_name": "Name",
+	"export_time": "Time",
+	"export_instant": {
+		"message": "{$at :datetime}",
+		"description": "A time, on its own."
+	}
+}

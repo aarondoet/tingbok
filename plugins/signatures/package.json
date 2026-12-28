@@ -1,0 +1,36 @@
+{
+	"name": "@tingbok/plugin-signatures",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"tingbokPlugin": {
+		"id": "tingbok:signatures",
+		"manifest": "./manifest.ts",
+		"server": "./server.ts",
+		"client": "./client.ts"
+	},
+	"devDependencies": {
+		"@expo-google-fonts/noto-sans": "0.4.2",
+		"@libpdf/core": "0.5.4"
+	},
+	"peerDependencies": {
+		"@tingbok/plugin-sdk": "*",
+		"drizzle-orm": "*",
+		"svelte": "*",
+		"valibot": "*"
+	},
+	"peerDependenciesMeta": {
+		"@tingbok/plugin-sdk": {
+			"optional": true
+		},
+		"drizzle-orm": {
+			"optional": true
+		},
+		"svelte": {
+			"optional": true
+		},
+		"valibot": {
+			"optional": true
+		}
+	}
+}
