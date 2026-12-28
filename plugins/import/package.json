@@ -1,0 +1,36 @@
+{
+	"name": "@tingbok/plugin-import",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"tingbokPlugin": {
+		"id": "tingbok:import",
+		"manifest": "./manifest.ts",
+		"server": "./server.ts",
+		"client": "./client.ts"
+	},
+	"devDependencies": {
+		"@zip.js/zip.js": "^2.29.0",
+		"yaml": "^2.9.1"
+	},
+	"peerDependencies": {
+		"@tingbok/plugin-sdk": "*",
+		"drizzle-orm": "*",
+		"svelte": "*",
+		"valibot": "*"
+	},
+	"peerDependenciesMeta": {
+		"@tingbok/plugin-sdk": {
+			"optional": true
+		},
+		"drizzle-orm": {
+			"optional": true
+		},
+		"svelte": {
+			"optional": true
+		},
+		"valibot": {
+			"optional": true
+		}
+	}
+}
