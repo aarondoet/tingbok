@@ -88,6 +88,13 @@ export interface AttendanceExports {
 	 */
 	expectedMembers(typeId: string): Promise<number | undefined>;
 	/**
+	 * Who is expected at the meetings of a type: the active people of its expected-members group, guests included.
+	 * Empty while no group is set.
+	 */
+	expectedPeople(
+		typeId: string,
+	): Promise<{ personId: string; displayName: string; kind: PersonKind }[]>;
+	/**
 	 * The head count of the protocol's current text. `headcount` answers from the rows, which a compile
 	 * rebuilds afterwards; this one is for a reader that must not lag behind, such as a compile itself.
 	 */
@@ -172,6 +179,14 @@ declare module "@tingbok/plugin-sdk" {
 		/** The list of a protocol changed: `personIds` came onto it, left it, or have other times, roles or proxies. */
 		"builtin:attendance/attendance.changed": HookSpec<
 			{ protocolId: string; personIds: string[] },
+			"after"
+		>;
+		/**
+		 * The people who are expected at the meetings of a type may be others now: its group was changed, somebody
+		 * joined or left it, or somebody was archived. Read them with `expectedPeople`.
+		 */
+		"builtin:attendance/expected.changed": HookSpec<
+			{ typeId: string },
 			"after"
 		>;
 		/**

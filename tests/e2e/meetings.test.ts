@@ -114,10 +114,11 @@ test("a meeting block plans the next meeting: the draft's sidebar and the dashbo
 	await startMeeting(page);
 	await addAuthor(page);
 	await typeMeetingBlock(page);
-	// The block must reach the server before the compile, which reads the saved text.
-	await expect(
-		page.getByText("Connected. All changes are saved."),
-	).toBeVisible();
+	// The block must reach the server before the compile, which reads the saved text. Each keystroke is a change of its
+	// own, so a busy machine takes several seconds.
+	await expect(page.getByText("Connected. All changes are saved.")).toBeVisible(
+		{ timeout: 30_000 },
+	);
 	await page.getByRole("button", { name: "Compile draft" }).click();
 	await expect(page.getByText("Draft", { exact: true }).first()).toBeVisible();
 

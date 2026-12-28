@@ -8,6 +8,9 @@ import CalendarTypeSettings from "./CalendarTypeSettings.svelte";
 import EventForm from "./EventForm.svelte";
 import EventList from "./EventList.svelte";
 import EventRow from "./EventRow.svelte";
+import EventsPage from "./EventsPage.svelte";
+import { m } from "./i18n.gen.js";
+import ReplyPage from "./ReplyPage.svelte";
 import SharedCalendarWidget from "./SharedCalendarWidget.svelte";
 import UpcomingWidget from "./UpcomingWidget.svelte";
 import UserCalendars from "./UserCalendars.svelte";
@@ -20,6 +23,14 @@ export default defineClient(({ ui }) => {
 	ui.settingWidget("calendar-shared", SharedCalendarWidget);
 	// The meeting type form: the type's shared calendar, after the section of the meetings plugin.
 	ui.slot("type.form.section", CalendarTypeSettings, { order: 30 });
+	// The invitations of the user and the events they created, and the page the links in the mails open.
+	ui.route("/events", EventsPage, { title: m.events_page_title });
+	ui.route("/reply", ReplyPage, { title: m.reply_page_title, public: true });
+	ui.navItem({
+		label: m.nav_events,
+		href: "/x/builtin/calendar/events",
+		order: 32,
+	});
 	// "My upcoming" on the dashboard: the user's own events, from the calendars they chose to show.
 	ui.dashboardWidget(UpcomingWidget);
 	// The "Upcoming" block, under its name and its alias: a renderer is looked up by the name the fence writes.

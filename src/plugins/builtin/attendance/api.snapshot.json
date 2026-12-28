@@ -14,6 +14,7 @@
 		"components": {},
 		"events": {
 			"attendance.changed": "event",
+			"expected.changed": "event",
 			"quorum.changed": "event"
 		},
 		"exports": {
@@ -25,6 +26,7 @@
 				"countNow": "(protocolId: string, time?: string | undefined) => Promise<AttendanceCount>",
 				"electorateNow": "(protocolId: string, votes: readonly { time?: string | undefined; motionId?: string | undefined; }[]) => Promise<AttendanceElectorate[]>",
 				"expectedMembers": "(typeId: string) => Promise<number | undefined>",
+				"expectedPeople": "(typeId: string) => Promise<{ personId: string; displayName: string; kind: PersonKind; }[]>",
 				"expectedWeight": "(typeId: string) => Promise<number | undefined>",
 				"headcount": "(protocolId: string, time?: string | undefined) => Promise<{ members: number; guests: number; total: number; }>",
 				"headcountNow": "(protocolId: string) => Promise<{ members: number; guests: number; total: number; }>",
@@ -254,5 +256,5 @@
 		}
 	},
 	"id": "builtin:attendance",
-	"version": "0.8.0"
+	"version": "0.9.0"
 }

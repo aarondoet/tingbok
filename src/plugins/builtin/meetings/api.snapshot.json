@@ -21,6 +21,7 @@
 				"approvalOf": "(protocolId: string) => Promise<MinutesApproval | undefined>",
 				"approveByCirculation": "(protocolId: string, reference?: string | undefined) => Promise<{ approved: boolean; }>",
 				"meetingUrlOf": "(protocolId: string) => Promise<string | undefined>",
+				"repliesOf": "(protocolId: string) => Promise<MeetingReply[]>",
 				"upcoming": "(options?: { typeId?: string | undefined; limit?: number | undefined; } | undefined) => Promise<UpcomingMeeting[]>"
 			}
 		},
@@ -101,6 +102,12 @@
 							"schema": "string"
 						}
 					},
+					"inviteExpected": {
+						"schema": "optional",
+						"wrapped": {
+							"schema": "boolean"
+						}
+					},
 					"pushToCalendars": {
 						"schema": "optional",
 						"wrapped": {
@@ -178,5 +185,5 @@
 		}
 	},
 	"id": "builtin:meetings",
-	"version": "0.11.0"
+	"version": "0.12.0"
 }

@@ -18,7 +18,6 @@ import * as v from "valibot";
 import {
 	type AccountEnv,
 	type AccountOwner,
-	availableProvider,
 	calendarsFor,
 	deleteAccount,
 	listAccounts,
@@ -36,9 +35,29 @@ import {
 	sharedIdsOf,
 	windowOf,
 } from "./block.ts";
-import { buildICS, buildIcs } from "./ics.ts";
+import { buildICS } from "./ics.ts";
+import {
+	attendeeOfToken,
+	type AttendeeRow,
+	forgetAttendee,
+	type InvitedPeople,
+	isAddress,
+	mergeAttendees,
+	namedAttendees,
+	storeReply,
+} from "./attendees.ts";
+import { runInvitations, whenText } from "./invitations.ts";
 import { listEventsFor } from "./listing.ts";
-import { pullKeyOf, rowsOf, runPull, type PullEnv } from "./pull.ts";
+import {
+	createOwn,
+	dropEnded,
+	invitationFor,
+	isAhead,
+	listInvitations,
+	listOwn,
+	type ViewEnv,
+} from "./own.ts";
+import { pullKeyOf, runPull, type PullEnv } from "./pull.ts";
 import {
 	type FeedEnv,
 	feedBody,
@@ -60,21 +79,19 @@ import manifest, {
 import {
 	account,
 	calendar,
-	calendarEvent,
 	kindSetting,
 	link,
+	REPLIES,
 	signIn,
 	sourceEvent,
 } from "./schema.ts";
 import { runPush } from "./push.ts";
-import { CALDAV, calendarsAt, connect, type ProviderEnv } from "./providers.ts";
+import { CALDAV, calendarsAt, type ProviderEnv } from "./providers.ts";
 import { finishSignIn, startSignIn } from "./sign-in.ts";
 import {
-	detailsOf,
-	icsOf,
 	newId,
+	OWN_KIND,
 	parseSourceKey,
-	payloadOf,
 	type ReconcileBatch,
 	reconcileBatch,
 	removeSource,
@@ -87,6 +104,7 @@ import type {
 	CalendarBeforeWrite,
 	CalendarEventInput,
 	CalendarExports,
+	CalendarInvitee,
 	CalendarProvider,
 	EventsViewData,
 	NewCalendarEvent,
@@ -98,6 +116,8 @@ type Actor = { kind: "user" | "token" | "system" | "anonymous"; id?: string };
 const PERMISSION_READ = "builtin:calendar.read";
 const PERMISSION_CREATE = "builtin:calendar.create-event";
 const PERMISSION_MANAGE = "builtin:calendar.manage";
+/** The link of an invitation says who answers, so anybody who has it may. */
+const PERMISSION_REPLY = "builtin:calendar.reply";
 const PERMISSION_SHARED_NAMES = "builtin:calendar.shared-names";
 /** The section of the meeting type form is for those who manage the type. */
 const PERMISSION_TYPE = "core:meeting-type.manage";
@@ -149,7 +169,41 @@ const eventInput = v.object({
 	allDay: v.boolean(),
 	location: v.optional(v.pipe(v.string(), v.maxLength(300))),
 	description: v.optional(v.pipe(v.string(), v.maxLength(5000))),
+	/** Who is invited: people, everybody in a people group now, and addresses. */
+	people: v.optional(v.pipe(v.array(id), v.maxLength(200))),
+	groups: v.optional(v.pipe(v.array(id), v.maxLength(20))),
+	addresses: v.optional(
+		v.pipe(
+			v.array(
+				v.object({
+					address: v.pipe(v.string(), v.maxLength(254)),
+					name: v.optional(v.pipe(v.string(), v.maxLength(100))),
+				}),
+			),
+			v.maxLength(50),
+		),
+	),
 });
+
+const reply = v.picklist(REPLIES);
+const token = v.pipe(v.string(), v.minLength(1), v.maxLength(100));
+
+const attendeeView = v.object({
+	id: v.string(),
+	personId: v.optional(v.string()),
+	name: v.string(),
+	reply: v.optional(reply),
+});
+
+const eventView = {
+	sourceKey: v.string(),
+	title: v.string(),
+	start: v.string(),
+	end: v.optional(v.string()),
+	allDay: v.boolean(),
+	location: v.optional(v.string()),
+	attendees: v.array(attendeeView),
+};
 
 const wallClock = v.union([
 	v.instance(Temporal.PlainDate),
@@ -179,6 +233,14 @@ const beforeWriteSchema = v.object({
 	url: v.optional(v.string()),
 	status: v.optional(v.picklist(["confirmed", "tentative", "cancelled"])),
 	reminders: v.optional(v.array(v.object({ minutesBefore: v.number() }))),
+	attendees: v.optional(
+		v.array(
+			v.union([
+				v.object({ personId: v.string() }),
+				v.object({ address: v.string(), name: v.optional(v.string()) }),
+			]),
+		),
+	),
 });
 
 /** One event occurrence, as the reader sees it (see `EventOccurrence` in listing.ts). */
@@ -349,6 +411,38 @@ const declared = {
 		input: eventInput,
 		output: v.object({ href: v.string() }),
 	},
+	// The invitations of the user and the events they created, as far as they are not over.
+	invitations: {
+		input: v.object({}),
+		output: v.object({
+			invited: v.array(
+				v.object({ ...eventView, id: v.string(), reply: v.optional(reply) }),
+			),
+			created: v.array(
+				v.object({ ...eventView, calendarName: v.optional(v.string()) }),
+			),
+		}),
+	},
+	reply: {
+		input: v.object({ id, reply }),
+		output: v.object({}),
+	},
+	// What the link of an invitation shows, without signing in.
+	invitation: {
+		input: v.looseObject({ token: v.optional(token) }),
+		output: v.object({
+			/** `over` for an event that took place or was cancelled, `gone` for a link that leads to nothing. */
+			state: v.picklist(["open", "over", "gone"]),
+			title: v.optional(v.string()),
+			when: v.optional(v.string()),
+			location: v.optional(v.string()),
+			url: v.optional(v.string()),
+			description: v.optional(v.string()),
+			name: v.optional(v.string()),
+			reply: v.optional(reply),
+			attendees: v.array(attendeeView),
+		}),
+	},
 	blockEvents: {
 		input: v.object({
 			protocolId: id,
@@ -400,11 +494,26 @@ const declared = {
 /** The time zone-free instant of now, as the job and the rows store it. */
 const nowInstant = () => Temporal.Now.instant();
 
+/** How long the changes of an event are collected before its attendees are written to. */
+const INVITE_DELAY = Temporal.Duration.from({ minutes: 1 });
+
+/** How long answers are collected before the calendars of the attendees show them. */
+const REPLY_DELAY = Temporal.Duration.from({ minutes: 10 });
+
+/** How many events with outside addresses somebody may create in an hour: the app writes to each of them. */
+const ADDRESS_LIMIT = { limit: 20, windowSeconds: 3600 };
+
 export default defineServer({
 	manifest,
 	actions: declared,
+	pages: { "/reply": { load: "invitation" } },
 	setup: (ctx) => {
 		const registry = createKindRegistry();
+		registry.register(PLUGIN_ID, {
+			id: OWN_KIND,
+			label: m.kind_invitations,
+			defaultEnabled: true,
+		});
 		const settings = ctx.settings.global;
 		const readGlobal = async () =>
 			v.parse(globalSettings, await settings.get());
@@ -446,7 +555,11 @@ export default defineServer({
 			now: () => nowInstant().toString(),
 		};
 
-		registerDatasets(ctx.datasets, providerEnv);
+		registerDatasets(ctx.datasets, {
+			...providerEnv,
+			zoneOf: zoneOfContext,
+			now: nowInstant,
+		});
 
 		const beforeWritePoint = ctx.hooks.defineHook(
 			"event.before-write",
@@ -466,7 +579,46 @@ export default defineServer({
 			}
 		};
 
+		// The people directory answers the calendar at system level; what a user may see is checked where they ask.
+		const directory = () => ctx.plugins.get("builtin:people");
+		const people: InvitedPeople = {
+			person: (personId) =>
+				ctx.asSystem(async () => {
+					const found = await directory()?.getPerson({ personId });
+					return found === undefined || found.forgotten
+						? undefined
+						: { personId: found.personId, name: found.displayName };
+				}),
+			userOf: (personId) =>
+				ctx.asSystem(async () => directory()?.userIdOf(personId)),
+			personOf: (userId) =>
+				ctx.asSystem(
+					async () => (await directory()?.personOfUser(userId))?.personId,
+				),
+			addressesOf: (personIds) =>
+				ctx.asSystem(async () => {
+					const found = await directory()?.recipientsOf(
+						personIds.map((personId) => ({ personId })),
+					);
+					return new Map(
+						(found?.recipients ?? []).map(({ personId, email, locale }) => [
+							personId,
+							{ address: email, locale },
+						]),
+					);
+				}),
+		};
+		const attendeeEnv = {
+			people,
+			seal: providerEnv.seal,
+			open: providerEnv.open,
+		};
+
 		const sourceEnvWith = (): SourceEnv => ({
+			attendees: attendeeEnv,
+			inviteQueued: async (tx, sourceKey) => {
+				await ctx.hooks.run(invitePoint, { sourceKey }, { tx });
+			},
 			now: nowInstant,
 			baseUrl: ctx.config.baseUrl,
 			users: ctx.users,
@@ -486,6 +638,7 @@ export default defineServer({
 			baseUrl: ctx.config.baseUrl,
 			removeMode: async () => (await readGlobal()).removeMode,
 			zoneOf: zoneOfContext,
+			people,
 			...providerEnv,
 		});
 
@@ -518,6 +671,85 @@ export default defineServer({
 			await ctx.jobs.enqueue("reconcile", batch, {
 				key: `reconcile:${batch.sourceKey}:${batch.change}:${batch.after ?? ""}`,
 			});
+		});
+
+		// The outbox point of the mails to the attendees of an event. The job waits a moment, so several changes in a row
+		// make one mail.
+		const invitePoint = ctx.hooks.defineHook(
+			"event.invite",
+			v.object({ sourceKey: v.string() }),
+		);
+		ctx.hooks.after(invitePoint, async ({ sourceKey }) => {
+			await ctx.jobs.enqueue(
+				"invite",
+				{ sourceKey },
+				{
+					key: `invite:${sourceKey}`,
+					startAfter: nowInstant().add(INVITE_DELAY),
+				},
+			);
+		});
+		ctx.jobs.define<{ sourceKey: string }>("invite", async ({ sourceKey }) => {
+			await runInvitations(
+				ctx.db,
+				{
+					...attendeeEnv,
+					now: nowInstant,
+					baseUrl: ctx.config.baseUrl,
+					zoneOf: zoneOfContext,
+					// Mail depends on this plugin through the meetings, so it is asked for only when it is needed.
+					mail: () => ctx.plugins.get("builtin:mail"),
+					failed: (error, attendeeId) =>
+						ctx.logger.warn(
+							{ error, attendeeId },
+							"An invitation could not be sent",
+						),
+				},
+				sourceKey,
+			);
+			await dropEnded(ctx.db, sourceKey);
+		});
+
+		const replied = ctx.events.define(
+			"attendee.replied",
+			v.object({
+				sourceKey: v.string(),
+				personId: v.optional(v.string()),
+				reply,
+			}),
+		);
+		ctx.hooks.after("builtin:calendar/attendee.replied", async (answer) => {
+			await ctx.jobs.enqueue(
+				"reconcile",
+				{ sourceKey: answer.sourceKey, change: newId() },
+				{
+					key: `reconcile:${answer.sourceKey}:replies`,
+					startAfter: nowInstant().add(REPLY_DELAY),
+				},
+			);
+		});
+		/** Stores an answer and tells the other plugins and, later, the calendars. */
+		const answer = async (
+			db: PluginDb,
+			row: AttendeeRow,
+			given: v.InferOutput<typeof reply>,
+		) => {
+			await db.transaction(async (tx) => {
+				if (!(await storeReply(tx, row.id, given, nowInstant().toString()))) {
+					return;
+				}
+				await replied.emit(tx, {
+					sourceKey: row.sourceKey,
+					...(row.personId === null ? {} : { personId: row.personId }),
+					reply: given,
+				});
+			});
+		};
+		ctx.hooks.after("builtin:people/person.merged", async (merged) => {
+			await mergeAttendees(ctx.db, merged.fromPersonId, merged.intoPersonId);
+		});
+		ctx.hooks.after("builtin:people/person.forgotten", async (gone) => {
+			await forgetAttendee(ctx.db, gone.personId);
 		});
 
 		/** The environment of a pull: the account's connection, and the queue of the next pull. */
@@ -562,8 +794,27 @@ export default defineServer({
 			return shared.length === calendarIds.length ? shared : undefined;
 		};
 
+		/** Whom a user may invite: people they can see, and a limited number of times others by their address. */
+		const checkInvitees = async (
+			userId: string,
+			invitees: readonly CalendarInvitee[],
+		) => {
+			for (const invitee of invitees) {
+				if (!("personId" in invitee)) continue;
+				if ((await directory()?.getPerson(invitee)) === undefined) {
+					throw new ActionAbort(m.error_attendee_unknown);
+				}
+			}
+			if (!invitees.some((invitee) => "address" in invitee)) return;
+			const { allowed } = await ctx.rateLimit.consume({
+				key: `invite:${userId}`,
+				...ADDRESS_LIMIT,
+			});
+			if (!allowed) throw new ActionAbort(m.error_too_many_invitations);
+		};
+
 		/**
-		 * Writes the event's object to its calendar and mirrors it at once, so the event shows before the next pull.
+		 * Creates an event in a calendar (see `own.ts`), after the other plugins saw it.
 		 * A `shared` create takes shared calendars only; the calendar must be one the user may write to. Without a
 		 * user (at system level) it is any calendar that receives events.
 		 */
@@ -581,7 +832,7 @@ export default defineServer({
 				scope?: "any" | "shared";
 			},
 			input: NewCalendarEvent,
-		): Promise<{ href: string }> => {
+		): Promise<{ sourceKey: string; href: string }> => {
 			const [found] = await db
 				.select({ target: calendar, owner: account })
 				.from(calendar)
@@ -601,6 +852,9 @@ export default defineServer({
 				throw new ActionAbort(m.error_calendar_not_found);
 			}
 			const { target, owner } = found;
+			if (userId !== undefined) {
+				await checkInvitees(userId, input.attendees ?? []);
+			}
 			const shown = await beforeWrite({
 				...input,
 				sender,
@@ -608,41 +862,11 @@ export default defineServer({
 				context,
 			});
 			if ("refused" in shown) throw new ActionAbort(shown.refused);
-			const uid = `${newId()}@${new URL(ctx.config.baseUrl).host}`;
-			const payload = payloadOf(shown);
-			const timeZone = await ctx.time.getTimezone(context);
-			const ics = buildIcs(
-				{ ...icsOf(payload), uid, stamp: nowInstant() },
-				timeZone,
+			return createOwn(
+				db,
+				{ ...sourceEnvWith(), ...providerEnv, zoneOf: zoneOfContext },
+				{ event: shown, target, owner, createdBy: userId, context },
 			);
-			availableProvider(providerEnv, owner.provider);
-			const written = await connect(db, providerEnv, owner).call(
-				(provider, opened) =>
-					provider.write(opened, {
-						calendarId: target.href,
-						uid,
-						event: detailsOf(payload),
-						timeZone,
-						ics,
-					}),
-			);
-			const mirror = rowsOf(
-				target.id,
-				{ href: written.id, etag: written.version ?? null, data: ics },
-				nowInstant().toString(),
-			);
-			await db.transaction(async (tx) => {
-				await tx
-					.delete(calendarEvent)
-					.where(
-						and(
-							eq(calendarEvent.calendarId, target.id),
-							eq(calendarEvent.href, written.id),
-						),
-					);
-				for (const row of mirror) await tx.insert(calendarEvent).values(row);
-			});
-			return { href: written.id };
 		};
 
 		/**
@@ -733,6 +957,7 @@ export default defineServer({
 			"push",
 			async (job) => {
 				await runPush(ctx.db, pushEnv(), job);
+				await dropEnded(ctx.db, job.sourceKey);
 			},
 		);
 		// One batch of an event's reconciliation (a page of an `everyone` audience); see `reconcileBatch`.
@@ -855,13 +1080,27 @@ export default defineServer({
 			);
 		});
 		ctx.hooks.after("user.deleted", async ({ userId }) => {
+			// The events in the calendars of the user end with the account; those in shared calendars stay.
+			const own = await ctx.db
+				.select({ sourceKey: sourceEvent.sourceKey })
+				.from(sourceEvent)
+				.innerJoin(calendar, eq(calendar.id, sourceEvent.calendarId))
+				.where(eq(calendar.ownerId, userId));
+			for (const { sourceKey } of own) {
+				await removeSource(ctx.db, sourceEnvWith(), sourceKey);
+			}
 			await ctx.db.transaction(async (tx) => {
+				await tx
+					.update(sourceEvent)
+					.set({ createdBy: null })
+					.where(eq(sourceEvent.createdBy, userId));
 				await tx.delete(signIn).where(eq(signIn.userId, userId));
 				await tx
 					.delete(account)
 					.where(and(eq(account.scope, "user"), eq(account.ownerId, userId)));
 				await tx.delete(kindSetting).where(eq(kindSetting.userId, userId));
 			});
+			await dropEnded(ctx.db);
 		});
 
 		// -- Actions --------------------------------------------------------------------------------
@@ -1244,12 +1483,34 @@ export default defineServer({
 		});
 
 		/** The event somebody typed into the form: its dates as text, all day or with a time. */
-		const typedEvent = ({
+		const typedEvent = async ({
 			allDay,
 			start,
 			end,
+			people: personIds = [],
+			groups = [],
+			addresses = [],
 			...details
-		}: v.InferOutput<typeof eventInput>): NewCalendarEvent => {
+		}: v.InferOutput<typeof eventInput>): Promise<NewCalendarEvent> => {
+			const members = await Promise.all(
+				groups.map(async (group) => {
+					const found = await directory()?.membersOf(group);
+					// The people directory is off: nobody would be invited, without a word.
+					if (found === undefined)
+						throw new ActionAbort(m.error_attendee_unknown);
+					return found;
+				}),
+			);
+			const attendees: CalendarInvitee[] = [
+				...personIds.map((personId) => ({ personId })),
+				...members.flat(),
+				...addresses.map(({ address, name }) => {
+					if (!isAddress(address.trim())) {
+						throw new ActionAbort(m.error_attendee_address);
+					}
+					return { address, ...(name === undefined ? {} : { name }) };
+				}),
+			];
 			const timeOf = (text: string) =>
 				allDay
 					? Temporal.PlainDate.from(text.slice(0, 10))
@@ -1258,6 +1519,7 @@ export default defineServer({
 				...details,
 				start: timeOf(start),
 				...(end === undefined ? {} : { end: timeOf(end) }),
+				...(attendees.length === 0 ? {} : { attendees }),
 			};
 		};
 
@@ -1268,7 +1530,7 @@ export default defineServer({
 				createEventIn(
 					db,
 					{ userId: userOf(actor), sender: PLUGIN_ID },
-					typedEvent(input),
+					await typedEvent(input),
 				),
 		});
 
@@ -1279,8 +1541,116 @@ export default defineServer({
 				createEventIn(
 					db,
 					{ userId: userOf(actor), sender: PLUGIN_ID, scope: "shared" },
-					typedEvent(input),
+					await typedEvent(input),
 				),
+		});
+
+		// -- Invitations ----------------------------------------------------------------------------
+
+		const viewEnv = async (userId: string): Promise<ViewEnv> => ({
+			now: nowInstant,
+			people,
+			zoneOf: zoneOfContext,
+			readerZone: await ctx.time.getTimezone({ userId }),
+		});
+
+		ctx.actions.define("invitations", {
+			...declared.invitations,
+			permission: PERMISSION_READ,
+			handler: async (_input, { actor, db }) => {
+				const userId = userOf(actor);
+				const env = await viewEnv(userId);
+				return {
+					invited: await listInvitations(db, env, userId),
+					created: await listOwn(db, env, userId),
+				};
+			},
+		});
+
+		ctx.actions.define("reply", {
+			...declared.reply,
+			permission: PERMISSION_READ,
+			handler: async (input, { actor, db }) => {
+				const userId = userOf(actor);
+				const row = await invitationFor(
+					db,
+					await viewEnv(userId),
+					userId,
+					input.id,
+				);
+				if (row === undefined) throw new ActionAbort(m.error_invitation_over);
+				await answer(db, row, input.reply);
+				return {};
+			},
+		});
+
+		ctx.actions.define("invitation", {
+			...declared.invitation,
+			permission: PERMISSION_REPLY,
+			handler: async (input, { db }) => {
+				const found =
+					input.token === undefined
+						? undefined
+						: await attendeeOfToken(db, input.token);
+				if (found === undefined) return { state: "gone", attendees: [] };
+				const { row, source } = found;
+				const ahead = await isAhead(
+					{ now: nowInstant, zoneOf: zoneOfContext },
+					source,
+				);
+				const { title, location, url, description } =
+					source.payload as StoredPayload;
+				const attendees = await namedAttendees(db, people, row.sourceKey);
+				return {
+					state: ahead ? "open" : "over",
+					title,
+					when: whenText(
+						source.payload as StoredPayload,
+						await zoneOfContext(source.context),
+					),
+					...(location === undefined ? {} : { location }),
+					// Another plugin gave the address; only one of the web becomes a link.
+					...(url !== undefined && /^https?:\/\//.test(url) ? { url } : {}),
+					...(description === undefined ? {} : { description }),
+					name: attendees.find(({ id }) => id === row.id)!.name,
+					...(row.reply === null ? {} : { reply: row.reply }),
+					attendees,
+				};
+			},
+		});
+
+		// The form of the page above. A link that is opened changes nothing, because mail programs open links to check
+		// them; the answer counts when the form is sent.
+		ctx.routes.add({
+			method: "POST",
+			path: "/reply",
+			auth: "public",
+			body: "form",
+			maxBytes: 10_000,
+			handler: async (form, { db }) => {
+				const parsed = v.safeParse(v.object({ token, reply }), {
+					token: form.get("token"),
+					reply: form.get("reply"),
+				});
+				if (!parsed.success) return new Response(null, { status: 400 });
+				const found = await attendeeOfToken(db, parsed.output.token);
+				const env = { now: nowInstant, zoneOf: zoneOfContext };
+				const answered =
+					found !== undefined && (await isAhead(env, found.source));
+				if (answered) await answer(db, found.row, parsed.output.reply);
+				const query = new URLSearchParams({
+					token: parsed.output.token,
+					...(answered ? { done: "1" } : {}),
+				});
+				return new Response(null, {
+					status: 303,
+					headers: {
+						location: `/p/x/builtin/calendar/reply?${query.toString()}`,
+						"cache-control": "no-store",
+						"referrer-policy": "no-referrer",
+					},
+				});
+			},
 		});
 
 		/** The events of a block now, and the calendars it names, for a reader of the internal parts. */
@@ -1415,6 +1785,7 @@ export default defineServer({
 			zoneOf: zoneOfContext,
 			withGroups: (groups) => ctx.users.withGroups(groups),
 			kindDefault: (key) => registry.get(key)?.defaultEnabled === true,
+			people,
 		});
 
 		ctx.actions.define("feedStatus", {
@@ -1570,10 +1941,15 @@ export default defineServer({
 					input,
 				);
 			},
-			removeEvent: async (sourceKey: string) => {
+			removeEvent: async (sourceKey, options) => {
 				requireSystem(ctx, "removeEvent");
 				parseSourceKey(sourceKey, caller);
-				await removeSource(ctx.db, sourceEnvWith(), sourceKey);
+				await removeSource(ctx.db, sourceEnvWith(), sourceKey, options);
+			},
+			attendeesOf: async (sourceKey) => {
+				requireSystem(ctx, "attendeesOf");
+				parseSourceKey(sourceKey, caller);
+				return namedAttendees(ctx.db, people, sourceKey);
 			},
 			registerSourceKind: (kind) => {
 				registry.register(caller, kind);

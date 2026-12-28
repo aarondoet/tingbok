@@ -6,12 +6,14 @@
 
 /**
  * `configuration`: the instance's configuration, which does not age. `protocol`: the records follow their
- * protocol and go with it. `account`: they follow their account. `log`: a log with an age limit of its own.
+ * protocol and go with it. `event`: they go with their calendar event. `account`: they follow their account. `log`: a
+ * log with an age limit of its own.
  * `unsupported`: the plugin deletes none, as for any other dataset without a purge.
  */
 export const EXEMPT_REASONS = [
 	"configuration",
 	"protocol",
+	"event",
 	"account",
 	"log",
 	"unsupported",
@@ -35,5 +37,6 @@ export const EXEMPT: Readonly<Record<string, ExemptReason>> = {
 	"builtin:attendance/attendance": "protocol",
 	"builtin:mail/deliveries": "log",
 	"builtin:calendar/accounts": "account",
+	"builtin:calendar/invitations": "event",
 	"builtin:printer/jobs": "unsupported",
 };

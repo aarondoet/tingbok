@@ -9,7 +9,7 @@ import { and, eq, gte, inArray, sql } from "drizzle-orm";
 import * as v from "valibot";
 import { BLOCK_LANG, isSuppliedUrl } from "./block.ts";
 import { registerDatasets } from "./datasets.ts";
-import { dateText, meetingsIn } from "./model.ts";
+import { dateText, meetingsIn, protocolSourceKey } from "./model.ts";
 import manifest, { globalSettings, typeSettings } from "./manifest.ts";
 import {
 	type MeetingCalendar,
@@ -99,6 +99,7 @@ const calendarForm = v.object({
 	pushToCalendars: v.boolean(),
 	calendarAudience: v.picklist(["readers", "groups"]),
 	calendarGroups: v.array(v.string()),
+	inviteExpected: v.boolean(),
 });
 
 const declared = {
@@ -283,6 +284,10 @@ export default defineServer({
 				protocols: ctx.protocols,
 				types: ctx.types,
 				...(found === undefined ? {} : { calendar: found }),
+				expectedPeople: async (typeId) =>
+					(await ctx.plugins
+						.get("builtin:attendance")
+						?.expectedPeople(typeId)) ?? [],
 				typeSettings: settingsOf,
 				suppliedUrl,
 				recurrenceDaysAhead: async () =>
@@ -434,6 +439,10 @@ export default defineServer({
 			if (!change.changed.some((key) => EVENT_SETTINGS.includes(key))) return;
 			await refreshEvents({ typeId: change.scopeId! });
 		});
+		// The people who are expected at the meetings of a type are invited to them.
+		ctx.hooks.after("builtin:attendance/expected.changed", ({ typeId }) =>
+			refreshEvents({ typeId }),
+		);
 		ctx.hooks.after("type.access-changed", ({ typeId }) =>
 			refreshEvents({ typeId }),
 		);
@@ -732,6 +741,19 @@ export default defineServer({
 							...(url === undefined ? {} : { url }),
 						};
 					}),
+				);
+			},
+			repliesOf: async (protocolId) => {
+				if (!(await ctx.access.canReadInternal(protocolId))) return [];
+				const attendees = await ctx.asSystem(
+					async () =>
+						(await calendar()?.attendeesOf(protocolSourceKey(protocolId))) ??
+						[],
+				);
+				return attendees.flatMap(({ personId, reply }) =>
+					personId === undefined
+						? []
+						: [{ personId, ...(reply === undefined ? {} : { reply }) }],
 				);
 			},
 			meetingUrlOf: async (protocolId: string) =>

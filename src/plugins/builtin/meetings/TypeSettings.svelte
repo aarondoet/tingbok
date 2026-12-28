@@ -61,6 +61,7 @@
 						pushToCalendars: calendar.pushToCalendars,
 						calendarAudience: calendar.calendarAudience,
 						calendarGroups: groups.map((group) => group.value),
+						inviteExpected: calendar.inviteExpected,
 					},
 				}),
 			});
@@ -126,6 +127,12 @@
 						{/if}
 					{/if}
 				{/if}
+				<div>
+					<Checkbox bind:checked={calendar.inviteExpected}>
+						{m.setting_invite_expected()}
+					</Checkbox>
+					<P class="text-sm text-muted">{m.invite_expected_hint()}</P>
+				</div>
 				<P class="text-sm text-muted">{m.calendar_changes_hint()}</P>
 			{/if}
 			{#if outcome === "saved"}

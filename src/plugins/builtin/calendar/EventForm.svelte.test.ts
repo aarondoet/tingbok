@@ -2,11 +2,14 @@ import { refusal } from "../../../../tests/helpers/plugin-client/refusal.ts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { m } from "./i18n.gen.js";
 import { expectNoAxeViolations } from "../../../../tests/helpers/axe.ts";
+import { createPeopleFake } from "../../../../tests/helpers/people-fake.ts";
 import {
 	mountPluginComponent,
 	settle,
 } from "../../../../tests/helpers/plugin-client/mount.ts";
 import { setContextProvider } from "../../../lib/i18n/runtime.ts";
+import { forEachPointer } from "../../../../tests/helpers/pointer.ts";
+import peopleClient from "../people/client.ts";
 import client from "./client.ts";
 import EventForm from "./EventForm.svelte";
 
@@ -38,6 +41,9 @@ const CALENDARS = [
 		isDefault: false,
 	},
 ];
+
+/** What the form sends when nobody is invited. */
+const NO_ONE = { people: [], groups: [], addresses: [] };
 
 function mount(
 	createEvent: (input: unknown) => unknown = () => ({ href: "/x/1.ics" }),
@@ -88,6 +94,7 @@ describe("EventForm", () => {
 			start: "2026-12-14T12:00:00",
 			allDay: false,
 			location: "Canteen",
+			...NO_ONE,
 		});
 	});
 
@@ -112,8 +119,70 @@ describe("EventForm", () => {
 				end: "2026-12-26",
 				allDay: true,
 				description: "Closed",
+				...NO_ONE,
 			}),
 		);
+	});
+
+	it("invites people, groups and addresses, and names a line that is no address", async () => {
+		const { call: people } = createPeopleFake();
+		const { screen, call } = await mountPluginComponent({
+			pluginId: "builtin:calendar",
+			entry: client,
+			target: EventForm,
+			enabled: [{ pluginId: "builtin:people", entry: peopleClient }],
+			answers: {
+				calendars: () => CALENDARS,
+				createEvent: () => ({ href: "/x/1.ics" }),
+				pickPeople: (input) => people("builtin:people", "pickPeople", input),
+			},
+		});
+		await settle();
+		await screen.getByRole("textbox", { name: "Title" }).fill("Dinner");
+		await screen.getByRole("textbox", { name: "Start" }).fill("2026-12-24");
+		const picker = screen.getByRole("combobox", {
+			name: "People and groups (optional)",
+		});
+		await picker.fill("Jane");
+		await screen.getByRole("option", { name: /Jane Doe/ }).click();
+		await picker.fill("Exec");
+		await screen.getByRole("option", { name: /Executive/ }).click();
+		const addresses = screen.getByRole("textbox", {
+			name: "Mail addresses (optional)",
+		});
+		await addresses.fill("Gus Guest <gus@example.org>\nnobody");
+		await screen.getByRole("button", { name: "Create event" }).click();
+		await expect
+			.element(
+				screen.getByText("This line is not a mail address: nobody", {
+					exact: true,
+				}),
+			)
+			.toBeVisible();
+		expect(call.mock.calls.map(([, name]) => name)).not.toContain(
+			"createEvent",
+		);
+		await forEachPointer(async () => {
+			await expectNoAxeViolations(screen.container);
+		});
+
+		await addresses.fill("Gus Guest <gus@example.org>\nplain@example.org");
+		await screen.getByRole("button", { name: "Create event" }).click();
+		await vi.waitFor(() =>
+			expect(call).toHaveBeenCalledWith(
+				"builtin:calendar",
+				"createEvent",
+				expect.objectContaining({
+					people: ["P-1"],
+					groups: ["g-1"],
+					addresses: [
+						{ address: "gus@example.org", name: "Gus Guest" },
+						{ address: "plain@example.org" },
+					],
+				}),
+			),
+		);
+		await expect.element(addresses).toHaveValue("");
 	});
 
 	it("names the reason when the server refuses the event", async () => {

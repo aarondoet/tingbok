@@ -53,6 +53,7 @@
 	"exempt_column_reason": "Reason",
 	"exempt_configuration": "Configuration of the instance, which does not age.",
 	"exempt_protocol": "Goes with its protocol.",
+	"exempt_event": "Goes with its calendar event.",
 	"exempt_account": "Belongs to an account and goes with it.",
 	"exempt_log": "A log with an age limit of its own, see below.",
 	"exempt_unsupported": "Its plugin offers no deletion.",

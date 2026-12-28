@@ -156,16 +156,21 @@ export const handleLocale: Handle = async ({ event, resolve }) => {
 	});
 };
 
-/** Lets messages find the current request's locale, sources and zone. */
+/**
+ * Lets messages find the current request's locale, sources and zone. Outside a request, as in a job that writes a
+ * mail, the caller names the locale, and the texts of the enabled plugins are found all the same.
+ */
 export function provideRequestContext(): void {
 	setContextProvider(() => {
 		let locals: App.Locals;
 		try {
 			locals = getRequestEvent().locals;
 		} catch {
-			return undefined;
+			return activeSources();
 		}
-		return locals.i18n && { ...locals.i18n, timeZone: locals.timeZone };
+		return locals.i18n
+			? { ...locals.i18n, timeZone: locals.timeZone }
+			: activeSources();
 	});
 }
 

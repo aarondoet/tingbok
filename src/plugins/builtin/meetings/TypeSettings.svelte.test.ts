@@ -31,6 +31,7 @@ const calendar = {
 	pushToCalendars: true,
 	calendarAudience: "groups",
 	calendarGroups: ["board"],
+	inviteExpected: true,
 	knownGroups: ["board", "staff"],
 };
 const stored = {
@@ -99,6 +100,7 @@ describe("the meeting settings of a type", () => {
 					pushToCalendars: true,
 					calendarAudience: "groups",
 					calendarGroups: ["board"],
+					inviteExpected: true,
 				},
 			},
 		]);
@@ -140,6 +142,9 @@ describe("the meeting settings of a type", () => {
 		await screen
 			.getByRole("checkbox", { name: /Plan the next meeting at each compile/ })
 			.click();
+		await screen
+			.getByRole("checkbox", { name: "Invite the expected members by mail" })
+			.click();
 		expect(await save()).toBe(true);
 		expect(saved()).toEqual([
 			expect.objectContaining({
@@ -149,6 +154,7 @@ describe("the meeting settings of a type", () => {
 					pushToCalendars: true,
 					calendarAudience: "groups",
 					calendarGroups: ["staff", "guests"],
+					inviteExpected: false,
 				},
 			}),
 		]);
@@ -169,6 +175,7 @@ describe("the meeting settings of a type", () => {
 					pushToCalendars: false,
 					calendarAudience: "groups",
 					calendarGroups: ["board"],
+					inviteExpected: true,
 				},
 			}),
 		]);

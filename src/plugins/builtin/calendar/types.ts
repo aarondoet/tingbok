@@ -31,6 +31,29 @@ export interface CalendarReminder {
 	minutesBefore: number;
 }
 
+/** Whom an event invites: a person of the people directory, or somebody by their mail address. */
+export type CalendarInvitee =
+	| { personId: string }
+	| {
+			address: string;
+			/** What the other attendees see. Without a name they see a guest; nobody is shown the address. */
+			name?: string;
+	  };
+
+/** What an attendee answered. */
+export type AttendeeReply = "accepted" | "declined" | "tentative";
+
+/** An attendee as others see them. */
+export interface CalendarAttendee {
+	/** Stable for this attendee of this event. */
+	id: string;
+	/** Absent for somebody who was invited by address. */
+	personId?: string;
+	name: string;
+	/** Absent until there is an answer. A new date or time asks everybody again. */
+	reply?: AttendeeReply;
+}
+
 /** What an event says, wherever it is written to. */
 export interface CalendarEventDetails {
 	title: string;
@@ -49,17 +72,24 @@ export interface CalendarEventDetails {
 export interface CalendarEventInput extends CalendarEventDetails {
 	sourceKey: string;
 	audience: CalendarAudience;
+	/**
+	 * Who is invited. Each gets a mail with the event and links to answer, another one when its date, time, place or
+	 * title changes, and one when it is cancelled. The names are written only to the calendars of the attendees.
+	 */
+	attendees?: CalendarInvitee[];
 }
 
-/** A single event for one calendar (`createEvent`). The app does not follow it afterwards. */
+/** A single event for one calendar (`createEvent`). */
 export interface NewCalendarEvent extends CalendarEventDetails {
 	calendarId: string;
+	/** Who is invited (see `CalendarEventInput`). Attendees with an account also get the event in their calendar. */
+	attendees?: CalendarInvitee[];
 }
 
 /**
  * An event as `event.before-write` shows it, before it is stored or sent to a calendar server. A handler may patch
- * what the event says (`CalendarEventDetails`) and, for an event of a plugin, its `audience`; a value of `undefined`
- * removes a detail. The other fields only say where the event comes from.
+ * what the event says (`CalendarEventDetails`), its `attendees` and, for an event of a plugin, its `audience`; a value
+ * of `undefined` removes a detail. The other fields only say where the event comes from.
  */
 export interface CalendarBeforeWrite {
 	/** The plugin that writes the event; `builtin:calendar` for one that somebody typed into the calendar's form. */
@@ -79,6 +109,15 @@ export interface CalendarBeforeWrite {
 	url?: string | undefined;
 	status?: "confirmed" | "tentative" | "cancelled" | undefined;
 	reminders?: CalendarReminder[] | undefined;
+	attendees?: CalendarInvitee[] | undefined;
+}
+
+/** An answer to an invitation (`attendee.replied`). */
+export interface AttendeeReplied {
+	sourceKey: string;
+	/** Absent for somebody who was invited by address. */
+	personId?: string | undefined;
+	reply: AttendeeReply;
 }
 
 /** What a calendar block shows where a protocol is read: its events of now, or none for the captured list. */
@@ -93,6 +132,22 @@ export type EventsViewData = {
 		flagged: boolean;
 	}[];
 };
+
+/** What the page of a reply link shows. */
+export interface InvitationPageData {
+	/** `over` for an event that took place or was cancelled, `gone` for a link that leads to nothing. */
+	state: "open" | "over" | "gone";
+	title?: string;
+	/** The times as text, in the zone of the event. */
+	when?: string;
+	location?: string;
+	url?: string;
+	description?: string;
+	/** Whose invitation it is. */
+	name?: string;
+	reply?: AttendeeReply;
+	attendees: CalendarAttendee[];
+}
 
 /** A source kind a plugin registers (`registerSourceKind`): users choose it in their calendar settings. */
 export interface CalendarSourceKind {
@@ -180,6 +235,11 @@ export interface CalendarWrite {
 	/** The same for each write of the event: a retry after a lost answer must not create it twice. */
 	uid: string;
 	event: CalendarEventDetails;
+	/**
+	 * Who is invited, in the calendar of an attendee or of whoever created the event. The app sends the invitations: a
+	 * service that would send its own must be told not to.
+	 */
+	attendees?: CalendarAttendee[];
 	/** The time zone of the start and the end, unless the event is all day. */
 	timeZone: string;
 	/** The complete iCalendar text of the event. */
@@ -286,19 +346,24 @@ export interface CalendarExports {
 	): Promise<{ refused?: I18nKey }>;
 	/**
 	 * Creates a single event in a calendar the caller may write to (at system level: any calendar that receives
-	 * events) and answers its id at the calendar service, for CalDAV its address. Its times are in the zone of `context`, by default the
-	 * caller's. Not idempotent: each call creates an event, which the app does not change or remove afterwards.
+	 * events). Answers its key, and its id at the calendar service, for CalDAV its address. Its times are in the zone of
+	 * `context`, by default the caller's. Not idempotent: each call creates an event.
 	 */
 	createEvent(
 		input: NewCalendarEvent,
 		context?: TimezoneContext,
-	): Promise<{ href: string }>;
+	): Promise<{ sourceKey: string; href: string }>;
+	/** Who is invited to an event of the calling plugin and what they answered, in the order they were given. */
+	attendeesOf(sourceKey: string): Promise<CalendarAttendee[]>;
 	/** The complete iCalendar text of the given events (one VEVENT each), as the subscription feed writes it. */
 	buildICS(entries: IcsEntry[]): string;
 	/** The source keys of the given events that were changed in a calendar and overwritten by the app. */
 	flaggedSourceKeys(sourceKeys: string[]): Promise<string[]>;
-	/** Removes an event from every calendar it was written to (or cancels it, per the instance setting). */
-	removeEvent(sourceKey: string): Promise<void>;
+	/**
+	 * Removes an event from every calendar it was written to (or cancels it, per the instance setting). Its attendees
+	 * are told that it is cancelled, unless `notify` is `false`.
+	 */
+	removeEvent(sourceKey: string, options?: { notify?: boolean }): Promise<void>;
 	/** Registers a source kind of the calling plugin. Call it from the plugin's setup. */
 	registerSourceKind(kind: CalendarSourceKind): void;
 	/** Adds a calendar service. Call it with `ctx.plugins.extend` in your setup. */
@@ -355,6 +420,7 @@ declare module "@tingbok/plugin-sdk" {
 			CalendarBeforeWrite,
 			"before"
 		>;
+		"builtin:calendar/attendee.replied": HookSpec<AttendeeReplied, "after">;
 	}
 	interface PluginClientExports {
 		"builtin:calendar": CalendarClientExports;

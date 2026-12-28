@@ -53,6 +53,7 @@
 	"exempt_column_reason": "Grund",
 	"exempt_configuration": "Konfiguration der Instanz, die nicht veraltet.",
 	"exempt_protocol": "Wird mit seinem Protokoll gelöscht.",
+	"exempt_event": "Wird mit seinem Termin gelöscht.",
 	"exempt_account": "Gehört zu einem Konto und wird mit ihm gelöscht.",
 	"exempt_log": "Ein Protokoll mit eigener Altersgrenze, siehe unten.",
 	"exempt_unsupported": "Das Plugin bietet kein Löschen an.",

@@ -110,6 +110,11 @@ export const SURFACES: readonly Surface[] = [
 		nav: ["/x/builtin/motions"],
 	},
 	{
+		plugin: "builtin:calendar",
+		paths: ["/x/builtin/calendar/events"],
+		nav: ["/x/builtin/calendar/events"],
+	},
+	{
 		plugin: "builtin:search",
 		paths: ["/x/builtin/search"],
 		nav: ["/x/builtin/search"],

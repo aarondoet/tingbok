@@ -315,6 +315,27 @@ describe("AttendancePanel", () => {
 		await expect.element(screen.getByText("Guest")).toBeVisible();
 	});
 
+	it("shows how the expected members answered the invitation", async () => {
+		const { screen } = await show({
+			entries: [],
+			expected: ["accepted", "declined", "tentative", "none", undefined].map(
+				(invitation, index) => ({
+					personId: `P-${index}`,
+					displayName: `Person ${index}`,
+					kind: "member",
+					present: false,
+					...(invitation === undefined ? {} : { invitation }),
+				}),
+			),
+		});
+		for (const answer of ["Accepted", "Declined", "Maybe", "No answer yet"]) {
+			await expect
+				.element(screen.getByText(answer, { exact: true }))
+				.toBeVisible();
+		}
+		await expectNoAxeViolations(screen.container);
+	});
+
 	it("shows an alert when the attendance cannot be read on load", async () => {
 		const { screen } = await show(
 			{ entries: [], expected: [] },

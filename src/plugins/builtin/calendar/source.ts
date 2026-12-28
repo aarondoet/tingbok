@@ -15,7 +15,21 @@ import type {
 	PluginId,
 	TimezoneContext,
 } from "@tingbok/plugin-sdk";
-import { calendar, kindSetting, link, sourceEvent, task } from "./schema.ts";
+import {
+	type AttendeeEnv,
+	attendingUsers,
+	inviteesOf,
+	storeAttendees,
+	type StoredInvitee,
+} from "./attendees.ts";
+import {
+	attendee,
+	calendar,
+	kindSetting,
+	link,
+	sourceEvent,
+	task,
+} from "./schema.ts";
 import type { IcsEvent, IcsStatus } from "./ics.ts";
 import type {
 	CalendarAudience,
@@ -60,7 +74,15 @@ export interface SourceEnv {
 		tx: PluginDb,
 		target: { sourceKey: string; change: string; after?: string },
 	): Promise<void>;
+	/** The people directory and the keys of the attendees. */
+	attendees: AttendeeEnv;
+	/** Records in the transaction that the attendees of an event may have to be told something. */
+	inviteQueued(tx: PluginDb, sourceKey: string): Promise<void>;
 }
+
+/** The kind of the events that somebody creates in a calendar of the app (`createEvent` and the form). */
+export const OWN_KIND = "event";
+export const OWN_KIND_KEY = `builtin:calendar/${OWN_KIND}`;
 
 /** A source event row as the reconciliation reads it. */
 export interface SourceRow {
@@ -70,6 +92,10 @@ export interface SourceRow {
 	payload: unknown;
 	audience: unknown;
 	context: TimezoneContext | null;
+	revision: number;
+	/** The calendar an own event was created in; null for another plugin's, and once the calendar is gone. */
+	calendarId: string | null;
+	createdBy: string | null;
 	removed: boolean;
 	updatedAt: string;
 }
@@ -347,11 +373,19 @@ async function sharedTargetOf(
 	if (row.removed || audience.sharedCalendar !== true) return undefined;
 	const shared = await env.sharedCalendarOf(row.context);
 	if (shared === undefined) return undefined;
+	return (await receivesEvents(tx, shared)) ? shared : undefined;
+}
+
+/** Whether a calendar receives events now. */
+async function receivesEvents(
+	tx: PluginDb,
+	calendarId: string,
+): Promise<boolean> {
 	const [found] = await tx
 		.select({ id: calendar.id })
 		.from(calendar)
-		.where(and(eq(calendar.id, shared), eq(calendar.push, true)));
-	return found === undefined ? undefined : shared;
+		.where(and(eq(calendar.id, calendarId), eq(calendar.push, true)));
+	return found !== undefined;
 }
 
 /** One batch of a reconciliation: which source, which change it serves, and the page of users it starts at. */
@@ -379,6 +413,7 @@ export async function reconcileBatch(
 		const row = await rowOf(tx, batch.sourceKey);
 		if (row === undefined) return;
 		const audience = normalizeAudience(row.audience as CalendarAudience);
+		const own = `${row.pluginId}/${row.kind}` === OWN_KIND_KEY;
 		const everyone = audience.everyone === true;
 		const first = batch.after === undefined;
 		// Explicit audiences are one batch; an `everyone` page after the first one that is empty has nothing left.
@@ -395,6 +430,8 @@ export async function reconcileBatch(
 			if (users.length === 0 && !first) return;
 			next =
 				page.length === RECONCILE_BATCH ? users[users.length - 1] : undefined;
+		} else if (own) {
+			users = await attendingUsers(tx, env.attendees.people, row.sourceKey);
 		} else {
 			users = await explicitUsers(env, audience);
 		}
@@ -406,6 +443,9 @@ export async function reconcileBatch(
 			? await sharedTargetOf(tx, env, row, audience)
 			: undefined;
 		if (shared !== undefined) wanted.add(shared);
+		// The calendar an event was created in keeps it, but gets no changes while it does not receive events.
+		const home = row.removed ? null : row.calendarId;
+		if (home !== null && (await receivesEvents(tx, home))) wanted.add(home);
 
 		// The links this batch may remove: those of its users' calendars, and in the first batch of an `everyone`
 		// audience the shared calendar's links. An explicit audience covers every link of the event.
@@ -502,7 +542,7 @@ export async function reconcileBatch(
 		}
 		for (const item of candidates) {
 			if (wanted.has(item.calendarId)) continue;
-			if (item.state === "cancelled") continue;
+			if (item.state === "cancelled" || item.calendarId === home) continue;
 			await queue(item.calendarId, "delete");
 		}
 
@@ -536,9 +576,93 @@ function toRow(found: typeof sourceEvent.$inferSelect): SourceRow {
 		payload: found.payload,
 		audience: found.audience,
 		context: found.context,
+		revision: found.revision,
+		calendarId: found.calendarId,
+		createdBy: found.createdBy,
 		removed: found.removed,
 		updatedAt: found.updatedAt,
 	};
+}
+
+/** An event to store: what it says, who gets it and who is invited. */
+export interface SourceWrite {
+	sourceKey: string;
+	pluginId: string;
+	kind: string;
+	payload: StoredPayload;
+	audience: CalendarAudience;
+	context: TimezoneContext | null;
+	invitees: readonly StoredInvitee[];
+	/** For an event that somebody creates in a calendar of the app. */
+	calendarId?: string;
+	createdBy?: string;
+}
+
+/** Whether two versions of an event are at another time, so that an answer to one says nothing about the other. */
+const movedFrom = (before: StoredPayload, after: StoredPayload) =>
+	before.start !== after.start || before.end !== after.end;
+
+/**
+ * Stores an event in a transaction, with its attendees, and queues its calendars and its mails. Answers false for one
+ * that says the same as before.
+ */
+export async function writeSource(
+	tx: PluginDb,
+	env: SourceEnv,
+	event: SourceWrite,
+): Promise<boolean> {
+	const { sourceKey, payload, audience, context, invitees } = event;
+	await lockSource(tx, sourceKey);
+	const [current] = await tx
+		.select()
+		.from(sourceEvent)
+		.where(eq(sourceEvent.sourceKey, sourceKey));
+	const payloadHash = hashOf(
+		stableStringify({
+			payload,
+			audience,
+			context,
+			attendees: invitees.length === 0 ? undefined : invitees,
+		}),
+	);
+	const live = current !== undefined && !current.removed;
+	if (live && current.payloadHash === payloadHash) return false;
+	const stamp = env.now().toString();
+	const values = {
+		payload,
+		audience,
+		context,
+		payloadHash,
+		removed: false,
+		updatedAt: stamp,
+	};
+	await tx
+		.insert(sourceEvent)
+		.values({
+			sourceKey,
+			pluginId: event.pluginId,
+			kind: event.kind,
+			calendarId: event.calendarId ?? null,
+			createdBy: event.createdBy ?? null,
+			...values,
+		})
+		.onConflictDoUpdate({
+			target: sourceEvent.sourceKey,
+			set: { ...values, revision: (current?.revision ?? 0) + 1 },
+		});
+	const { invites } = await storeAttendees(
+		tx,
+		env.attendees,
+		sourceKey,
+		invitees,
+		{
+			askAgain: !live || movedFrom(current.payload as StoredPayload, payload),
+			stamp,
+		},
+	);
+	if (invites) await env.inviteQueued(tx, sourceKey);
+	await env.reconcileQueued(tx, { sourceKey, change: newId() });
+	return true;
 }
 
 /**
@@ -563,61 +687,30 @@ export async function upsertSource(
 		await removeSource(db, env, input.sourceKey);
 		return { refused: shown.refused };
 	}
-	const payload = payloadOf(shown);
-	const audience = normalizeAudience(shown.audience ?? {});
-	const contextValue = context ?? null;
-	const payloadHash = hashOf(
-		stableStringify({ payload, audience, context: contextValue }),
-	);
-	const now = env.now();
+	const event: SourceWrite = {
+		sourceKey: input.sourceKey,
+		pluginId,
+		kind,
+		payload: payloadOf(shown),
+		audience: normalizeAudience(shown.audience ?? {}),
+		context: context ?? null,
+		invitees: await inviteesOf(env.attendees.people, shown.attendees ?? []),
+	};
 	await db.transaction(async (tx) => {
-		await lockSource(tx, input.sourceKey);
-		const current = await rowOf(tx, input.sourceKey);
-		if (current !== undefined && !current.removed) {
-			const [existing] = await tx
-				.select({ hash: sourceEvent.payloadHash })
-				.from(sourceEvent)
-				.where(eq(sourceEvent.sourceKey, input.sourceKey));
-			if (existing?.hash === payloadHash) return;
-		}
-		const stamp = now.toString();
-		await tx
-			.insert(sourceEvent)
-			.values({
-				sourceKey: input.sourceKey,
-				pluginId,
-				kind,
-				payload,
-				audience,
-				context: contextValue,
-				payloadHash,
-				removed: false,
-				updatedAt: stamp,
-			})
-			.onConflictDoUpdate({
-				target: sourceEvent.sourceKey,
-				set: {
-					payload,
-					audience,
-					context: contextValue,
-					payloadHash,
-					removed: false,
-					updatedAt: stamp,
-				},
-			});
-		await env.reconcileQueued(tx, {
-			sourceKey: input.sourceKey,
-			change: newId(),
-		});
+		await writeSource(tx, env, event);
 	});
 	return {};
 }
 
-/** Removes an event: its source row becomes a tombstone and every target is removed (or cancelled). */
+/**
+ * Removes an event: its source row becomes a tombstone and every target is removed (or cancelled). The attendees are
+ * told that it is cancelled; without `notify` their invitations just end.
+ */
 export async function removeSource(
 	db: PluginDb,
 	env: SourceEnv,
 	sourceKey: string,
+	{ notify = true }: { notify?: boolean } = {},
 ): Promise<void> {
 	const now = env.now();
 	await db.transaction(async (tx) => {
@@ -626,8 +719,14 @@ export async function removeSource(
 		if (current === undefined || current.removed) return;
 		await tx
 			.update(sourceEvent)
-			.set({ removed: true, updatedAt: now.toString() })
+			.set({
+				removed: true,
+				revision: current.revision + 1,
+				updatedAt: now.toString(),
+			})
 			.where(eq(sourceEvent.sourceKey, sourceKey));
+		if (notify) await env.inviteQueued(tx, sourceKey);
+		else await tx.delete(attendee).where(eq(attendee.sourceKey, sourceKey));
 		await env.reconcileQueued(tx, { sourceKey, change: newId() });
 	});
 }

@@ -141,6 +141,10 @@ const declared = {
 					kind,
 					present: v.boolean(),
 					vote: v.optional(voteView),
+					/** Their answer to the invitation; absent when they were not invited. */
+					invitation: v.optional(
+						v.picklist(["accepted", "declined", "tentative", "none"]),
+					),
 				}),
 			),
 		}),
@@ -240,6 +244,11 @@ export default defineServer({
 			}),
 		);
 
+		const expectedEvent = ctx.events.define(
+			"expected.changed",
+			v.object({ typeId: v.string() }),
+		);
+
 		// The ID pass asks for a guest entry without an id: the people registry creates the guest.
 		// The rows follow the document after every index run; a deleted protocol keeps none.
 		ctx.hooks.after("document.indexed", async ({ protocolId }) =>
@@ -293,6 +302,43 @@ export default defineServer({
 				? []
 				: required().listPeople({ groupId: group });
 		};
+		// Tells the others when the people who are expected at a type's meetings may be others now.
+		const tellExpected = async (concerns: (group: string) => boolean) => {
+			for (const { id: typeId } of await ctx.types.readable()) {
+				const group = await groupOf(typeId);
+				if (group === undefined || !concerns(group)) continue;
+				await ctx.db.transaction((tx) => expectedEvent.emit(tx, { typeId }));
+			}
+		};
+		for (const point of [
+			"builtin:people/people-group.changed",
+			"builtin:people/people-group.archived",
+			"builtin:people/membership.added",
+			"builtin:people/membership.removed",
+		] as const) {
+			ctx.hooks.after(point, ({ groupId }) =>
+				tellExpected((group) => group === groupId),
+			);
+		}
+		for (const point of [
+			"builtin:people/person.archived",
+			"builtin:people/person.restored",
+		] as const) {
+			ctx.hooks.after(point, () => tellExpected(() => true));
+		}
+		ctx.hooks.after("settings.changed", async (change) => {
+			if (
+				change.pluginId !== ctx.id ||
+				change.scope !== "meetingType" ||
+				!change.changed.includes("expectedGroup")
+			) {
+				return;
+			}
+			await ctx.db.transaction((tx) =>
+				expectedEvent.emit(tx, { typeId: change.scopeId! }),
+			);
+		});
+
 		// The vote weights of the type's expected-members group; 1 for anyone it does not weigh.
 		const weightsOf = async (
 			typeId: string | undefined,
@@ -506,6 +552,18 @@ export default defineServer({
 								{ protocolId: input.protocolId, typeId: protocol.typeId },
 								[...peopleOf(entries), ...expected],
 							);
+				// The meetings plugin reaches this one through the motions, so it is asked for only when it is needed.
+				const replies = new Map(
+					(
+						(await ctx.plugins
+							.get("builtin:meetings")
+							?.repliesOf(input.protocolId)) ?? []
+					).map(({ personId, reply }) => [personId, reply ?? "none"] as const),
+				);
+				const invitationOf = (personId: string) => {
+					const invitation = replies.get(personId);
+					return invitation === undefined ? {} : { invitation };
+				};
 				const voteOf = (personId: string) => {
 					const vote = exceptions?.get(personId);
 					if (vote === undefined) return {};
@@ -557,6 +615,7 @@ export default defineServer({
 							(entry) => entry.personId === member.personId,
 						),
 						...voteOf(member.personId),
+						...invitationOf(member.personId),
 					})),
 				};
 			},
@@ -676,6 +735,16 @@ export default defineServer({
 					})),
 				}));
 			},
+			expectedPeople: async (typeId) =>
+				(await readsType(typeId))
+					? (await expectedOf(typeId)).map(
+							({ personId, displayName, kind: personKind }) => ({
+								personId,
+								displayName,
+								kind: personKind,
+							}),
+						)
+					: [],
 			expectedWeight: async (typeId) =>
 				(await readsType(typeId)) ? (await allOf(typeId))?.weight : undefined,
 			quorumOf: async (typeId) =>

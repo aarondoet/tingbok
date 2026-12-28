@@ -13,6 +13,10 @@
 		"message": "Calendar groups",
 		"description": "Title of the setting: the groups that receive the calendar events, when the audience is groups."
 	},
+	"setting_invite_expected": {
+		"message": "Invite the expected members by mail",
+		"description": "Setting: whether the expected members of a meeting type get a mail with links to answer for each planned meeting."
+	},
 	"setting_create_at_compile": {
 		"message": "Plan the next meeting at each compile of a draft",
 		"description": "Title of the setting: whether a compile of a draft creates or updates the planned protocols of its meeting blocks, as well as the publish does."
@@ -182,6 +186,10 @@
 	"calendar_changes_hint": {
 		"message": "Changes also apply to the calendar events of meetings from today on.",
 		"description": "Note below the calendar settings of a meeting type: existing events of coming meetings are updated after saving."
+	},
+	"invite_expected_hint": {
+		"message": "They are chosen in the attendance settings. Each gets a mail with links to accept or decline when a meeting is planned, moved or cancelled. Switch this off if a rule of this meeting type already sends invitations.",
+		"description": "Hint below the setting that invites the expected members: where they come from, what they get, and when to switch it off."
 	},
 	"calendar_groups_hint": {
 		"message": "Group names must match those of the sign-in exactly, including upper and lower case.",

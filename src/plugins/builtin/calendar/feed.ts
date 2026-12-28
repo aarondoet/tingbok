@@ -8,12 +8,18 @@ import { createHash, randomBytes } from "node:crypto";
 import type { PluginDb, TimezoneContext } from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import { eq } from "drizzle-orm";
+import {
+	attendeesFor,
+	invitationsOf,
+	type InvitedPeople,
+} from "./attendees.ts";
 import type { IcsEntry } from "./ics.ts";
 import { buildICS } from "./ics.ts";
 import { feedToken, kindSetting, sourceEvent } from "./schema.ts";
 import {
 	icsOf,
 	normalizeAudience,
+	OWN_KIND_KEY,
 	type StoredPayload,
 	uidOf,
 } from "./source.ts";
@@ -31,6 +37,7 @@ export interface FeedEnv {
 	withGroups(groups: readonly string[]): Promise<string[]>;
 	/** The registered default of a source kind (`<plugin>/<kind>`). */
 	kindDefault(kindKey: string): boolean;
+	people: Pick<InvitedPeople, "person" | "personOf" | "userOf">;
 }
 
 /** The path of a feed, below the plugin's mount point. */
@@ -108,7 +115,8 @@ async function receives(
 }
 
 /**
- * The entries of a user's feed, sorted by source key: every app-sourced event the user receives. With a source key,
+ * The entries of a user's feed, sorted by source key: every app-sourced event the user receives, and the events of
+ * others that invite the user, unless the user declined. With a source key,
  * only that source's entry (empty when the user does not receive it). A removed event is left out, or kept as
  * cancelled, per the instance's removal mode.
  */
@@ -146,6 +154,13 @@ export async function feedEntries(
 		return members;
 	};
 
+	const personId = await env.people.personOf(userId);
+	const invitations =
+		personId === undefined ? [] : await invitationsOf(db, personId);
+	const invited = new Map(
+		invitations.map(({ row }) => [row.sourceKey, row.reply]),
+	);
+
 	const entries: IcsEntry[] = [];
 	for (const row of rows) {
 		if (row.removed && mode === "delete") continue;
@@ -153,11 +168,22 @@ export async function feedEntries(
 		const enabled = enabledByKind.get(kindKey) ?? env.kindDefault(kindKey);
 		if (!enabled) continue;
 		const audience = normalizeAudience(row.audience as CalendarAudience);
-		if (!(await receives(userId, audience, membersOf))) continue;
+		const receiving =
+			kindKey === OWN_KIND_KEY
+				? invited.has(row.sourceKey) &&
+					invited.get(row.sourceKey) !== "declined"
+				: await receives(userId, audience, membersOf);
+		if (!receiving) continue;
+		// Only a user who is invited can see the others; see `attendeesFor`.
+		const attendees = invited.has(row.sourceKey)
+			? await attendeesFor(db, env.people, row, userId)
+			: undefined;
 
 		entries.push({
 			event: {
 				...icsOf(row.payload as StoredPayload),
+				sequence: row.revision,
+				...(attendees === undefined ? {} : { attendees }),
 				uid: uidOf(row.sourceKey, env.baseUrl),
 				stamp: Temporal.Instant.from(row.updatedAt),
 				...(row.removed ? { status: "CANCELLED" } : {}),

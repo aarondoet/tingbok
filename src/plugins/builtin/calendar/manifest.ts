@@ -25,11 +25,14 @@ export const typeSettings = v.object({
 
 export default definePlugin({
 	id: "builtin:calendar",
-	version: "0.9.0",
+	version: "0.10.0",
 	apiVersion: "^0.0.0",
 	// A capture at the compile or the publish writes the events into the block.
 	protocolAccess: ["edit"],
 	hookPoints: [{ name: "event.before-write", modes: ["before"] }],
+	// The people directory names the attendees of an event. Mail writes to them; it reaches this plugin through the
+	// meetings, so it is no dependency here and only asked for when there is something to send.
+	dependencies: { optional: { "builtin:people": "^0.7.0" } },
 	title: m.title,
 	description: m.description,
 	permissions: [
@@ -44,6 +47,13 @@ export default definePlugin({
 			scope: "global",
 			rule: { anyType: "editorial" },
 			label: m.permission_create_event,
+		},
+		{
+			// The random token of the link in the mail says who answers.
+			id: "builtin:calendar.reply",
+			scope: "global",
+			rule: { anyone: true },
+			label: m.permission_reply,
 		},
 		{
 			// The names of the shared calendars for a meeting type's receiver list: anyone who manages a meeting

@@ -34,6 +34,18 @@ Unter **Was du erhältst** siehst du jede Art von Terminen, die die App senden k
 
 Das Dashboard zeigt **Meine nächsten Termine**: deine Termine der nächsten 14 Tage aus den Kalendern, die du anzeigen lässt. Wiederkehrende Termine erscheinen an jedem Tag, an dem sie stattfinden. Ein Termin, den jemand in einer Kalender-App geändert hat, ist als *Im Kalender geändert* markiert. Die App holt Änderungen von den Kalenderservern höchstens alle fünf Minuten ab, und nur, wenn die Kopie eines Kalenders älter ist und jemand die Liste öffnet. Ein nicht erreichbarer Kalenderserver lässt die letzte Kopie stehen. Termine eines gemeinsamen Kalenders, den die Administration anzeigt, sehen alle angemeldeten Personen.
 
+## Einladungen
+
+Wenn du einen Termin anlegst, kannst du andere einladen: Wähle **Personen und Gruppen** aus dem Personenverzeichnis und gib **Mailadressen** weiterer Personen ein, eine pro Zeile, auf Wunsch mit Namen. Eine Gruppe steht für die Mitglieder, die sie in diesem Moment hat. Alle bekommen eine Mail mit dem Termin als Kalenderdatei und Links zum Zusagen, Absagen oder für ein Vielleicht. Zum Antworten braucht niemand ein Konto: Der Link öffnet eine Seite mit dem Termin, und die Antwort zählt, sobald sie dort abgeschickt ist. Bis der Termin vorbei ist, lässt sie sich ändern.
+
+Teilnehmende sehen ihre Namen und Antworten gegenseitig, aber nie die Mailadressen. Wer über eine Adresse ohne Namen eingeladen wurde, erscheint als *Gast*. Eine Person ohne Mailadresse bekommt keine Mail.
+
+Die Seite **Termine** in der Navigation zeigt deine offenen Einladungen, die du dort beantworten kannst, und die kommenden Termine, die du erstellt hast, mit den bisherigen Antworten. Hast du ein Konto und einen Kalender, der Termine empfängt, wird ein Termin, zu dem du eingeladen bist, auch dort eingetragen, außer du sagst ab. Die Art **Termine, zu denen du eingeladen bist** unter **Was du erhältst** schaltet das ab.
+
+Ein anderes Datum, eine andere Uhrzeit, ein anderer Ort oder Titel geht allen als Änderung zu, ein abgesagter Termin als Absage. Ändern sich Datum oder Uhrzeit, werden alle erneut gefragt. Die Schaltflächen, die manche Mailprogramme zu einer Einladung zeigen, erreichen die App nicht; nutze die Links.
+
+Einladungen brauchen einen eingerichteten Mailversand. Bis dahin bekommt niemand eine Mail, aber die Seite **Termine** zeigt die Einladungen. Du kannst je Stunde 20 Termine anlegen, die über Adressen einladen.
+
 ## Der Block Anstehende Termine
 
 Ein Protokoll zeigt die Termine gemeinsamer Kalender mit einem Block, dessen Fence-Name `upcoming` (oder `calendar`) ist. Seine Kopfdaten legen den Zeitraum und die Kalender fest:
@@ -90,12 +102,13 @@ Plugins schreiben Termine über die Exporte von `builtin:calendar`:
 
 - `registerSourceKind` meldet eine Art von Terminen (mit Bezeichnung und der Angabe, ob sie standardmäßig eingeschaltet ist), damit Personen sie wählen können. Rufe es in `ctx.plugins.extend` auf, damit jede Instanz die Art kennt.
 - `upsertEvent` schreibt einen Termin mit einem stabilen Quellschlüssel, seinem Titel, Beginn und Ende als Wanduhr-Datum und -Uhrzeit, Ort, Beschreibung, Status, Erinnerungen und seiner Zielgruppe: Benutzende, Gruppen, alle oder der gemeinsame Kalender. Der gemeinsame Kalender ist der der Sitzungsart, die der Kontext des Termins nennt, oder der Sitzungsart des Protokolls, das er nennt. Erneutes Schreiben desselben Termins aktualisiert ihn. Lehnt ein anderes Plugin den Termin ab, wird er entfernt, und `refused` enthält den Grund.
-- `removeEvent` entfernt einen Termin über seinen Quellschlüssel.
+- `attendees` eines Termins sind Personen über ihre `personId` oder andere über ihre `address`, auf Wunsch mit `name`. Wer beim nächsten `upsertEvent` fehlt, wird von der Liste genommen und erfährt es. `attendeesOf` nennt sie mit ihren Antworten, und das Ereignis `builtin:calendar/attendee.replied` meldet jede neue Antwort. Ohne Angaben in der Zielgruppe (`audience`) erhalten nur die Teilnehmenden den Termin.
+- `removeEvent` entfernt einen Termin über seinen Quellschlüssel. Seine Teilnehmenden erfahren, dass er abgesagt ist, außer mit `{ notify: false }`.
 - `registerProvider` ergänzt einen Kalenderdienst neben CalDAV. Die Plugin-Anleitung beschreibt es unter „Ein Kalenderdienst“.
-- `createEvent` legt einen einzelnen Termin in einem Kalender an, für denjenigen, für den dein Code handelt: Eine Person braucht das Recht, Termine anzulegen, und einen Kalender, in den sie schreiben darf; auf Systemebene ist es jeder Kalender, der Termine empfängt. Die App ändert oder entfernt den Termin danach nicht.
+- `createEvent` legt einen einzelnen Termin in einem Kalender an, für denjenigen, für den dein Code handelt: Eine Person braucht das Recht, Termine anzulegen, und einen Kalender, in den sie schreiben darf; auf Systemebene ist es jeder Kalender, der Termine empfängt. Auch er kann `attendees` haben. Die Antwort enthält den Schlüssel des Termins, für `attendeesOf`.
 
 Eine Erinnerung ist eine Anzahl von Minuten vor dem Beginn (`reminders: [{ minutesBefore: 30 }]`, höchstens vier Wochen). Die Kalender-App derjenigen, die den Termin erhalten, zeigt sie an; ein ganztägiger Termin beginnt um Mitternacht. Viele Kalender-Apps ignorieren die Erinnerungen eines abonnierten Feeds.
 
-Ein Handler von `builtin:calendar/event.before-write` sieht jeden Termin, bevor er geschrieben wird, mit dem Plugin, das ihn schreibt: die von `upsertEvent` und `createEvent` und die, die jemand in das Formular des Kalenders einträgt. Er ändert Titel, Zeiten, Angaben, Erinnerungen und bei `upsertEvent` die Zielgruppe oder lehnt den Termin mit einem Grund ab. Ein bereits geschriebener Termin durchläuft ihn erst wieder, wenn sein Plugin ihn erneut schreibt.
+Ein Handler von `builtin:calendar/event.before-write` sieht jeden Termin, bevor er geschrieben wird, mit dem Plugin, das ihn schreibt: die von `upsertEvent` und `createEvent` und die, die jemand in das Formular des Kalenders einträgt. Er ändert Titel, Zeiten, Angaben, Erinnerungen, Teilnehmende und bei `upsertEvent` die Zielgruppe oder lehnt den Termin mit einem Grund ab. Ein bereits geschriebener Termin durchläuft ihn erst wieder, wenn sein Plugin ihn erneut schreibt.
 
 Die Komponente `CalendarPicker` bietet einem Plugin eine Kalenderwahl; `EventForm`, `EventList` und `CalendarBadge` zeigen Termine an und legen sie an. Diese Komponenten brauchen das Plugin Kalender; ohne es sollte das nutzende Plugin sie ausblenden.

@@ -3,7 +3,7 @@
  * once, and a push that two workers run at once, must leave one link and one calendar object. The source-key
  * lock, the unique (source, calendar) rows and the create-if-absent write keep the instances from duplicating it.
  */
-import type { PluginId } from "@tingbok/plugin-sdk";
+import { definePlugin, type PluginId } from "@tingbok/plugin-sdk";
 import {
 	createTestHost,
 	databaseFromEnv,
@@ -18,7 +18,7 @@ import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import en from "./messages/english.ts";
 import { CALDAV } from "./providers.ts";
-import { link } from "./schema.ts";
+import { attendee, link } from "./schema.ts";
 import type { CalendarExports } from "./types.ts";
 
 vi.mock("./i18n.gen.js", () =>
@@ -28,6 +28,9 @@ vi.mock("./i18n.gen.js", () =>
 const CAL = "builtin:calendar" as PluginId;
 const CONSUMER = "example:meetings" as PluginId;
 const database = await useTestDatabase();
+const { m: texts } = sampleMessages("plugin_example_mail_", ["text"]);
+/** The mails both instances sent, by their key. */
+const mails = new Map<string, string>();
 
 let server: FakeCaldav;
 let first: TestHost;
@@ -47,6 +50,25 @@ beforeAll(async () => {
 				manifest,
 				server: serverEntry as never,
 				migrations: fileURLToPath(new URL("./drizzle", import.meta.url)),
+			},
+			{
+				manifest: definePlugin({
+					id: "builtin:mail" as PluginId,
+					version: "0.7.0",
+					apiVersion: "^0.0.0",
+					title: texts.text as never,
+					description: texts.text as never,
+				}),
+				server: {
+					actions: {},
+					// As the real one, it keeps one mail per key in the database that the instances share.
+					setup: () => ({
+						isConfigured: async () => true,
+						sendMail: async (mail: { to: string; idempotencyKey: string }) => {
+							mails.set(mail.idempotencyKey, mail.to);
+						},
+					}),
+				} as never,
 			},
 		],
 		database: databaseFromEnv(database.env),
@@ -233,5 +255,51 @@ describe("two instances pulling one calendar", () => {
 			);
 			expect(titles.filter((title) => title === "Pulled once")).toHaveLength(1);
 		}
+	});
+});
+
+describe("two instances inviting", () => {
+	it("keep each attendee once, and write to each once per change", async () => {
+		const sourceKey = `${CONSUMER}/meeting:8`;
+		const input = {
+			sourceKey,
+			title: "Shared dinner",
+			start: Temporal.Now.plainDateISO("UTC").add({ days: 30 }),
+			audience: {},
+			attendees: ["gus@example.org", "ida@example.org"].map((address) => ({
+				address,
+			})),
+		};
+		await Promise.all([
+			api(first).upsertEvent(input),
+			api(second).upsertEvent(input),
+		]);
+		await first.deliverEvents();
+		await second.deliverEvents();
+		await Promise.all(
+			[first, second].map((host) => host.runJob(CAL, "invite", { sourceKey })),
+		);
+		expect([...mails.values()].toSorted()).toEqual([
+			"gus@example.org",
+			"ida@example.org",
+		]);
+
+		const rows = await first
+			.db(CAL)
+			.select()
+			.from(attendee)
+			.where(eq(attendee.sourceKey, sourceKey));
+		expect(rows).toHaveLength(2);
+		// Another time on one instance asks again; the other instance knows it at once.
+		await api(second).upsertEvent({
+			...input,
+			start: input.start.add({ days: 1 }),
+		});
+		await second.runJob(CAL, "invite", { sourceKey });
+		await first.runJob(CAL, "invite", { sourceKey });
+		expect(mails.size).toBe(4);
+		expect(await api(first).attendeesOf(sourceKey)).toEqual(
+			await api(second).attendeesOf(sourceKey),
+		);
 	});
 });

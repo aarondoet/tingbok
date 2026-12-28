@@ -702,7 +702,10 @@ it("creates a single event at a service that gives no versions", async () => {
 			start: Temporal.PlainDateTime.from("2027-01-12T18:00:00"),
 		}),
 	);
-	expect(created).toEqual({ href: "s-9" });
+	expect(created).toEqual({
+		href: "s-9",
+		sourceKey: expect.stringMatching(/^builtin:calendar\/event:/),
+	});
 	const [mirrored] = await db().select().from(calendarEvent);
 	expect(mirrored).toMatchObject({ href: "s-9", etag: null, summary: "Lunch" });
 });

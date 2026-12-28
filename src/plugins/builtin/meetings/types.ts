@@ -46,6 +46,13 @@ export interface MeetingMoved extends MeetingPlanned {
 	from: { date: string; location?: string };
 }
 
+/** Somebody who is invited to a planned meeting, and what they answered. */
+export interface MeetingReply {
+	personId: string;
+	/** Absent until there is an answer. */
+	reply?: "accepted" | "declined" | "tentative";
+}
+
 /** The approval of a protocol's minutes that is about to be stored. */
 export interface ApprovalRequest {
 	protocolId: string;
@@ -78,6 +85,11 @@ export interface MeetingsExports {
 		typeId?: string;
 		limit?: number;
 	}): Promise<UpcomingMeeting[]>;
+	/**
+	 * Who is invited to the meeting of a protocol and what they answered. Empty when nobody is, and for whoever may not
+	 * read the internal parts of the protocol.
+	 */
+	repliesOf(protocolId: string): Promise<MeetingReply[]>;
 	/**
 	 * The online meeting URL of a protocol: the one of the meeting block that planned it, else the one another
 	 * plugin supplies (`builtin:meetings/meeting.url`), else the default of its type. Undefined when there is
