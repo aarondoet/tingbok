@@ -1,0 +1,358 @@
+{
+	"type": "diff",
+	"version": "10",
+	"dialect": "postgres",
+	"id": "ee66046b-5139-426e-b943-64bc206b707a",
+	"prevIds": ["c1dcfce5-dfc4-410e-9d02-a028859260be"],
+	"footprints": [
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_builtin_motions", "motion_outside"],
+			"writes": [
+				"s|tbl|plugin_builtin_motions.motion_outside",
+				"n|tbl|plugin_builtin_motions.motion_outside",
+				"e|tbl|plugin_builtin_motions.motion_outside",
+				"n|rel|plugin_builtin_motions.motion_outside",
+				"n|type|plugin_builtin_motions.motion_outside",
+				"n|rel|plugin_builtin_motions.motion_outside_pkey",
+				"n|rel|plugin_builtin_motions.motion_outside_key"
+			],
+			"reads": ["n|sch|plugin_builtin_motions"]
+		},
+		{
+			"statementType": "alter_column",
+			"statementTarget": [
+				"column",
+				"plugin_builtin_motions",
+				"motion",
+				"origin_protocol_id"
+			],
+			"writes": [
+				"s|colprop|plugin_builtin_motions.motion.origin_protocol_id.notNull"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_motions.motion",
+				"n|sch|plugin_builtin_motions",
+				"n|col|plugin_builtin_motions.motion.origin_protocol_id"
+			],
+			"sqlHash": "09a63b47fa96d180"
+		},
+		{
+			"statementType": "alter_column",
+			"statementTarget": [
+				"column",
+				"plugin_builtin_motions",
+				"motion_issued",
+				"protocol_id"
+			],
+			"writes": [
+				"s|colprop|plugin_builtin_motions.motion_issued.protocol_id.notNull"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_motions.motion_issued",
+				"n|sch|plugin_builtin_motions",
+				"n|col|plugin_builtin_motions.motion_issued.protocol_id"
+			],
+			"sqlHash": "0707d5352447bf17"
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_builtin_motions",
+				"motion_outside",
+				"motion_outside_recorded_in"
+			],
+			"writes": [
+				"s|idx|plugin_builtin_motions.motion_outside_recorded_in",
+				"n|idx|plugin_builtin_motions.motion_outside_recorded_in",
+				"e|idx|plugin_builtin_motions.motion_outside_recorded_in",
+				"n|rel|plugin_builtin_motions.motion_outside_recorded_in"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_motions.motion_outside",
+				"n|sch|plugin_builtin_motions",
+				"n|col|plugin_builtin_motions.motion_outside.recorded_in"
+			]
+		}
+	],
+	"deltas": [
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_motions",
+				"name": "motion_outside",
+				"isRlsEnabled": false,
+				"entityType": "tables"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_motions",
+				"table": "motion_outside",
+				"name": "motion_id",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_motions",
+				"table": "motion_outside",
+				"name": "plugin_id",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_motions",
+				"table": "motion_outside",
+				"name": "key",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_motions",
+				"table": "motion_outside",
+				"name": "type_id",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_motions",
+				"table": "motion_outside",
+				"name": "decided_at",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_motions",
+				"table": "motion_outside",
+				"name": "status",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_motions",
+				"table": "motion_outside",
+				"name": "rationale",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_motions",
+				"table": "motion_outside",
+				"name": "votes",
+				"type": "jsonb",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_motions",
+				"table": "motion_outside",
+				"name": "category",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_motions",
+				"table": "motion_outside",
+				"name": "proposers",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 1,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_motions",
+				"table": "motion_outside",
+				"name": "tags",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 1,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_motions",
+				"table": "motion_outside",
+				"name": "body",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_motions",
+				"table": "motion_outside",
+				"name": "recorded_in",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_motions",
+				"table": "motion_outside",
+				"name": "motion_outside_recorded_in",
+				"nameExplicit": true,
+				"columns": [
+					{
+						"value": "recorded_in",
+						"isExpression": false,
+						"asc": true,
+						"nullsFirst": false,
+						"opclass": null
+					}
+				],
+				"isUnique": false,
+				"where": null,
+				"with": "",
+				"method": "btree",
+				"entityType": "indexes"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_motions",
+				"table": "motion_outside",
+				"name": "motion_outside_pkey",
+				"columns": ["motion_id"],
+				"nameExplicit": false,
+				"entityType": "pks"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_motions",
+				"table": "motion_outside",
+				"name": "motion_outside_key",
+				"nameExplicit": true,
+				"columns": ["plugin_id", "key"],
+				"nullsNotDistinct": false,
+				"entityType": "uniques"
+			}
+		},
+		{
+			"op": "alter",
+			"key": "columns\u0000[\"plugin_builtin_motions\",\"motion\",\"origin_protocol_id\"]",
+			"set": {
+				"notNull": false
+			}
+		},
+		{
+			"op": "alter",
+			"key": "columns\u0000[\"plugin_builtin_motions\",\"motion_issued\",\"protocol_id\"]",
+			"set": {
+				"notNull": false
+			}
+		}
+	]
+}

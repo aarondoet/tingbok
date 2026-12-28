@@ -147,7 +147,11 @@
 							</Badge>
 							{#if motion.draft}<Badge color="warning">{m.draft()}</Badge>{/if}
 							<span>{`${motion.typeName} · ${motion.createdOn}`}</span>
-							<span>{m.appearances({ count: motion.appearances })}</span>
+							<span>
+								{motion.outside && motion.appearances === 0
+									? m.outside()
+									: m.appearances({ count: motion.appearances })}
+							</span>
 						</p>
 						<p class="whitespace-pre-wrap">{motion.body}</p>
 						<Proposers proposers={motion.proposers} />

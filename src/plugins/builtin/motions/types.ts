@@ -4,6 +4,7 @@
  * they read through `ctx.plugins.get("builtin:motions")`.
  */
 import type { HookSpec, I18nKey, MotionLintData } from "@tingbok/plugin-sdk";
+import type { Temporal } from "@tingbok/plugin-sdk/time";
 import type { Component } from "svelte";
 import type { MotionDto } from "./actions.ts";
 import type { Casting, MotionStatus, Votes } from "./block.ts";
@@ -16,9 +17,9 @@ export type MotionDecision =
 	| { status?: undefined }
 	| {
 			status: MotionStatus;
-			/** The protocol of the occurrence that wrote the status. */
+			/** The protocol of the occurrence that wrote the status, or that records a decision made outside. */
 			protocolId: string;
-			/** That protocol's date, `YYYY-MM-DD`. */
+			/** That protocol's date, `YYYY-MM-DD`; for a decision made outside, its own. */
 			date: string;
 	  };
 
@@ -54,10 +55,12 @@ export interface MotionInfo {
 	tags: string[];
 	/** The text, without its formatting. */
 	body: string;
-	/** True until the protocol that raised it is published. */
+	/** True until the protocol that raised it, or that records it, is published. */
 	draft: boolean;
-	/** The day of the meeting that raised it. */
+	/** The day of the meeting that raised it, or of the decision outside of one. */
 	createdOn: string;
+	/** It was decided outside of a protocol (`createOutside`). */
+	outside: boolean;
 	/** The protocols it stands in or is referred to in, earliest first. */
 	protocolIds: string[];
 }
@@ -122,6 +125,27 @@ export interface RecordedVote {
 	time?: string;
 }
 
+/** A motion that was decided without a meeting, for example by circulation. */
+export interface OutsideMotion {
+	/** What your plugin calls it (at most 200 characters): the same key again gives the same motion. */
+	key: string;
+	/** The meeting type that decided. */
+	typeId: string;
+	/** The wall-clock time of the decision. */
+	decidedAt: Temporal.PlainDateTime;
+	status: MotionStatus;
+	/** The text, as plain text. */
+	body: string;
+	/** Counts (`for/against/abstain`), or the names per option as `proposers` are written. */
+	votes?: Votes;
+	rationale?: string;
+	/** The key of a category. Without one the motion has none; the type's default is for votes in meetings. */
+	category?: string;
+	/** Handles or names. */
+	proposers?: readonly string[];
+	tags?: readonly string[];
+}
+
 /**
  * The server-side exports of `builtin:motions`. They answer for whoever the plugin's code acts for: what that
  * user may not read looks as if it did not exist.
@@ -162,6 +186,21 @@ export interface MotionsExports {
 		motionId: string;
 		status: MotionStatus | "open";
 		rationale?: string;
+	}): Promise<{ found: boolean }>;
+	/**
+	 * Creates a decided motion that stands in no protocol, once per `key`. Until `recordOutside` names a
+	 * protocol and that one is published, only those see it who may read the internal parts of the meeting type.
+	 * Only for the system: check first what your caller may decide.
+	 */
+	createOutside(motion: OutsideMotion): Promise<{ motionId: string }>;
+	/**
+	 * Names the protocol whose text records a motion made by `createOutside`: when it is published, whoever may
+	 * read it sees the motion. `null` takes the record back. `found` is false for a motion that your plugin did
+	 * not create. Only for the system.
+	 */
+	recordOutside(record: {
+		motionId: string;
+		protocolId: string | null;
 	}): Promise<{ found: boolean }>;
 }
 

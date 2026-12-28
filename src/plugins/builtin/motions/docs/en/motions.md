@@ -81,6 +81,8 @@ When the majority is obvious, write `M` instead of the number of yes votes: `M/0
 
 A motion belongs to the meeting type in whose protocol it first appeared, also when another type carries it on.
 
+Another plugin can add motions that were **decided without a meeting**, for example by circulation. Such a motion has a number, a text and a result like any other, and its page gives the day of the decision. At first only those see it who may read the internal parts of the meeting type. Once the protocol that records it is published, everybody who may read that protocol sees it, and the motion's page links to it.
+
 ## Decision sheets
 
 When a protocol is published, one decision sheet per decided motion is stored as a PDF, unless an administrator switches this off. Download it from the motion's page. With a printer set up, **Print decision sheet** under a motion prints it.

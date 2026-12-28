@@ -9,6 +9,7 @@ export const motionDto = (over: Partial<MotionDto> = {}): MotionDto => ({
 	tags: [],
 	body: "Buy a shed",
 	draft: false,
+	outside: false,
 	createdOn: "2026-03-02",
 	appearances: 1,
 	...over,

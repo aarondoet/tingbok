@@ -73,6 +73,22 @@ describe("All motions", () => {
 		],
 	};
 
+	it("says of a motion without a protocol that it was decided without a meeting", async () => {
+		const { screen } = await mount(MotionsPage, {
+			list: () => ({
+				...listed,
+				motions: [
+					motionDto({ outside: true, appearances: 0 }),
+					motionDto({ id: "M-2", outside: true, appearances: 3 }),
+				],
+			}),
+		});
+		await expect
+			.element(screen.getByText("Decided without a meeting"))
+			.toBeVisible();
+		await expect.element(screen.getByText(/In 3 protocols/)).toBeVisible();
+	});
+
 	it("lists the motions with the undecided counts and filters them", async () => {
 		const { screen, call } = await mount(MotionsPage, { list: () => listed });
 		await expect
@@ -224,6 +240,45 @@ describe("a motion's page", () => {
 		);
 		await expect.element(screen.getByText("Buy a shed")).toBeVisible();
 		expect(screen.getByText(/abstained|Category|Draft/).query()).toBeNull();
+	});
+
+	it("says when a motion was decided without a meeting, and where it is recorded", async () => {
+		const open = (over: object) =>
+			mount(
+				MotionPage,
+				{
+					get: () => ({
+						people: true,
+						motion: motionDto({ outside: true, appearances: 0 }),
+						places: [],
+						outside: { date: "2026-06-01", ...over },
+					}),
+				},
+				{ params: { id: "M-1" } },
+			);
+		const { screen } = await open({});
+		await expect
+			.element(screen.getByText("Decided without a meeting on 2026-06-01."))
+			.toBeVisible();
+		expect(screen.getByText(/Recorded in/).query()).toBeNull();
+		expect(
+			screen.getByRole("heading", { name: "Appearances" }).query(),
+		).toBeNull();
+		await screen.unmount();
+
+		const recorded = await open({
+			protocol: { slug: "board-1", title: "Board", date: "2026-06-20" },
+		});
+		await expect
+			.element(
+				recorded.screen.getByRole("link", {
+					name: "Recorded in Board, 2026-06-20",
+				}),
+			)
+			.toHaveAttribute("href", "/protocols/board-1");
+		await forEachPointer(async () => {
+			await expectNoAxeViolationsInBothThemes(recorded.screen.container);
+		});
 	});
 
 	it.each(["answer", "failure"])(

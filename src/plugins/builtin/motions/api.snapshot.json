@@ -32,11 +32,13 @@
 				"VoteBar": "LegacyComponentType"
 			},
 			"server": {
+				"createOutside": "(motion: OutsideMotion) => Promise<{ motionId: string; }>",
 				"decisionOf": "(motionId: string) => Promise<MotionDecision | undefined>",
 				"get": "(motionId: string) => Promise<MotionInfo | undefined>",
 				"list": "(query?: MotionQuery | undefined) => Promise<MotionInfo[]>",
 				"motionsIn": "(protocolId: string) => Promise<MotionInText[]>",
 				"motionsOfType": "(input: { typeId: string; from: string; }) => Promise<{ motionId: string; createdOn: string; }[]>",
+				"recordOutside": "(record: { motionId: string; protocolId: string | null; }) => Promise<{ found: boolean; }>",
 				"recordVote": "(vote: RecordedVote) => Promise<{ found: boolean; }>",
 				"setStatus": "(decision: { protocolId: string; motionId: string; status: \"accepted\" | \"declined\" | \"open\"; rationale?: string | undefined; }) => Promise<{ found: boolean; }>"
 			}
@@ -634,5 +636,5 @@
 		]
 	},
 	"id": "builtin:motions",
-	"version": "0.10.0"
+	"version": "0.11.0"
 }

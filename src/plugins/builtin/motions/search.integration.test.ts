@@ -19,6 +19,8 @@ import { toPlainText } from "../../../lib/syntax/plain-text.ts";
 import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import { issueIds } from "../../../../tests/helpers/issued-ids.ts";
+import { Temporal } from "@tingbok/plugin-sdk/time";
+import type { MotionsExports } from "./types.ts";
 import { MOTION_SEQUENCE } from "./schema.ts";
 import { issueId } from "./service.ts";
 import en from "./messages/en.json" with { type: "json" };
@@ -253,6 +255,53 @@ describe("motions in the search index", () => {
 		expect(host.enqueued.slice(queued).map((job) => job.name)).toContain(
 			"builtin:motions/sync-search",
 		);
+	});
+});
+
+describe("motions decided outside of a protocol", () => {
+	it("are internal until the protocol that records them is published", async () => {
+		const api = host.exportsOf(MOTIONS) as MotionsExports;
+		const { motionId } = await api.createOutside({
+			key: "r-1",
+			typeId: "club",
+			decidedAt: Temporal.PlainDateTime.from("2026-06-01T18:00"),
+			status: "accepted",
+			body: "Paint the fence",
+		});
+		await host.deliverEvents();
+		const source = `builtin:motions/motion:${motionId}`;
+		expect((await motionEntries()).get(source)).toMatchObject({
+			access: "internal",
+			title: `${motionId} Paint the fence`,
+			audience_type_ids: ["club"],
+			date: "2026-06-01",
+			facets: { status: "accepted", draft: true },
+		});
+
+		const record = write(
+			protocol("p-record", "2026-06-20"),
+			"## Records",
+			"",
+			`See [[${motionId}]].`,
+		);
+		record.status = "draft";
+		await compile(record);
+		await api.recordOutside({ motionId, protocolId: record.id });
+		await host.deliverEvents();
+		// The draft that names it does not make its text public.
+		expect((await motionEntries()).get(source)?.access).toBe("internal");
+
+		record.status = "published";
+		await fire("protocol.publish", { protocolId: record.id });
+		expect((await motionEntries()).get(source)).toMatchObject({
+			access: "public",
+			audience_type_ids: ["board"],
+			facets: { draft: false },
+		});
+
+		record.status = "draft";
+		await fire("protocol.unpublish", { protocolId: record.id });
+		expect((await motionEntries()).get(source)?.access).toBe("internal");
 	});
 });
 

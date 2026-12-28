@@ -52,6 +52,8 @@ const motionView = v.object({
 	tags: v.array(v.string()),
 	body: v.string(),
 	draft: v.boolean(),
+	/** It was decided outside of a protocol. */
+	outside: v.boolean(),
 	createdOn: v.string(),
 	/** In how many protocols the reader sees it. */
 	appearances: v.number(),
@@ -78,6 +80,16 @@ const place = v.object({
 });
 
 export type PlaceDto = v.InferOutput<typeof place>;
+
+/** The decision of a motion outside of a protocol, with the protocol that records it. */
+const outsideView = v.object({
+	date: v.string(),
+	protocol: v.optional(
+		v.object({ slug: v.string(), title: v.string(), date: v.string() }),
+	),
+});
+
+export type OutsideDto = v.InferOutput<typeof outsideView>;
 
 const proposed = v.union([
 	v.object({
@@ -226,6 +238,8 @@ export const declared = {
 			people: v.boolean(),
 			motion: v.optional(motionView),
 			places: v.array(place),
+			/** For a motion that was decided outside of a protocol. */
+			outside: v.optional(outsideView),
 		}),
 	},
 	categories: {

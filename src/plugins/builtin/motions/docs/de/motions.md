@@ -81,6 +81,8 @@ Ist die Mehrheit offensichtlich, schreibe `M` statt der Zahl der Ja-Stimmen: `M/
 
 Ein Antrag gehört zu der Sitzungsart, in deren Protokoll er zuerst stand, auch wenn eine andere ihn fortführt.
 
+Ein anderes Plugin kann Anträge ergänzen, die **ohne Sitzung entschieden** wurden, zum Beispiel im Umlaufverfahren. Ein solcher Antrag hat wie jeder andere eine Nummer, einen Text und ein Ergebnis, und seine Seite nennt den Tag der Entscheidung. Zuerst sehen ihn nur Personen, die die internen Teile der Sitzungsart lesen dürfen. Sobald das Protokoll, das ihn festhält, veröffentlicht ist, sehen ihn alle, die dieses Protokoll lesen dürfen, und die Seite des Antrags verweist darauf.
+
 ## Beschlussblätter
 
 Beim Veröffentlichen eines Protokolls wird für jeden entschiedenen Antrag ein Beschlussblatt als PDF gespeichert, sofern die Administration das nicht abschaltet. Du lädst es auf der Seite des Antrags herunter. Ist ein Drucker eingerichtet, druckt **Beschlussblatt drucken** unter einem Antrag es aus.

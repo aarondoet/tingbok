@@ -495,6 +495,7 @@ describe("the exports that read and decide", () => {
 			body: "Buy a shed",
 			draft: true,
 			createdOn: "2026-07-06",
+			outside: false,
 			protocolIds: ["p-read"],
 		});
 		await expect(ids()).resolves.toEqual(["M-10", "M-9", "M-8"]);

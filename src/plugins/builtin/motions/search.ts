@@ -1,7 +1,8 @@
 /*
  * What the motions plugin offers the search index (SPEC §9.2): the kind of motions and their entries. Motions
  * are always public (§4.14), so each motion has one public entry, audienced by the types of the protocols in
- * which it occurs or is referenced outside internal scopes.
+ * which it occurs or is referenced outside internal scopes. A motion that was decided outside of a protocol has
+ * an internal entry instead until the protocol that records it is published.
  */
 import type { PluginDb } from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
@@ -11,6 +12,7 @@ import {
 	motion,
 	motionAppearance,
 	motionOccurrence,
+	motionOutside,
 	motionProtocol,
 } from "./schema.ts";
 
@@ -70,12 +72,21 @@ export interface PlaceRow {
 	typeId: string;
 }
 
-/** The current state of the given motions, their places and the start of their latest occurrence. */
+/** A decision outside of a protocol, with the type of the published protocol that records it. */
+export interface OutsideRow {
+	publishedTypeId?: string;
+}
+
+/**
+ * The current state of the given motions, their places, the start of their latest occurrence and the decisions
+ * outside of a protocol.
+ */
 export async function loadMotionRows(db: PluginDb, ids: readonly string[]) {
 	const motions = new Map<string, MotionRow>();
 	const places = new Map<string, PlaceRow[]>(ids.map((id) => [id, []]));
 	const latest = new Map<string, string>();
-	if (ids.length === 0) return { motions, places, latest };
+	const outside = new Map<string, OutsideRow>();
+	if (ids.length === 0) return { motions, places, latest, outside };
 	const list = [...ids];
 	const rows = await db.select().from(motion).where(inArray(motion.id, list));
 	for (const row of rows) motions.set(row.id, row);
@@ -107,13 +118,30 @@ export async function loadMotionRows(db: PluginDb, ids: readonly string[]) {
 			eq(motionProtocol.protocolId, motionOccurrence.protocolId),
 		)
 		.where(inArray(motionOccurrence.motionId, list));
-	for (const row of occurrences) {
-		const known = latest.get(row.motionId);
-		if (known === undefined || row.startsAt > known) {
-			latest.set(row.motionId, row.startsAt);
-		}
+	const decisions = await db
+		.select({
+			motionId: motionOutside.motionId,
+			startsAt: motionOutside.decidedAt,
+			typeId: motionProtocol.typeId,
+			draft: motionProtocol.draft,
+		})
+		.from(motionOutside)
+		.leftJoin(
+			motionProtocol,
+			eq(motionProtocol.protocolId, motionOutside.recordedIn),
+		)
+		.where(inArray(motionOutside.motionId, list));
+	for (const { motionId, typeId, draft } of decisions) {
+		outside.set(
+			motionId,
+			typeId !== null && draft === false ? { publishedTypeId: typeId } : {},
+		);
 	}
-	return { motions, places, latest };
+	for (const { motionId, startsAt } of [...occurrences, ...decisions]) {
+		const known = latest.get(motionId);
+		if (known === undefined || startsAt > known) latest.set(motionId, startsAt);
+	}
+	return { motions, places, latest, outside };
 }
 
 /** The first line of a plain text, cut to the title's length. */
@@ -123,23 +151,30 @@ export function firstLine(text: string): string {
 }
 
 /**
- * The public entry of one motion, or nothing when no place shows it publicly. The date is the start of the
- * latest occurrence (the creation date when the motion has none).
+ * The entry of one motion, or nothing when no place shows it publicly. The date is the start of the latest
+ * occurrence (the creation date when the motion has none).
  */
 export function motionEntry(
 	row: MotionRow,
 	places: readonly PlaceRow[],
 	latest: string | undefined,
 	plainText: (markdown: string) => string,
+	outside?: OutsideRow,
 ) {
-	const shown = places.filter((place) => place.access === "public");
-	if (shown.length === 0) return undefined;
+	const recorded = outside?.publishedTypeId;
+	const access: "public" | "internal" =
+		outside !== undefined && recorded === undefined ? "internal" : "public";
+	const shown = places
+		.filter((place) => place.access === "public")
+		.map((place) => place.typeId);
+	if (recorded !== undefined) shown.push(recorded);
+	const typeIds = access === "public" ? [...new Set(shown)] : [row.typeId];
+	if (typeIds.length === 0) return undefined;
 	const body = plainText(row.body);
-	const typeIds = [...new Set(shown.map((place) => place.typeId))];
 	return {
 		sourceKey: motionSource(row.id),
 		kind: MOTION_KIND,
-		access: "public" as const,
+		access,
 		audience: { typeIds },
 		languageTypeId: row.typeId,
 		title: [row.id, firstLine(body)].filter((part) => part !== "").join(" "),

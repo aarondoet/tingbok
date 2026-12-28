@@ -1,7 +1,8 @@
 /*
- * The plugin's dataset (`ctx.datasets`): `motions`, a projection of the protocol texts. It stays out of the
- * instance export, which holds the texts, and cannot be purged: a motion follows its protocols. A motion belongs to
- * the people its occurrences name as proposers, now or earlier, and its age counts from the day it was raised.
+ * The plugin's datasets (`ctx.datasets`): `motions`, a projection of the protocol texts and of the decisions
+ * outside of them. It stays out of the instance export, which holds both, and cannot be purged: a motion follows its
+ * protocols. A motion belongs to the people its occurrences name as proposers, now or earlier, and its age counts
+ * from the day it was raised. `outside` holds the decisions made outside of a protocol, which stand nowhere else and can be deleted.
  */
 import {
 	type DatasetRef,
@@ -13,10 +14,10 @@ import { Temporal } from "@tingbok/plugin-sdk/time";
 import { and, asc, eq, exists, gt, inArray, or } from "drizzle-orm";
 import * as v from "valibot";
 import { m } from "./i18n.gen.js";
-import type { MotionStatus } from "./block.ts";
+import { type MotionStatus, type Votes, votesSchema } from "./block.ts";
 import { STATUS_NAMES } from "./labels.ts";
 import type { MotionState } from "./model.ts";
-import { motion, motionOccurrence } from "./schema.ts";
+import { motion, motionOccurrence, motionOutside } from "./schema.ts";
 
 /** What the dataset needs of the plugin's context. */
 export type DatasetPorts = {
@@ -28,11 +29,14 @@ export type DatasetPorts = {
 		db: PluginDb,
 		motionId: string,
 	): Promise<{ state: MotionState; partly: boolean } | undefined>;
+	/** Removes decisions made outside of a protocol and answers which. */
+	remove(db: PluginDb, motionIds: readonly string[]): Promise<string[]>;
 };
 
 const MotionData = v.object({
 	typeId: v.string(),
-	originProtocolId: v.string(),
+	/** Null for a motion that was decided outside of a protocol. */
+	originProtocolId: v.nullable(v.string()),
 	createdOn: v.string(),
 	/** Null while it is undecided. */
 	status: v.nullable(v.string()),
@@ -44,6 +48,38 @@ const MotionData = v.object({
 	/** Null in a person export when the exporting user may not read the motion. */
 	body: v.nullable(v.string()),
 });
+
+const OutsideData = v.object({
+	motionId: v.string(),
+	typeId: v.string(),
+	pluginId: v.string(),
+	key: v.string(),
+	decidedAt: v.string(),
+	/** Null in a person export when the exporting user may not read the motion, like everything it says. */
+	status: v.nullable(v.string()),
+	rationale: v.nullable(v.string()),
+	votes: v.nullable(votesSchema),
+	category: v.nullable(v.string()),
+	proposers: v.array(v.string()),
+	tags: v.array(v.string()),
+	body: v.nullable(v.string()),
+	recordedIn: v.nullable(v.string()),
+});
+
+/** Everybody a motion decided outside names: its proposers and whoever voted by name. */
+const namesIn = (row: {
+	proposers: readonly string[] | null;
+	votes: Votes | null;
+}): string[] => [
+	...new Set([
+		...(row.proposers ?? []),
+		...(row.votes === null || typeof row.votes === "string"
+			? []
+			: Object.values(row.votes).flatMap((names) =>
+					Array.isArray(names) ? names : [],
+				)),
+	]),
+];
 
 type Row = typeof motion.$inferSelect;
 
@@ -89,7 +125,7 @@ export function registerDatasets(
 				owners: {
 					protocol: [
 						...new Set([
-							row.originProtocolId,
+							...(row.originProtocolId === null ? [] : [row.originProtocolId]),
 							...own.map((entry) => entry.protocolId),
 						]),
 					],
@@ -105,7 +141,7 @@ export function registerDatasets(
 		name: "motions",
 		label: m.dataset_motions,
 		owners: ["person", "protocol", "meetingType"],
-		schemaVersion: 2,
+		schemaVersion: 3,
 		schema: MotionData,
 		bulkExport: false,
 		// The exporting user gets what the motion's page shows them, and of its proposers only the person.
@@ -238,6 +274,139 @@ export function registerDatasets(
 					body: row.body,
 				},
 			}));
+		},
+	});
+
+	/** The people a list of names stands for, each once. */
+	async function personsOf(names: readonly string[]): Promise<string[]> {
+		const found = await Promise.all(names.map((name) => ports.personOf(name)));
+		return [...new Set(found.filter((person) => person !== undefined))];
+	}
+	async function outsideRef(
+		row: typeof motionOutside.$inferSelect,
+		zone: string,
+	): Promise<DatasetRef> {
+		return {
+			id: row.motionId,
+			at: Temporal.PlainDateTime.from(row.decidedAt)
+				.toZonedDateTime(zone)
+				.toInstant(),
+			owners: {
+				protocol: row.recordedIn === null ? [] : [row.recordedIn],
+				meetingType: [row.typeId],
+				person: await personsOf(namesIn(row)),
+			},
+		};
+	}
+	datasets.register({
+		name: "outside",
+		label: m.dataset_outside,
+		owners: ["person", "protocol", "meetingType"],
+		schemaVersion: 1,
+		schema: OutsideData,
+		// Of the people it names only the one the export is about; how the others voted stays out.
+		async disclose({ id, data }, { db, subject }) {
+			const names = namesIn(data);
+			if ((await ports.seenBy(db, id)) === undefined) {
+				return {
+					data: {
+						...data,
+						status: null,
+						rationale: null,
+						votes: null,
+						category: null,
+						proposers: [],
+						tags: [],
+						body: null,
+					},
+					others: 0,
+					internal: 1,
+				};
+			}
+			const own: string[] = [];
+			for (const name of names) {
+				const person = await ports.personOf(name);
+				if (person !== undefined && subject.person?.includes(person)) {
+					own.push(name);
+				}
+			}
+			const { votes } = data;
+			return {
+				data: {
+					...data,
+					votes:
+						votes === null || typeof votes === "string"
+							? votes
+							: (Object.fromEntries(
+									Object.entries(votes).map(([option, voters]) => [
+										option,
+										Array.isArray(voters)
+											? voters.filter((name) => own.includes(name))
+											: voters,
+									]),
+								) as Votes),
+					proposers: data.proposers.filter((name) => own.includes(name)),
+				},
+				others: names.length - own.length,
+				internal: 0,
+			};
+		},
+		title: ({ data }) => data.motionId,
+		// Nothing else removes them: they stand in no protocol that a rule could delete.
+		purge: {
+			effect: "delete",
+			run: (ids, { db }) => ports.remove(db, ids),
+		},
+		async list({ cursor, limit, owner, olderThan }, { db }) {
+			const rows = await db
+				.select()
+				.from(motionOutside)
+				.where(
+					and(
+						cursor === undefined
+							? undefined
+							: gt(motionOutside.motionId, cursor),
+						owner?.kind === "meetingType"
+							? eq(motionOutside.typeId, owner.id)
+							: undefined,
+						owner?.kind === "protocol"
+							? eq(motionOutside.recordedIn, owner.id)
+							: undefined,
+					),
+				)
+				.orderBy(asc(motionOutside.motionId))
+				.limit(limit + 1);
+			const zone = await ports.timeZone();
+			const refs = await Promise.all(
+				rows.slice(0, limit).map((row) => outsideRef(row, zone)),
+			);
+			return {
+				refs: refs.filter(
+					(ref) =>
+						(owner?.kind !== "person" ||
+							ref.owners.person!.includes(owner.id)) &&
+						(olderThan === undefined ||
+							Temporal.Instant.compare(ref.at, olderThan) < 0),
+				),
+				...(rows.length > limit ? { cursor: rows[limit - 1]!.motionId } : {}),
+			};
+		},
+		async export(ids, { db }) {
+			const rows = await db
+				.select()
+				.from(motionOutside)
+				.where(inArray(motionOutside.motionId, [...ids]));
+			const zone = await ports.timeZone();
+			return Promise.all(
+				rows.map(async (row) => ({
+					...(await outsideRef(row, zone)),
+					data: {
+						...row,
+						proposers: row.proposers ?? [],
+						tags: row.tags ?? [],
+					},
+				})),
+			);
 		},
 	});
 }

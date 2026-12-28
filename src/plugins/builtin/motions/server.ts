@@ -2,9 +2,11 @@ import {
 	ActionAbort,
 	defineServer,
 	forActor,
+	exportsFor,
 	matchPerson,
 	type MotionLintData,
 	type MotionPersonLint,
+	requireSystem,
 	type ViewRequest,
 } from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
@@ -14,6 +16,7 @@ import {
 	type MotionDto,
 	type PlaceDto,
 	type MotionViewData,
+	type OutsideDto,
 	type ProposerDto,
 	status,
 } from "./actions.ts";
@@ -22,6 +25,8 @@ import {
 	MOTION_ID,
 	MOTION_LANG,
 	type MotionStatus,
+	RATIONALE_MAX,
+	votesSchema,
 } from "./block.ts";
 import {
 	type Category,
@@ -63,12 +68,15 @@ import {
 import {
 	applyTypeDefault,
 	type Changes,
+	createOutside,
 	issueId,
 	issuedIds,
 	knownIds,
 	load,
 	type Projection,
 	reconcile,
+	recordOutside,
+	removeOutside,
 	removeProtocol,
 	type Stored,
 	updateProtocol,
@@ -82,7 +90,15 @@ import type {
 	MotionQuery,
 	MotionsExports,
 } from "./types.ts";
-import { comparePlaces, type MotionView, type Rights, viewOf } from "./view.ts";
+import {
+	comparePlaces,
+	inExportsOf,
+	type MotionView,
+	type Place,
+	type Rights,
+	type StoredOccurrence,
+	viewOf,
+} from "./view.ts";
 
 /** Signed-in users see the motions of what they may read. */
 /** The motions one full search sync writes per step. */
@@ -93,6 +109,19 @@ const PERMISSION_READ = "builtin:motions.read";
 const PERMISSION_EDIT = "core:protocol.edit";
 const PERMISSION_TYPE = "core:meeting-type.manage";
 const PERMISSION_ADMIN = "core:plugin.manage";
+
+/** What another plugin passes to create a motion outside of a protocol; an invalid value is its mistake. */
+const outsideInput = v.object({
+	key: v.pipe(v.string(), v.minLength(1), v.maxLength(200)),
+	typeId: v.pipe(v.string(), v.minLength(1)),
+	status,
+	body: v.pipe(v.string(), v.trim(), v.minLength(1)),
+	votes: v.optional(votesSchema),
+	rationale: v.optional(v.pipe(v.string(), v.maxLength(RATIONALE_MAX))),
+	category: v.optional(v.string()),
+	proposers: v.optional(v.array(v.string())),
+	tags: v.optional(v.array(v.string())),
+});
 
 /** The kind of a stored decision sheet, before the motion's ID. */
 const SHEET_KIND = "builtin:motions/decision:";
@@ -118,6 +147,8 @@ export default defineServer({
 				return found?.type === "person" ? found.personId : undefined;
 			},
 			timeZone: () => ctx.time.getTimezone(),
+			remove: (db, motionIds) =>
+				removeOutside({ ...projection(), db }, motionIds),
 			seenBy: async (db, motionId) => {
 				const [seen] = await visible(db, [motionId]);
 				return seen === undefined
@@ -390,7 +421,7 @@ export default defineServer({
 		) => {
 			const index = await searchIndex();
 			if (!index) return;
-			const { motions, places, latest } = await loadMotionRows(
+			const { motions, places, latest, outside } = await loadMotionRows(
 				ctx.db,
 				motionIds,
 			);
@@ -399,10 +430,23 @@ export default defineServer({
 			for (const id of motionIds) {
 				const row = motions.get(id);
 				const entry = row
-					? motionEntry(row, places.get(id)!, latest.get(id), plainText)
+					? motionEntry(
+							row,
+							places.get(id)!,
+							latest.get(id),
+							plainText,
+							outside.get(id),
+						)
 					: undefined;
 				if (entry) {
 					await index.upsertEntry(entry, { syncRun: syncRun ?? "" });
+					// Publishing the record of a decision outside of a protocol changes who finds it.
+					if (outside.has(id)) {
+						await index.removeEntry(
+							entry.sourceKey,
+							entry.access === "public" ? "internal" : "public",
+						);
+					}
 				} else {
 					await index.removeEntry(motionSource(id));
 				}
@@ -441,18 +485,40 @@ export default defineServer({
 		// -- What a reader sees ---------------------------------------------------------------------
 
 		const rightsFor = async (
-			protocolIds: Iterable<string>,
-		): Promise<(protocolId: string) => Rights> => {
+			entries: readonly Stored[],
+		): Promise<(place: Place) => Rights> => {
+			const outside = entries.flatMap((entry) =>
+				entry.occurrences.filter((found) => found.protocolId === null),
+			);
+			const protocolIds = entries.flatMap((entry) =>
+				entry.appearances.map((found) => found.protocolId),
+			);
 			const rights = new Map<string, Rights>();
-			for (const protocolId of new Set(protocolIds)) {
+			for (const protocolId of new Set([
+				...protocolIds,
+				...outside.flatMap((found) => found.recordedIn ?? []),
+			])) {
 				const read = await ctx.access.canRead(protocolId);
 				rights.set(protocolId, {
 					read,
 					internal: read && (await ctx.access.canReadInternal(protocolId)),
 				});
 			}
-			// Asked only for the protocols given above.
-			return (protocolId) => rights.get(protocolId)!;
+			const internalTypes = new Set(
+				outside.length === 0
+					? []
+					: (await ctx.types.readable()).map((type) => type.id),
+			);
+			// Asked only for the places given above.
+			return (place) => {
+				if (place.protocolId !== null) return rights.get(place.protocolId)!;
+				// The decision of a type outside of its protocols is like an internal part of them, until the protocol
+				// that records it is published: then whoever reads that one sees it too.
+				const { typeId, recordedIn, access } = place as StoredOccurrence;
+				const internal = internalTypes.has(typeId);
+				const recorded = access === "public" && rights.get(recordedIn!)!.read;
+				return { read: internal || recorded, internal };
+			};
 		};
 
 		type Visible = {
@@ -469,11 +535,7 @@ export default defineServer({
 			ids?: readonly string[],
 		): Promise<Visible[]> => {
 			const stored = [...(await load(db, ids)).values()];
-			const rights = await rightsFor(
-				stored.flatMap((entry) =>
-					entry.appearances.map((found) => found.protocolId),
-				),
-			);
+			const rights = await rightsFor(stored);
 			return stored.flatMap((entry) => {
 				const view = viewOf(entry.occurrences, entry.appearances, rights);
 				return view === undefined ? [] : [{ stored: entry, view }];
@@ -505,6 +567,10 @@ export default defineServer({
 			);
 		};
 
+		/** The decision outside of a protocol, when the reader sees one. */
+		const decidedOutside = (view: Visible["view"]) =>
+			view.occurrences.find((found) => found.protocolId === null);
+
 		const presenter = async () => {
 			const everyone = await registry();
 			const { categories } = await global();
@@ -533,7 +599,9 @@ export default defineServer({
 				const category = namedCategory(
 					categories,
 					state.category,
-					(await typeOf(latest.typeId)).defaultCategory,
+					latest.protocolId === null
+						? undefined
+						: (await typeOf(latest.typeId)).defaultCategory,
 				);
 				return {
 					id: stored.motion.id,
@@ -549,6 +617,7 @@ export default defineServer({
 					tags: state.tags,
 					body: state.body,
 					draft: stored.motion.draft,
+					outside: decidedOutside(view) !== undefined,
 					createdOn: view.occurrences[0]!.startsAt.slice(0, 10),
 					appearances: new Set(view.places.map((entry) => entry.protocolId))
 						.size,
@@ -653,7 +722,30 @@ export default defineServer({
 							state?.status !== undefined,
 					});
 				}
-				return { people, motion: await present.motion(entry), places };
+				const decided = decidedOutside(entry.view);
+				let outside: OutsideDto | undefined;
+				if (decided !== undefined) {
+					const { startsAt, recordedIn } = decided;
+					const summary = recordedIn && (await ctx.protocols.get(recordedIn));
+					outside = {
+						date: startsAt.slice(0, 10),
+						...(summary
+							? {
+									protocol: {
+										slug: summary.slug,
+										title: summary.title ?? summary.slug,
+										date: summary.date.toString().slice(0, 10),
+									},
+								}
+							: {}),
+					};
+				}
+				return {
+					people,
+					motion: await present.motion(entry),
+					places,
+					...(outside === undefined ? {} : { outside }),
+				};
 			},
 		});
 
@@ -1128,7 +1220,7 @@ export default defineServer({
 					)
 					.map((found) => ({
 						id: stored.motion.id,
-						protocolId: found.protocolId,
+						protocolId: found.protocolId ?? "",
 						...(found.values.status === undefined
 							? {}
 							: { status: found.values.status }),
@@ -1266,7 +1358,7 @@ export default defineServer({
 					? []
 					: ((await load(ctx.db, [id])).get(id)?.occurrences ?? []).filter(
 							(found) =>
-								found.typeId === payload.typeId &&
+								inExportsOf(payload.typeId, found) &&
 								found.startsAt < summary.date.toString(),
 						);
 			const state = stateOf([
@@ -1302,7 +1394,7 @@ export default defineServer({
 					inherited.get(found.motionId)?.occurrences ?? []
 				).filter(
 					(other) =>
-						other.typeId === summary.typeId &&
+						inExportsOf(summary.typeId, other) &&
 						other.startsAt < summary.date.toString(),
 				);
 				const state = stateOf([
@@ -1464,6 +1556,7 @@ export default defineServer({
 				tags: state.tags,
 				body: state.body,
 				draft: motion.draft,
+				outside: decidedOutside(view) !== undefined,
 				createdOn: view.occurrences[0]!.startsAt.slice(0, 10),
 				protocolIds: [...new Set(view.places.map((found) => found.protocolId))],
 			};
@@ -1496,7 +1589,7 @@ export default defineServer({
 				.sort(newestFirst);
 		};
 
-		const exported: MotionsExports = {
+		return exportsFor((caller): MotionsExports => ({
 			get: async (motionId) => (await find({ ids: [motionId] }))[0],
 			list: (query = {}) => find(query),
 			setStatus: async ({ protocolId, motionId, status, rationale }) => {
@@ -1578,7 +1671,25 @@ export default defineServer({
 				});
 				return { found };
 			},
-		};
-		return exported;
+			createOutside: async ({ decidedAt, ...input }) => {
+				requireSystem(ctx, "createOutside");
+				const motionId = await createOutside(projection(), {
+					...v.parse(outsideInput, input),
+					pluginId: caller,
+					decidedAt: decidedAt.toString({ smallestUnit: "second" }),
+				});
+				return { motionId };
+			},
+			recordOutside: async ({ motionId, protocolId }) => {
+				requireSystem(ctx, "recordOutside");
+				return {
+					found: await recordOutside(projection(), {
+						pluginId: caller,
+						motionId,
+						protocolId,
+					}),
+				};
+			},
+		}));
 	},
 });
