@@ -7,10 +7,11 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { build, createServer } from "vite";
+import { build, createServer, type Plugin } from "vite";
 import { describe, expect, it } from "vitest";
 import { i18n } from "../../server/vite-i18n.ts";
 import { plugins } from "../../server/vite-plugins.ts";
+import { PLUGIN_ENV_MODULE } from "../../src/lib/plugin-runtime/build/env.ts";
 
 /** The repository root, where the plugin folders and the message catalogues live. */
 const ROOT = join(import.meta.dirname, "../..");
@@ -30,17 +31,31 @@ const env = (testRoutes: boolean) => ({
 	TINGBOK_TEST_ROUTES: testRoutes ? "1" : "0",
 });
 
+/** Stands in SvelteKit's place, after the plugin build: keeps the variables it would read at that moment. */
+function reader() {
+	const seen: string[] = [];
+	const plugin: Plugin = {
+		name: "test:reader",
+		config: () => {
+			seen.push(readFileSync(join(ROOT, PLUGIN_ENV_MODULE), "utf8"));
+		},
+	};
+	return { seen, plugin };
+}
+
 describe("the plugin build in development", () => {
 	it("picks up the sample plugin and the language packs in a test build and loads their manifests", async () => {
+		const { seen, plugin } = reader();
 		const server = await createServer({
 			root: ROOT,
 			configFile: false,
 			logLevel: "silent",
 			appType: "custom",
 			server: { middlewareMode: true, hmr: false },
-			plugins: [i18n(env(true)), plugins(env(true))],
+			plugins: [i18n(env(true)), plugins(env(true)), plugin],
 		});
 		try {
+			expect(seen).toEqual([expect.stringContaining("CHAT_ALLOW_PRIVATE")]);
 			const modules = (await server.ssrLoadModule(
 				"virtual:plugins/manifests",
 			)) as {
@@ -91,15 +106,18 @@ describe("the plugin build in development", () => {
 	});
 
 	it("leaves the sample plugin out of other builds, which still have the built-in plugins", async () => {
+		const { seen, plugin } = reader();
 		const server = await createServer({
 			root: ROOT,
 			configFile: false,
 			logLevel: "silent",
 			appType: "custom",
 			server: { middlewareMode: true, hmr: false },
-			plugins: [i18n(env(false)), plugins(env(false))],
+			plugins: [i18n(env(false)), plugins(env(false)), plugin],
 		});
 		try {
+			// The test before this one left its variables in the file.
+			expect(seen).toEqual([expect.not.stringContaining("CHAT_ALLOW_PRIVATE")]);
 			const modules = (await server.ssrLoadModule(
 				"virtual:plugins/manifests",
 			)) as {

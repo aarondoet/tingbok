@@ -148,16 +148,15 @@ export function plugins(
 				pluginEntries([...configured, ...local], env),
 			);
 			for (const folder of folders) writePluginI18n(folder.dir);
+			// Not later: SvelteKit reads the variables while Vite is being set up, and would take those of the last build.
+			await load();
+			writePluginEnv(root, loaded);
 			return {
 				// A plugin with its own `node_modules` must not bring a second copy of the SDK or the editors.
 				resolve: { dedupe: sharedPackages(sdk) },
 				// The development plugins live outside the host, so Vite must be allowed to serve them.
 				...(local.length > 0 && { server: { fs: { allow: local } } }),
 			};
-		},
-		async buildStart() {
-			await load();
-			writePluginEnv(root, loaded);
 		},
 		resolveId(id) {
 			return id.startsWith(PREFIX)
