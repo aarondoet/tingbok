@@ -43,6 +43,11 @@ export interface FoldStore {
 	 * when no foldable heading starts there.
 	 */
 	setCollapsed(start: number, collapsed: boolean): boolean;
+	/**
+	 * What `collapseAll` and `expandAll` last left the page in, or undefined before the first of them. They can be
+	 * used while the text is still on its way, and whoever sets the first state of the page asks here.
+	 */
+	readonly chosen: "collapsed" | "expanded" | undefined;
 	/** Collapses every foldable heading (agenda items and subheadings). */
 	collapseAll(): void;
 	/** Expands every heading. */
@@ -81,6 +86,7 @@ export function createFoldStore(
 	const doc = ytext.doc as Y.Doc;
 	let entries: Entry[] = [];
 	let version = $state(0);
+	let chosen: FoldStore["chosen"];
 	const listeners = new SvelteSet<() => void>();
 
 	const notify = () => {
@@ -244,7 +250,11 @@ export function createFoldStore(
 			}
 			return true;
 		},
+		get chosen() {
+			return chosen;
+		},
 		collapseAll() {
+			chosen = "collapsed";
 			const text = ytext.toString();
 			const blocks = blocksOf(text, registry);
 			let added = false;
@@ -260,6 +270,7 @@ export function createFoldStore(
 			}
 		},
 		expandAll() {
+			chosen = "expanded";
 			if (entries.length > 0) {
 				entries = [];
 				notify();
