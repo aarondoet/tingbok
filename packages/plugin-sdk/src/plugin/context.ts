@@ -793,6 +793,15 @@ export interface TextService {
 	toPlainText(markdown: string): PlainText;
 }
 
+/** `ctx.binaries`: the programs the plugin's package.json names (`tingbokPlugin.binaries`). */
+export interface Binaries {
+	/**
+	 * The absolute path of a program, to start it with. Throws when the app was built without it, so ask in `setup`:
+	 * the plugin then does not start, and its page in the administration says why.
+	 */
+	path(name: string): string;
+}
+
 // ---- The server context ---------------------------------------------------------------------
 
 /** The actor a predicate of `ctx.availability` is asked about. */
@@ -898,6 +907,8 @@ export interface ServerContext<
 	secrets: Secrets;
 	/** The one outgoing HTTP client (see `OutboundHttp`). */
 	http: OutboundHttp;
+	/** The programs that came with the plugin (see `Binaries`). */
+	binaries: Binaries;
 	/** Version-aware access to other plugins' exports. */
 	plugins: ServerPluginAccess;
 	/**

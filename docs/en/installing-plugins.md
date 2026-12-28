@@ -52,6 +52,8 @@ You need Docker with Compose v2.
 
 The build log prints the tag and commit each plugin resolved to. A plugin that fails a check stops the build, which names the plugin and the reason: an invalid manifest, the namespace `builtin`, a tag that differs from the manifest's `version`, an `apiVersion` the release's SDK does not satisfy, a missing `package-lock.json` (`npm-shrinkwrap.json` for an npm package), or a runtime dependency that cannot be bundled.
 
+Some plugins bring a program of their own, such as a converter. The builder downloads it from the address the plugin names and checks its digest, so the build needs access to that address. If you build behind a proxy, pass Docker's usual build arguments (`HTTPS_PROXY`).
+
 For an existing deployment, keep your own compose file and replace the app's `image:` with `build: .` (the folder with the `Dockerfile`).
 
 ## Naming and pinning plugins

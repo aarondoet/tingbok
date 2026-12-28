@@ -77,6 +77,7 @@ import {
 import { catalogue, type PluginView } from "./catalogue.ts";
 import { pluginCache } from "./cache.ts";
 import { pluginRateLimit } from "./rate-limit.ts";
+import { pluginBinaries } from "./binaries.ts";
 import { pluginOutboundHttp } from "./outbound-http.ts";
 import { pluginSecrets } from "./secrets.ts";
 import { liveSyntaxRegistry, parsedTreeOf } from "./syntax.ts";
@@ -584,6 +585,7 @@ function contextFor(
 		http: pluginOutboundHttp({
 			policy: outboundPolicyOf(id),
 		}),
+		binaries: pluginBinaries(id),
 		protocols: protocolReader(
 			protocols,
 			parsedTreeOf,

@@ -5,6 +5,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isPluginId, type PluginId } from "../plugin/id.ts";
+import { parseBinaries, type PluginBinaries } from "./binaries.ts";
 
 /** Conventional folder names inside a plugin folder. */
 export const PLUGIN_FOLDERS = {
@@ -24,6 +25,8 @@ export type PluginPackage = {
 	server?: string;
 	/** The client entry, absolute, when the plugin has one. */
 	client?: string;
+	/** The programs the plugin needs at run time, when it names any. */
+	binaries?: PluginBinaries;
 };
 
 function entryPath(
@@ -69,7 +72,10 @@ export function readPluginPackage(dir: string): PluginPackage {
 	if (typeof field !== "object" || field === null) {
 		throw new Error(`${file} has no tingbokPlugin field`);
 	}
-	const { id, manifest, server, client } = field as Record<string, unknown>;
+	const { id, manifest, server, client, binaries } = field as Record<
+		string,
+		unknown
+	>;
 	if (!isPluginId(id)) {
 		throw new Error(
 			`${file}: tingbokPlugin.id "${String(id)}" is not a plugin id`,
@@ -81,5 +87,6 @@ export function readPluginPackage(dir: string): PluginPackage {
 		manifest: entryPath(dir, "manifest", manifest, true)!,
 		server: entryPath(dir, "server", server, false),
 		client: entryPath(dir, "client", client, false),
+		...(binaries !== undefined && { binaries: parseBinaries(binaries, file) }),
 	};
 }

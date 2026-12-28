@@ -808,6 +808,38 @@ export default defineServer({
 
 A manifest without variables gives `ctx.env` no names.
 
+## Programs
+
+Some work needs a program that cannot be bundled, such as a converter. Name it in the `tingbokPlugin` block of your `package.json`, with an archive for each platform the app's image is built for:
+
+```json
+"tingbokPlugin": {
+	"id": "acme:convert",
+	"manifest": "./manifest.ts",
+	"server": "./server.ts",
+	"binaries": {
+		"convert": {
+			"linux-x64": {
+				"url": "https://example.org/convert/2.1/convert-2.1-linux-amd64.tar.gz",
+				"sha256": "<64 hexadecimal digits>",
+				"file": "convert-2.1/bin/convert"
+			},
+			"linux-arm64": {
+				"url": "https://example.org/convert/2.1/convert-2.1-linux-arm64.tar.gz",
+				"sha256": "<64 hexadecimal digits>",
+				"file": "convert-2.1/bin/convert"
+			}
+		}
+	}
+}
+```
+
+- **It is fetched when the app is built**, by the image builder and by `npm run dev`, never while the app runs. Only images with your plugin contain it. A build stops when the archive has another digest, or when you name none for its platform.
+- **The archive** is a `.tar.gz` at an `https:` address whose content never changes. Only `file` is taken from it, so the program must not need other files of the archive, and it must run in the app's image, which is a slim Debian: prefer a statically linked one.
+- **Start it by its path:** `ctx.binaries.path("convert")`. Ask in `setup`: when the program is missing, your plugin does not start, and its page in the administration says why.
+- **Treat it as a guest.** Give each run a time limit, a memory limit and an empty environment, let only a few run at the same time, and pass no text on the command line, where every process can read it.
+- **In tests**, `fetchBinaries` of `@tingbok/plugin-sdk/tooling` fetches the programs of `readPluginPackage(folder)` into a cache folder, and `createTestHost({ binaries: { "acme:convert": paths } })` hands them to the plugin.
+
 ## Slots
 
 `ctx.ui.slot(name, component, { order, when })` in `defineClient` adds a component of yours to a place in the app. Several plugins can use the same slot; `order` sorts the entries, and `when` is a function that hides yours while it answers `false`. Slots are client components: they need JavaScript, and they load their data through your actions. The type `SlotProps` of the SDK lists every slot with its props, and `SlotComponent<"protocol.sidebar">` is the type of a component for one.
@@ -1074,6 +1106,7 @@ An overview to find things by; the declarations in the SDK describe each call ex
 | `ctx.attachments.list`, `ctx.attachments.read`, `ctx.attachments.add`, `ctx.attachments.remove` | the [files of protocols](#files) |
 | `ctx.secrets.seal`, `ctx.secrets.open` | encrypt a value before you store it, such as a password, and decrypt it. `scope` names the place it belongs to |
 | `ctx.http.fetch` | requests to other servers: only `https:` and public addresses, unless an environment variable of yours allows more |
+| `ctx.binaries.path` | the path of a [program](#programs) that comes with your plugin |
 | `ctx.plugins.get`, `ctx.plugins.version`, `ctx.plugins.satisfies`, `ctx.plugins.extend` | [other plugins](#protocols-access-and-other-plugins): their exports, their version, and registering with them |
 | `ctx.users.get`, `ctx.users.list`, `ctx.users.search`, `ctx.users.withGroups` | the accounts: one, all page by page, by a part of the name, and those in SSO groups |
 | `ctx.auth.localeOf` | the language a user has saved |

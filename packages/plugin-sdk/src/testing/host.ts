@@ -162,6 +162,13 @@ export interface TestHostOptions {
 	 * reader is unavailable, as for a host that does not model meeting types.
 	 */
 	types?: readonly TestType[];
+	/**
+	 * The programs of each plugin (`ctx.binaries`), by name with their paths. `fetchBinaries` of
+	 * `@tingbok/plugin-sdk/tooling` fetches those a package.json names. Without them the service is unavailable.
+	 */
+	binaries?: Readonly<
+		Partial<Record<PluginId, Readonly<Record<string, string>>>>
+	>;
 	/** The rules `ctx.rules.fire` can start (see `TestHost.ruleStarts`); none without it. */
 	rules?: readonly TestRule[];
 	/**
@@ -1033,6 +1040,24 @@ function streamOf(data: Uint8Array): ReadableStream<Uint8Array> {
 	});
 }
 
+/** `ctx.binaries` of one plugin: the paths the test gives. */
+function fakeBinaries(
+	id: PluginId,
+	paths: Readonly<Record<string, string>>,
+): ServerContext["binaries"] {
+	return {
+		path(name) {
+			const path = paths[name];
+			if (path === undefined) {
+				throw new Error(
+					`The program ${name} of ${id} is not part of this build`,
+				);
+			}
+			return path;
+		},
+	};
+}
+
 /**
  * `ctx.storage` of one plugin, in memory: the bytes of each key. A test restarts with an empty store, as
  * a process restart would not keep one either.
@@ -1637,6 +1662,9 @@ export async function createTestHost(
 				secrets: fakeSecrets(entry.id),
 				rules: fakeRules(entry.manifest, options.rules ?? [], ruleStarts),
 				http: fakeHttp(),
+				...(options.binaries?.[entry.id]
+					? { binaries: fakeBinaries(entry.id, options.binaries[entry.id]!) }
+					: {}),
 				datasets: createDatasetConsumer({
 					plugin: entry.id,
 					access: entry.manifest.datasetAccess,

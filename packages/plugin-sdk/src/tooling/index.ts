@@ -3,6 +3,13 @@
  */
 export { satisfiesRange } from "../plugin/version.ts";
 export {
+	type BinarySource,
+	currentPlatform,
+	fetchBinaries,
+	type FetchBinariesOptions,
+	type PluginBinaries,
+} from "./binaries.ts";
+export {
 	ownMessageKeys,
 	pluginI18nFiles,
 	pluginMessagePrefix,

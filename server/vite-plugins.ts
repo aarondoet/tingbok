@@ -11,6 +11,10 @@ import {
 	type PluginFolder,
 	pluginEntries,
 } from "../src/lib/plugin-runtime/build/sources.ts";
+import {
+	type BinaryFile,
+	fetchPluginBinaries,
+} from "../src/lib/plugin-runtime/build/binaries.ts";
 import { loadManifests } from "../src/lib/plugin-runtime/build/load.ts";
 import { sharedPackages } from "../src/lib/plugin-runtime/build/shared.ts";
 import { classifyChange } from "../src/lib/plugin-runtime/build/development.ts";
@@ -75,8 +79,9 @@ export function plugins(
 	let root = process.cwd();
 	let folders: PluginFolder[] = [];
 	let loaded: LoadedPlugin[] = [];
-	// A build names the migrations' copies in its output; development and tests use the plugins' folders.
-	let buildMigrations = false;
+	let binaries: BinaryFile[] = [];
+	// A build names the copies in its output of migrations and programs; development and tests use the originals.
+	let inBuild = false;
 
 	/** Imports `virtual:i18n/m/<key>` from the generated core modules (the message compiler's output). */
 	const resolver = messageResolver(() => root);
@@ -145,7 +150,7 @@ export function plugins(
 		enforce: "pre",
 		async config(config, { command }) {
 			root = resolve(config.root ?? process.cwd());
-			buildMigrations = command === "build";
+			inBuild = command === "build";
 			const local = await localPluginFolders(root);
 			folders = loadPluginFolders(
 				root,
@@ -155,6 +160,7 @@ export function plugins(
 			// Not later: SvelteKit reads the variables while Vite is being set up, and would take those of the last build.
 			await load();
 			writePluginEnv(envRoot ?? root, loaded);
+			binaries = await fetchPluginBinaries(folders, root);
 			return {
 				// A plugin with its own `node_modules` must not bring a second copy of the SDK or the editors.
 				resolve: { dedupe: sharedPackages(sdk) },
@@ -170,7 +176,7 @@ export function plugins(
 		load(id) {
 			if (!id.startsWith(RESOLVED)) return undefined;
 			const name = id.slice(RESOLVED.length);
-			const modules = virtualPluginModules(loaded, { buildMigrations });
+			const modules = virtualPluginModules(loaded, { inBuild, binaries });
 			return (VIRTUAL_PLUGIN_MODULES as readonly string[]).includes(name)
 				? modules[name as keyof typeof modules]
 				: undefined;

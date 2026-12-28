@@ -3,6 +3,7 @@
  * specifiers are absolute file paths; the host resolves them.
  */
 import { pluginMessagePrefix } from "@tingbok/plugin-sdk/tooling";
+import { type BinaryFile, binaryPathOf } from "./binaries.ts";
 import { migrationFolderOf } from "./migrations.ts";
 import { pluginSourceId } from "./sources.ts";
 import type { LoadedPlugin } from "./validate.ts";
@@ -12,6 +13,7 @@ export const VIRTUAL_PLUGIN_MODULES = [
 	"server",
 	"client",
 	"migrations",
+	"binaries",
 	"messages",
 	"docs",
 ] as const;
@@ -34,15 +36,25 @@ function entryMap(
 }
 
 /**
- * The contents of each `virtual:plugins/<name>` module. In a build, the migrations are the copies in
- * the build output (see `copyMigrations`); otherwise the plugins' own folders.
+ * The contents of each `virtual:plugins/<name>` module. In a build, the migrations and the programs are the
+ * copies in the build output (see `copyMigrations` and `copyBinaries`); otherwise the plugins' own folders and the
+ * fetched programs in the cache.
  */
 export function virtualPluginModules(
 	loaded: readonly LoadedPlugin[],
-	{ buildMigrations = false }: { buildMigrations?: boolean } = {},
+	{
+		inBuild = false,
+		binaries = [],
+	}: { inBuild?: boolean; binaries?: readonly BinaryFile[] } = {},
 ): Record<VirtualPluginModule, string> {
 	const manifests = loaded.map((plugin) => ({ id: plugin.id, file: plugin.manifest }));
 	return {
+		binaries: `export const binaries = [\n${binaries
+			.map(
+				({ id, name, path }) =>
+					`\t{ id: ${str(id)}, name: ${str(name)}, path: ${str(inBuild ? binaryPathOf(id, name) : path)} },\n`,
+			)
+			.join("")}];\n`,
 		messages: messagesModule(loaded),
 		docs: docsModule(loaded),
 		manifests: `${imports(manifests.map((m) => m.file))}export const manifests = [\n${manifests
@@ -63,7 +75,7 @@ export function virtualPluginModules(
 			.flatMap((p) =>
 				p.migrationsDir
 					? [
-							`\t{ id: ${str(p.id)}, folder: ${str(buildMigrations ? migrationFolderOf(p.id) : p.migrationsDir)} },\n`,
+							`\t{ id: ${str(p.id)}, folder: ${str(inBuild ? migrationFolderOf(p.id) : p.migrationsDir)} },\n`,
 						]
 					: [],
 			)

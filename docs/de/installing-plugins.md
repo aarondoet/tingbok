@@ -52,6 +52,8 @@ Du brauchst Docker mit Compose v2.
 
 Das Build-Protokoll nennt zu jedem Plugin den Tag und den Commit, der verwendet wurde. Besteht ein Plugin eine Prüfung nicht, bricht der Build ab und nennt das Plugin und den Grund: ein ungültiges Manifest, der Namensraum `builtin`, ein Tag, der von der `version` im Manifest abweicht, eine `apiVersion`, die das SDK dieser Version nicht erfüllt, eine fehlende `package-lock.json` (bei einem npm-Paket `npm-shrinkwrap.json`) oder eine Laufzeitabhängigkeit, die sich nicht bündeln lässt.
 
+Manche Plugins bringen ein eigenes Programm mit, etwa einen Konverter. Der Builder lädt es von der Adresse, die das Plugin nennt, und prüft seine Prüfsumme; der Build braucht also Zugriff auf diese Adresse. Baust du hinter einem Proxy, übergib die üblichen Build-Argumente von Docker (`HTTPS_PROXY`).
+
 Bei einer vorhandenen Installation behältst du deine eigene Compose-Datei und ersetzt `image:` der App durch `build: .` (den Ordner mit dem `Dockerfile`).
 
 ## Plugins benennen und festlegen

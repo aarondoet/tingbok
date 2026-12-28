@@ -808,6 +808,38 @@ export default defineServer({
 
 Ein Manifest ohne Variablen gibt `ctx.env` keine Namen.
 
+## Programme
+
+Manche Aufgaben brauchen ein Programm, das sich nicht einbündeln lässt, etwa einen Konverter. Nenne es im Block `tingbokPlugin` deiner `package.json`, mit einem Archiv für jede Plattform, für die das Image der App gebaut wird:
+
+```json
+"tingbokPlugin": {
+	"id": "acme:convert",
+	"manifest": "./manifest.ts",
+	"server": "./server.ts",
+	"binaries": {
+		"convert": {
+			"linux-x64": {
+				"url": "https://example.org/convert/2.1/convert-2.1-linux-amd64.tar.gz",
+				"sha256": "<64 Hexadezimalziffern>",
+				"file": "convert-2.1/bin/convert"
+			},
+			"linux-arm64": {
+				"url": "https://example.org/convert/2.1/convert-2.1-linux-arm64.tar.gz",
+				"sha256": "<64 Hexadezimalziffern>",
+				"file": "convert-2.1/bin/convert"
+			}
+		}
+	}
+}
+```
+
+- **Es wird beim Bauen der App geholt**, vom Image-Builder und von `npm run dev`, nie im laufenden Betrieb. Nur Images mit deinem Plugin enthalten es. Ein Build bricht ab, wenn das Archiv eine andere Prüfsumme hat oder du für seine Plattform keines nennst.
+- **Das Archiv** ist eine `.tar.gz` unter einer `https:`-Adresse, deren Inhalt sich nie ändert. Nur `file` wird daraus genommen; das Programm darf also keine anderen Dateien des Archivs brauchen. Es muss im Image der App laufen, einem schlanken Debian: Nimm am besten ein statisch gelinktes.
+- **Starte es über seinen Pfad:** `ctx.binaries.path("convert")`. Frage in `setup` danach: Fehlt das Programm, startet dein Plugin nicht, und seine Seite in der Administration sagt, warum.
+- **Behandle es als Gast.** Gib jedem Lauf ein Zeitlimit, ein Speicherlimit und eine leere Umgebung, lass nur wenige gleichzeitig laufen, und übergib keine Texte auf der Kommandozeile, denn die kann jeder Prozess lesen.
+- **In Tests** holt `fetchBinaries` aus `@tingbok/plugin-sdk/tooling` die Programme von `readPluginPackage(folder)` in einen Cache-Ordner, und `createTestHost({ binaries: { "acme:convert": paths } })` gibt sie dem Plugin.
+
 ## Slots
 
 `ctx.ui.slot(name, component, { order, when })` in `defineClient` fügt eine Komponente deines Plugins an einer Stelle der App ein. Mehrere Plugins können denselben Slot nutzen; `order` sortiert die Einträge, und `when` ist eine Funktion, die deinen ausblendet, solange sie `false` liefert. Slots sind Client-Komponenten: Sie brauchen JavaScript und laden ihre Daten über deine Aktionen. Der Typ `SlotProps` des SDK nennt jeden Slot mit seinen Props, und `SlotComponent<"protocol.sidebar">` ist der Typ einer Komponente dafür.
@@ -1074,6 +1106,7 @@ Eine Übersicht zum Nachschlagen; genau beschreiben die Deklarationen im SDK jed
 | `ctx.attachments.list`, `ctx.attachments.read`, `ctx.attachments.add`, `ctx.attachments.remove` | die [Dateien von Protokollen](#dateien) |
 | `ctx.secrets.seal`, `ctx.secrets.open` | verschlüsseln einen Wert vor dem Speichern, etwa ein Passwort, und entschlüsseln ihn. `scope` nennt den Ort, zu dem er gehört |
 | `ctx.http.fetch` | Anfragen an andere Server: nur `https:` und öffentliche Adressen, sofern keine deiner Umgebungsvariablen mehr erlaubt |
+| `ctx.binaries.path` | der Pfad eines [Programms](#programme), das dein Plugin mitbringt |
 | `ctx.plugins.get`, `ctx.plugins.version`, `ctx.plugins.satisfies`, `ctx.plugins.extend` | [andere Plugins](#protokolle-zugriff-und-andere-plugins): ihre Exporte, ihre Version und die Anmeldung bei ihnen |
 | `ctx.users.get`, `ctx.users.list`, `ctx.users.search`, `ctx.users.withGroups` | die Konten: eines, alle seitenweise, nach einem Teil des Namens und die aus SSO-Gruppen |
 | `ctx.auth.localeOf` | die Sprache, die ein Benutzer gespeichert hat |
