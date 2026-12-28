@@ -8,7 +8,7 @@
 	import { Alert, Card, Heading, P, Spinner } from "@tingbok/plugin-sdk/ui";
 	import { onMount } from "svelte";
 	import EventList from "./EventList.svelte";
-	import type { EventItem } from "./EventRow.svelte";
+	import type { EventItem } from "./types.ts";
 	import { m } from "./i18n.gen.js";
 
 	/** One occurrence as the action answers it. */

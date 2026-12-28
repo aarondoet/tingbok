@@ -2,7 +2,7 @@
 <script lang="ts">
 	import { Replaceable } from "@tingbok/plugin-sdk/client";
 	import { P } from "@tingbok/plugin-sdk/ui";
-	import type { TodoDto } from "./server.ts";
+	import type { TodoDto } from "./dto.ts";
 	import TodoItem from "./TodoItem.svelte";
 
 	const {

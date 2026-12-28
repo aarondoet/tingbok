@@ -21,29 +21,6 @@ import {
 /** The plugin's schema (`plugin_<ns>_<name>`, see `pluginSchemaName` in the SDK). */
 export const printerSchema = pgSchema("plugin_builtin_printer");
 
-/** The states of a print job (see the table's comment). */
-export const PRINT_JOB_STATES = [
-	"queued",
-	"submitting",
-	"submitted",
-	"completed",
-	"aborted",
-	"canceled",
-	"failed",
-	"unknown",
-] as const;
-
-export type PrintJobState = (typeof PRINT_JOB_STATES)[number];
-
-/** The states a job does not leave. */
-export const FINAL_STATES: readonly PrintJobState[] = [
-	"completed",
-	"aborted",
-	"canceled",
-	"failed",
-	"unknown",
-];
-
 export const printJob = printerSchema.table(
 	"print_job",
 	{

@@ -8,7 +8,6 @@ import type {
 	TimezoneContext,
 } from "@tingbok/plugin-sdk";
 import type { Component } from "svelte";
-import type { EventItem } from "./EventRow.svelte";
 import type { Temporal } from "@tingbok/plugin-sdk/time";
 import type { IcsEntry } from "./ics.ts";
 import type { EventOccurrence } from "./listing.ts";
@@ -494,6 +493,18 @@ export interface CalendarExports {
 	/** Queues a pull of each calendar the user has pulled now. */
 	syncNow(userId: string): Promise<void>;
 }
+
+/** One event as a list shows it. Times are wall-clock text in the reader's time zone. */
+export type EventItem = {
+	id: string;
+	title: string;
+	start: string;
+	end?: string;
+	allDay: boolean;
+	calendar?: { name: string; scope: "user" | "shared" };
+	/** Changed in the calendar and overwritten by the app. */
+	flagged?: boolean;
+};
 
 /** The components and snippets of `builtin:calendar` that other plugins mount in their pages. */
 export interface CalendarClientExports {

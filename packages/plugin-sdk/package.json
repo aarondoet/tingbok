@@ -8,7 +8,7 @@
 		"**/*.css"
 	],
 	"scripts": {
-		"build": "svelte-package --input src --output dist && node scripts/build-catalogue.ts && node scripts/finish-dist.ts",
+		"build": "svelte-package --input src --output dist && node scripts/build-catalogue.ts && node scripts/build-builtin-types.ts && node scripts/finish-dist.ts",
 		"pack": "npm run build && mkdir -p ../../build/sdk && npm pack ./dist --pack-destination ../../build/sdk",
 		"prepack": "node -e \"if (process.env.npm_command === 'pack') { console.error('Pack dist/ instead: npm run pack'); process.exit(1) }\""
 	},
@@ -20,6 +20,46 @@
 		"./auth": {
 			"svelte": "./src/auth/index.ts",
 			"default": "./src/auth/index.ts"
+		},
+		"./builtin/attendance": {
+			"svelte": "./src/builtin/attendance.ts",
+			"default": "./src/builtin/attendance.ts"
+		},
+		"./builtin/calendar": {
+			"svelte": "./src/builtin/calendar.ts",
+			"default": "./src/builtin/calendar.ts"
+		},
+		"./builtin/mail": {
+			"svelte": "./src/builtin/mail.ts",
+			"default": "./src/builtin/mail.ts"
+		},
+		"./builtin/meetings": {
+			"svelte": "./src/builtin/meetings.ts",
+			"default": "./src/builtin/meetings.ts"
+		},
+		"./builtin/motions": {
+			"svelte": "./src/builtin/motions.ts",
+			"default": "./src/builtin/motions.ts"
+		},
+		"./builtin/people": {
+			"svelte": "./src/builtin/people.ts",
+			"default": "./src/builtin/people.ts"
+		},
+		"./builtin/printer": {
+			"svelte": "./src/builtin/printer.ts",
+			"default": "./src/builtin/printer.ts"
+		},
+		"./builtin/retention": {
+			"svelte": "./src/builtin/retention.ts",
+			"default": "./src/builtin/retention.ts"
+		},
+		"./builtin/search": {
+			"svelte": "./src/builtin/search.ts",
+			"default": "./src/builtin/search.ts"
+		},
+		"./builtin/todos": {
+			"svelte": "./src/builtin/todos.ts",
+			"default": "./src/builtin/todos.ts"
 		},
 		"./client": {
 			"svelte": "./src/client/index.ts",

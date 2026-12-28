@@ -15,7 +15,7 @@
 	import { STATUSES, type TodoStatus } from "./block.ts";
 	import { m } from "./i18n.gen.js";
 	import { refusalText, STATUS_COLOURS, statusLabel } from "./labels.ts";
-	import type { TodoDto } from "./server.ts";
+	import type { TodoDto } from "./dto.ts";
 
 	const {
 		todo,

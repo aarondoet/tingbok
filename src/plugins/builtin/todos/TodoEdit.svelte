@@ -21,7 +21,7 @@
 	import { m } from "./i18n.gen.js";
 	import { day, refusalText } from "./labels.ts";
 	import type { TodoChange } from "./model.ts";
-	import type { TodoDto } from "./server.ts";
+	import type { TodoDto } from "./dto.ts";
 
 	const {
 		todo,

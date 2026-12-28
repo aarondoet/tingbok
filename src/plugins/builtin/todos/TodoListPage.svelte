@@ -21,7 +21,7 @@
 	import { STATUSES, type TodoStatus, UNRESOLVED } from "./block.ts";
 	import { m } from "./i18n.gen.js";
 	import { statusLabel } from "./labels.ts";
-	import type { TodoDto } from "./server.ts";
+	import type { TodoDto } from "./dto.ts";
 	import TodoList from "./TodoList.svelte";
 
 	const { scope }: { scope: "all" | "mine" } = $props();

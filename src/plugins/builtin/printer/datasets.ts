@@ -12,7 +12,8 @@ import { Temporal } from "@tingbok/plugin-sdk/time";
 import { and, asc, eq, gt, inArray, lt } from "drizzle-orm";
 import * as v from "valibot";
 import { m } from "./i18n.gen.js";
-import { PRINT_JOB_STATES, type PrintJobState, printJob } from "./schema.ts";
+import { printJob } from "./schema.ts";
+import { PRINT_JOB_STATES, type PrintJobState } from "./states.ts";
 import { isoOf } from "./service.ts";
 
 const JobData = v.object({

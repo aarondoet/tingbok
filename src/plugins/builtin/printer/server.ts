@@ -30,7 +30,7 @@ import {
 	resolvePrintOptions,
 	SIDES,
 } from "./options.ts";
-import { PRINT_JOB_STATES, type PrintJobState } from "./schema.ts";
+import { PRINT_JOB_STATES, type PrintJobState } from "./states.ts";
 import {
 	type Deps,
 	isoOf,

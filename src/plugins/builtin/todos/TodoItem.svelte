@@ -9,7 +9,7 @@
 	import DraftChip from "./DraftChip.svelte";
 	import { m } from "./i18n.gen.js";
 	import { day, STATUS_COLOURS, statusLabel, todoHref } from "./labels.ts";
-	import type { TodoDto } from "./server.ts";
+	import type { TodoDto } from "./dto.ts";
 	import StatusMenu from "./StatusMenu.svelte";
 	import TodoHistory from "./TodoHistory.svelte";
 
