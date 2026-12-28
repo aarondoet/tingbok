@@ -18,6 +18,7 @@ import { GET as blockGET } from "../../../routes/(app)/protocols/[slug]/blocks/[
 import { GET } from "../../../routes/(app)/protocols/[slug]/export.pdf/+server.ts";
 import { GET as publicGET } from "../../../routes/p/[type]/[slug]/export.pdf/+server.ts";
 import { load as publicLoad } from "../../../routes/p/[type]/[slug]/+page.server.ts";
+import { startPluginActivation } from "#lib/plugin-runtime/live.ts";
 import { redactInternal } from "#lib/syntax/access.ts";
 import { Temporal } from "#lib/time/temporal.ts";
 import { createCollabStore } from "../collab/store.ts";
@@ -137,6 +138,7 @@ beforeAll(async () => {
 	await startStorage(config, { log: silent as never });
 	await startJobs(config, { log: silent as never });
 	startPermissions(config);
+	await startPluginActivation();
 	store = createCollabStore({
 		database: db(),
 		bus: { publish: noop } as never,
@@ -740,6 +742,8 @@ describe("the public page of a protocol", () => {
 					"seo",
 					"slug",
 					"type",
+					// The slot for further downloads gets it, like the ID.
+					"typeId",
 					"typeName",
 				].sort(),
 			);

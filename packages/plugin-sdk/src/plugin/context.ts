@@ -1003,6 +1003,20 @@ export interface ProtocolSlotProps {
 	canReadInternal: boolean;
 }
 
+export interface ProtocolDownloadsSlotProps {
+	protocolId: string;
+	typeId: string;
+	/** The last part of the page's address (see `ProtocolReader.getBySlug`). */
+	slug: string;
+	/** `planned`, `in-progress`, `draft`, `publishing` or `published`. */
+	status: string;
+	/**
+	 * Whether to offer the internal version: the reader may read it (`core:protocol.read-internal`). Always false on
+	 * the public page, which is the same for everybody.
+	 */
+	canReadInternal: boolean;
+}
+
 export interface ProtocolSidebarSlotProps extends ProtocolSlotProps {
 	/** Whether the editors are open beside the sidebar; otherwise it stands beside the read-only view. */
 	editing: boolean;
@@ -1073,6 +1087,8 @@ export interface SlotProps {
 	"dashboard.widget": NoSlotProps;
 	/** Below the title of a protocol's page. */
 	"protocol.header": ProtocolSlotProps;
+	/** Further downloads, after those of the app, on a protocol's page and on its public page. */
+	"protocol.downloads": ProtocolDownloadsSlotProps;
 	/** Beside the text of a protocol's page, below it on small screens. */
 	"protocol.sidebar": ProtocolSidebarSlotProps;
 	/** The actions above the text of a protocol's page. */

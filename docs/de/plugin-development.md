@@ -850,6 +850,7 @@ Manche Aufgaben brauchen ein Programm, das sich nicht einbündeln lässt, etwa e
 | `nav.user` | das Menü der angemeldeten Person, vor „Abmelden“ | `Item`: Stelle jeden Eintrag damit dar (`<Item href="…">…</Item>`), damit er mit den Tasten des Menüs funktioniert. Der Slot wird für breite und für schmale Bildschirme dargestellt; vermeide also feste IDs |
 | `dashboard.widget` | ein Abschnitt der Startseite (auch `ctx.ui.dashboardWidget`) | keine |
 | `protocol.header` | unter dem Titel einer Protokollseite | `protocolId`, `typeId`, `status`, `canEdit`, `canReadInternal` |
+| `protocol.downloads` | nach den Download-Links einer Protokollseite und ihrer öffentlichen Seite | `protocolId`, `typeId`, `slug`, `status`, `canReadInternal` (auf der öffentlichen Seite nie) |
 | `protocol.sidebar` | neben dem Text einer Protokollseite, auf schmalen Bildschirmen darunter, bei den Editoren und bei der Leseansicht | wie `protocol.header`, dazu `editing`: ob die Editoren geöffnet sind |
 | `protocol.toolbar` | die Aktionen über dem Text einer Protokollseite | `protocolId`, `hasInternal`, `canEdit` |
 | `protocol.footer` | das Ende einer Protokollseite, bei den Editoren und bei der Leseansicht | wie `protocol.header` |
@@ -866,6 +867,7 @@ Manche Aufgaben brauchen ein Programm, das sich nicht einbündeln lässt, etwa e
 
 - **Die Rechte dienen nur der Anzeige.** `canEdit` und `canReadInternal` sagen dir, was du zeigen sollst. Deine Aktionen prüfen die Rechte noch einmal.
 - **Zeige nichts, wenn es nichts zu zeigen gibt.** Auch wer keinen internen Zugriff hat, sieht die Seitenleiste eines veröffentlichten Protokolls. Hat dein Bereich nichts für diese Person, gib gar kein Element aus; die App blendet die Seitenleiste und die Aktionen eines Tagesordnungspunkts aus, wenn sie leer sind.
+- **Downloads sind einfache Links** (`<A standalone href="…">`) auf eine eigene [Route](#http-routen). Beide Seiten werden auf dem Server ausgegeben und funktionieren ohne JavaScript; lade in der Komponente also nichts nach.
 - **Knöpfe der Werkzeugleisten** nutzen das übergebene `Tool`; so sehen sie aus wie die anderen und sind mit den Pfeiltasten erreichbar: `<Tool label={m.add()} disabled={!canEdit} onclick={() => insert(text)} />`. `pressed` macht daraus einen Schalter. `insert` setzt Markdown als eigenen Block hinter den Block mit der Schreibmarke und tut nichts, solange der Text schreibgeschützt ist.
 
 **Symbole.** Wo das SDK ein `icon` nimmt (ein Navigationseintrag, ein Suchergebnis oder dessen Kennzeichen, ein Eintrag des Einfügen-Menüs), ist es entweder ein Name aus dem Satz des SDK (`archive`, `calendar`, `check`, `clock`, `file-text`, `gavel`, `list-checks`, `note`, `paperclip`, `pin`, `plus`, `square-check`, `square-pen`, `star`, `user`, `users` und weitere, siehe `icons` in `@tingbok/plugin-sdk/ui`) oder die Pfaddaten einer eigenen Zeichnung für eine Fläche von 16 × 16, etwa `"M2 2h12v12H2z"`. Ein unbekannter Name zeichnet nichts. Ein Symbol trägt nie allein die Bedeutung. In eigenen Komponenten zeichnest du eines mit `<Icon name="star" />`.

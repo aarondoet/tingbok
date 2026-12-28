@@ -5,6 +5,7 @@ import { expectNoAxeViolationsInBothThemes } from "../../../../../tests/helpers/
 import { useLocale } from "../../../../../tests/helpers/i18n.ts";
 import PropsProbe from "../../../../../tests/helpers/plugin-client/PropsProbe.svelte";
 import Provide from "../../../../../tests/helpers/plugin-client/Provide.svelte";
+import { runtimeWithSlots } from "../../../../../tests/helpers/plugin-client/slots.ts";
 import { ClientRuntime } from "#lib/plugin-runtime/client/runtime.ts";
 import Page from "./+page.svelte";
 
@@ -34,6 +35,25 @@ describe("the public protocol page", () => {
 			.toHaveAttribute("href", "/p/b/b-2026-12-24/export.pdf");
 		await expect.element(screen.getByText("Welcome")).toBeVisible();
 		await expectNoAxeViolationsInBothThemes();
+	});
+
+	it("shows the downloads of plugins, which offer nothing internal here", async () => {
+		const screen = await render(Provide, {
+			props: {
+				runtime: runtimeWithSlots({ "protocol.downloads": PropsProbe }),
+				target: Page as never,
+				props: { data: { ...base, id: "p-1", typeId: "t-1", outline: [] } },
+			},
+		});
+		expect(
+			JSON.parse(screen.container.querySelector("[data-props]")!.textContent!),
+		).toEqual({
+			protocolId: "p-1",
+			typeId: "t-1",
+			slug: "b-2026-12-24",
+			status: "published",
+			canReadInternal: false,
+		});
 	});
 
 	it("shows a plugin's block with its view, or in the plain form when no plugin runs", async () => {

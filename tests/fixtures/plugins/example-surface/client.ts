@@ -2,6 +2,7 @@ import { defineClient } from "@tingbok/plugin-sdk";
 import { m } from "./i18n.gen.js";
 import { NOTE_LANG } from "./block.ts";
 import DueField from "./DueField.svelte";
+import Download from "./Download.svelte";
 import Header from "./Header.svelte";
 import Marker from "./Marker.svelte";
 import NoteBlock from "./NoteBlock.svelte";
@@ -35,6 +36,7 @@ export default defineClient(({ ui }) => {
 	ui.slot("docs.sidebar", Marker);
 	ui.slot("public.header", Marker);
 	ui.slot("protocol.header", Marker);
+	ui.slot("protocol.downloads", Download);
 	ui.slot("protocol.sidebar", Marker);
 	ui.slot("protocol.toolbar", Marker);
 	ui.slot("protocol.footer", Marker);

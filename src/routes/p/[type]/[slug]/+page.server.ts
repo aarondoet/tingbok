@@ -12,6 +12,7 @@ import { protocolBadges } from "#lib/server/protocols/badges.ts";
 import { loadBlockViews } from "#lib/server/protocols/block-views.ts";
 import { liveBlockViewDeps } from "#lib/plugin-runtime/block-views.ts";
 import { hookEngine } from "#lib/plugin-runtime/instance.ts";
+import { currentActivation } from "#lib/plugin-runtime/live.ts";
 import { config } from "#lib/server/startup.ts";
 import {
 	instanceNoindex,
@@ -74,7 +75,7 @@ export const load: PageServerLoad = async ({ locals, params, setHeaders }) => {
 			page: "public",
 		},
 	);
-	const page = { ...rest, id: meta.id, badges };
+	const page = { ...rest, id: meta.id, typeId: meta.typeId, badges };
 	const { value: settings, version: settingsVersion } = await seoSettings();
 	const seo = await publicProtocolSeo(
 		{
@@ -95,7 +96,13 @@ export const load: PageServerLoad = async ({ locals, params, setHeaders }) => {
 		vary: "Cookie, Accept-Language",
 		"x-robots-tag": robotsValue(seo.indexing),
 		etag: publicPageEtag({
-			body: { ...page, views, seo: seo.head },
+			// The epoch changes with every plugin that is enabled or disabled, which may add to the page.
+			body: {
+				...page,
+				views,
+				seo: seo.head,
+				plugins: currentActivation().epoch,
+			},
 			indexing: seo.indexing.index ? "index" : "noindex",
 			settingsVersion,
 			locale: locals.i18n.locale,

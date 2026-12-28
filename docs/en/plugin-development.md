@@ -850,6 +850,7 @@ Some work needs a program that cannot be bundled, such as a converter. Name it i
 | `nav.user` | the menu of the signed-in user, before "Sign out" | `Item`: render each entry with it (`<Item href="…">…</Item>`), so it works with the menu's keys. The slot is rendered for wide and for small screens, so avoid fixed ids |
 | `dashboard.widget` | a section of the start page (also `ctx.ui.dashboardWidget`) | none |
 | `protocol.header` | below the title of a protocol's page | `protocolId`, `typeId`, `status`, `canEdit`, `canReadInternal` |
+| `protocol.downloads` | after the download links of a protocol's page and of its public page | `protocolId`, `typeId`, `slug`, `status`, `canReadInternal` (never on the public page) |
 | `protocol.sidebar` | beside the text of a protocol's page, below it on small screens, with the editors and with the read-only view | as `protocol.header`, and `editing`: whether the editors are open |
 | `protocol.toolbar` | the actions above the text of a protocol's page | `protocolId`, `hasInternal`, `canEdit` |
 | `protocol.footer` | the end of a protocol's page, with the editors and with the read-only view | as `protocol.header` |
@@ -866,6 +867,7 @@ Some work needs a program that cannot be bundled, such as a converter. Name it i
 
 - **The rights are for display only.** `canEdit` and `canReadInternal` tell you what to show. Your actions check the rights again.
 - **Show nothing when there is nothing to show.** A reader without internal access sees the sidebar of a published protocol too. When your panel has nothing for them, render no element at all; the app hides the sidebar and an agenda item's actions when they are empty.
+- **Downloads are plain links** (`<A standalone href="…">`) to a [route](#http-routes) of yours. Both pages are rendered on the server and work without JavaScript, so load nothing in the component.
 - **Toolbar buttons** use the `Tool` you are given, so they look like the others and take part in the arrow keys: `<Tool label={m.add()} disabled={!canEdit} onclick={() => insert(text)} />`. `pressed` makes it a switch. `insert` puts Markdown as a block of its own after the block the cursor is in, and does nothing while the text is read-only.
 
 **Icons.** Wherever the SDK takes an `icon` (a navigation entry, a search result or badge, an entry of the Insert menu), it is either a name of the SDK's set (`archive`, `calendar`, `check`, `clock`, `file-text`, `gavel`, `list-checks`, `note`, `paperclip`, `pin`, `plus`, `square-check`, `square-pen`, `star`, `user`, `users` and others, see `icons` in `@tingbok/plugin-sdk/ui`) or the path data of your own drawing for a 16 × 16 view box, such as `"M2 2h12v12H2z"`. An unknown name draws nothing. An icon never carries the meaning alone. Your own components draw one with `<Icon name="star" />`.
