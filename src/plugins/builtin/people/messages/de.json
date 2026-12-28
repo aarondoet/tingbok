@@ -54,6 +54,7 @@
 	"field_display_name": "Anzeigename",
 	"field_handle": "Kürzel",
 	"hint_handle": "Optional. Für @-Erwähnungen, kann später nicht geändert werden.",
+	"group_hint_handle": "Für @-Erwähnungen, kann später nicht geändert werden.",
 	"field_email": "E-Mail",
 	"field_locale": "Sprache",
 	"field_note": "Notiz",

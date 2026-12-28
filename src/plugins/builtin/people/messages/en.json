@@ -54,6 +54,7 @@
 	"field_display_name": "Display name",
 	"field_handle": "Handle",
 	"hint_handle": "Optional. Used for @mentions and cannot be changed later.",
+	"group_hint_handle": "Used for @mentions and cannot be changed later.",
 	"field_email": "Email",
 	"field_locale": "Language",
 	"field_note": "Note",
