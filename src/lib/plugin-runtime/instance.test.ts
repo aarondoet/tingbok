@@ -237,7 +237,7 @@ describe("activePluginIds", () => {
 describe("after hooks", () => {
 	type Registered = {
 		handle: (
-			received: { payload: unknown },
+			received: { id: string; payload: unknown },
 			attempt: { attempt: number },
 		) => Promise<void>;
 	};
@@ -252,10 +252,10 @@ describe("after hooks", () => {
 			expect.objectContaining({ events: [expect.any(String)] }),
 		);
 		await (registered as unknown as Registered).handle(
-			{ payload: { id: "p1" } },
+			{ id: "e1", payload: { id: "p1" } },
 			{ attempt: 1 },
 		);
-		expect(handler).toHaveBeenCalledWith({ id: "p1" });
+		expect(handler).toHaveBeenCalledWith({ id: "p1" }, { id: "e1" });
 	});
 
 	it("does not register a handler the outbox already has", () => {

@@ -559,6 +559,15 @@ export type RunResult<K> = [ResultOf<K>] extends [never]
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- augmented by plugins
 export interface PluginEvents {}
 
+/** What an `after` handler learns about the event it gets, beside its payload. */
+export interface DeliveredEvent {
+	/**
+	 * Names the occasion: the same for every delivery of one event, and never used for another. A handler that must
+	 * do something only once, such as sending a message, stores it with what it did.
+	 */
+	readonly id: string;
+}
+
 /** What a plugin registers hooks with (`ctx.hooks`). */
 export interface Hooks {
 	/**
@@ -576,11 +585,15 @@ export interface Hooks {
 	): void;
 	/**
 	 * Delivered through the outbox: runs after commit, on any instance, at least once, so the
-	 * handler must be idempotent. Errors never reach the user action.
+	 * handler must be idempotent; `event.id` tells a repeated delivery from a new event. Errors never reach
+	 * the user action.
 	 */
 	after<K extends HookPointFor<"after">>(
 		point: K,
-		handler: (payload: Readonly<PayloadOf<K>>) => void | Promise<void>,
+		handler: (
+			payload: Readonly<PayloadOf<K>>,
+			event: DeliveredEvent,
+		) => void | Promise<void>,
 		options?: HookOptions,
 	): void;
 	/**
@@ -591,13 +604,17 @@ export interface Hooks {
 	 */
 	after<K extends keyof PluginEvents>(
 		event: K,
-		handler: (payload: Readonly<PluginEvents[K]>) => void | Promise<void>,
+		handler: (
+			payload: Readonly<PluginEvents[K]>,
+			event: DeliveredEvent,
+		) => void | Promise<void>,
 		options?: HookOptions,
 	): void;
 	after(
 		event: `${string}:${string}/${string}`,
 		handler: (
 			payload: Readonly<Record<string, unknown>>,
+			event: DeliveredEvent,
 		) => void | Promise<void>,
 		options?: HookOptions,
 	): void;

@@ -8,7 +8,7 @@
  *   get it as their second argument and `wrap` handlers as their third, so handlers that run earlier can
  *   leave values for later ones without them entering the payload. A run with `inner` on a point that
  *   permits both modes runs the `before` handlers first, then the `wrap` chain, with the same object.
- *   `after`, `resolve` and `collect` handlers get no context.
+ *   `resolve` and `collect` handlers get no context, and `after` handlers get the ID of their event instead.
  * - `before`: handlers return partial patches, merged in order; `HookAbort` vetoes. A timeout or
  *   any other error propagates, so the operation fails before it changes anything.
  * - `after`: the event is recorded in the caller's transaction (outbox `emit`) and each handler is an
@@ -167,12 +167,16 @@ export type HookEngineDeps<Tx> = {
 	activeOrder: () => readonly PluginId[];
 	/**
 	 * Registers an `after` handler with the outbox under its name, once: `deliver` runs for each
-	 * event of `event` (the outbox calls it with the payload and the attempt number).
+	 * event of `event` (the outbox calls it with the payload, the attempt number and the event's ID).
 	 */
 	afterHandler(
 		name: string,
 		event: string,
-		deliver: (payload: unknown, attempt: number) => Promise<void>,
+		deliver: (
+			payload: unknown,
+			attempt: number,
+			eventId: string,
+		) => Promise<void>,
 	): void;
 	/** Records an event in the caller's transaction. */
 	emit: (tx: Tx, event: { name: string; payload: unknown }) => Promise<unknown>;
@@ -433,7 +437,8 @@ export function createHookEngine<Tx>(deps: HookEngineDeps<Tx>) {
 			deps.afterHandler(
 				name,
 				isEvent ? point : eventName(point),
-				(payload, attempt) => deliverAfter(name, payload, attempt),
+				(payload, attempt, eventId) =>
+					deliverAfter(name, payload, attempt, eventId),
 			);
 		}
 	}
@@ -454,13 +459,17 @@ export function createHookEngine<Tx>(deps: HookEngineDeps<Tx>) {
 		name: string,
 		payload: unknown,
 		attempt: number,
+		eventId: string,
 	): Promise<void> {
 		const registration = afterByHandler.get(name);
 		if (!registration || !isActive(registration.owner)) return;
 		if (!receives(registration, payload)) return;
 		try {
 			await guarded(registration, () =>
-				registration.handler(Object.freeze({ ...(payload as object) })),
+				registration.handler(
+					Object.freeze({ ...(payload as object) }),
+					Object.freeze({ id: eventId }),
+				),
 			);
 		} catch (error) {
 			const message = describe(error);

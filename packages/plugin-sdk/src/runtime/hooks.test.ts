@@ -44,14 +44,18 @@ function createHandlerRegistry() {
 		afterHandler(
 			name: string,
 			event: string,
-			deliver: (payload: unknown, attempt: number) => Promise<void>,
+			deliver: (
+				payload: unknown,
+				attempt: number,
+				eventId: string,
+			) => Promise<void>,
 		) {
 			if (!byName.has(name)) {
 				byName.set(name, {
 					name,
 					events: [event],
 					handle: (received, attempt) =>
-						deliver(received.payload, attempt.attempt),
+						deliver(received.payload, attempt.attempt, received.id),
 				});
 			}
 		},
@@ -743,15 +747,19 @@ describe("after hooks", () => {
 		]);
 	});
 
-	it("runs the handler on delivery, with a frozen payload", async () => {
+	it("runs the handler on delivery, with a frozen payload and the ID of the event", async () => {
 		const { engine, handlers } = setup();
-		const handle = vi.fn((payload: unknown) => {
+		const handle = vi.fn((payload: unknown, event: unknown) => {
 			expect(Object.isFrozen(payload)).toBe(true);
+			expect(Object.isFrozen(event)).toBe(true);
 		});
 		engine.core.after("user.updated", handle, { id: "log" });
 		const name = handlers.forEvent("core:user.updated")[0]!.name;
 		await deliver(handlers, name, { userId: "u", changed: ["name"] });
-		expect(handle).toHaveBeenCalledWith({ userId: "u", changed: ["name"] });
+		expect(handle).toHaveBeenCalledWith(
+			{ userId: "u", changed: ["name"] },
+			{ id: "event-1" },
+		);
 	});
 
 	it("does not run a handler of a plugin that is not active", async () => {
