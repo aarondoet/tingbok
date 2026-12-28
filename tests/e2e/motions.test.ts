@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
 import { signInAs, upsertMockUser } from "../helpers/login.ts";
+import { compileAgain } from "./author.ts";
 import { draftProtocol, signInAdmin } from "./draft.ts";
 import { expect, test } from "./test.ts";
 
@@ -90,7 +91,7 @@ test("a motion gets its outcome, is listed, has a page of its own and a stored s
 
 	await gotoHydrated(path);
 	await writeText(page);
-	await page.getByRole("button", { name: "Compile draft" }).click();
+	await compileAgain(page);
 
 	// The compile gives the motion its number; the category proposes the outcome.
 	const preview = page.getByRole("region", { name: /^Preview/ });

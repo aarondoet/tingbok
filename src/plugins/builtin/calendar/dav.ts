@@ -28,7 +28,6 @@ export interface DiscoveredCalendar {
 	/** The calendar's absolute URL on the server. */
 	href: string;
 	displayName: string;
-	ctag?: string;
 }
 
 /** The answer of one write: its status and the ETag of the object (null when the server gives none). */
@@ -84,7 +83,6 @@ export async function discoverCalendars(
 				typeof calendar.displayName === "string" && calendar.displayName !== ""
 					? calendar.displayName
 					: calendar.url,
-			...(typeof calendar.ctag === "string" ? { ctag: calendar.ctag } : {}),
 		}));
 }
 

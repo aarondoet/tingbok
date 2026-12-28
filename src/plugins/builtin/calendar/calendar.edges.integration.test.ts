@@ -12,7 +12,9 @@ import { type FakeCaldav, startFakeCaldav } from "@tingbok/plugin-sdk/testing";
 import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import en from "./messages/english.ts";
-import { accountView, calendarsFor } from "./accounts.ts";
+import { calendarsFor } from "./accounts.ts";
+import { caldavProvider } from "./caldav.ts";
+import { CALDAV, type ProviderEnv } from "./providers.ts";
 import { calendar as calendarTable, link, task } from "./schema.ts";
 import { runPush } from "./push.ts";
 import type { CalendarExports } from "./types.ts";
@@ -26,6 +28,17 @@ const message = (text: string) =>
 	Object.assign(() => text, { key: text, parts: () => [text] }) as never;
 
 const CAL = "builtin:calendar" as PluginId;
+
+/** What a push needs to reach the server as Ana, whatever password is stored. */
+const anaAccess = (
+	request: Parameters<typeof caldavProvider>[0] = (url, init) =>
+		fetch(url, init),
+): ProviderEnv => ({
+	providerOf: () => caldavProvider(request),
+	seal: (plaintext) => plaintext,
+	open: () => "pw-ana",
+	asSystem: (run) => run(),
+});
 const CONSUMER = "example:meetings" as PluginId;
 const ANA = { kind: "user", id: "u-ana" } as const;
 const BEN = { kind: "user", id: "u-ben" } as const;
@@ -164,9 +177,8 @@ const MEETING = (
 });
 
 describe("accounts at their edges", () => {
-	it("has no calendars for a user without accounts, and no view of a missing account", async () => {
+	it("has no calendars for a user without accounts", async () => {
 		expect(await calendarsFor(host.db(CAL), "u-ana")).toEqual([]);
-		expect(await accountView(host.db(CAL), "no-such-account")).toBeUndefined();
 	});
 
 	it("refuses a missing account and a new one without a password", async () => {
@@ -174,19 +186,25 @@ describe("accounts at their edges", () => {
 			act("saveAccount", {
 				id: "no-such-account",
 				label: "Home",
-				serverUrl: anaServer.url,
-				username: "ana",
-				password: "pw-ana",
+				provider: CALDAV,
+				fields: {
+					serverUrl: anaServer.url,
+					username: "ana",
+					password: "pw-ana",
+				},
 			}),
 		).rejects.toThrow("error_account_not_found");
 		await expect(
 			act("saveAccount", {
 				label: "Home",
-				serverUrl: anaServer.url,
-				username: "ana",
-				password: "",
+				provider: CALDAV,
+				fields: {
+					serverUrl: anaServer.url,
+					username: "ana",
+					password: "",
+				},
 			}),
-		).rejects.toThrow("error_password_required");
+		).rejects.toThrow("error_fields_required");
 	});
 
 	it("tests a saved account without a password field, and sets only the flags given", async () => {
@@ -195,14 +213,20 @@ describe("accounts at their edges", () => {
 			calendars: { id: string; displayName: string; push: boolean }[];
 		}>("saveAccount", {
 			label: "Home",
-			serverUrl: anaServer.url,
-			username: "ana",
-			password: "pw-ana",
+			provider: CALDAV,
+			fields: {
+				serverUrl: anaServer.url,
+				username: "ana",
+				password: "pw-ana",
+			},
 		});
 		const tested = await act<{ calendars: unknown[] }>("testAccount", {
-			serverUrl: anaServer.url,
-			username: "ana",
-			accountId: view.id,
+			provider: CALDAV,
+			fields: {
+				serverUrl: anaServer.url,
+				username: "ana",
+			},
+			id: view.id,
 		});
 		expect(tested.calendars).toHaveLength(2);
 		const family = view.calendars.find(
@@ -230,9 +254,12 @@ describe("accounts at their edges", () => {
 			"saveAccount",
 			{
 				label: "Temp",
-				serverUrl: benServer.url,
-				username: "ben",
-				password: "pw-ben",
+				provider: CALDAV,
+				fields: {
+					serverUrl: benServer.url,
+					username: "ben",
+					password: "pw-ben",
+				},
 			},
 			BEN,
 		);
@@ -250,9 +277,12 @@ describe("accounts at their edges", () => {
 			"saveSharedAccount",
 			{
 				label: "Temp shared",
-				serverUrl: officeServer.url,
-				username: "office",
-				password: "pw-office",
+				provider: CALDAV,
+				fields: {
+					serverUrl: officeServer.url,
+					username: "office",
+					password: "pw-office",
+				},
 			},
 			SYSTEM,
 		);
@@ -266,9 +296,12 @@ describe("accounts at their edges", () => {
 			"saveSharedAccount",
 			{
 				label: "Office",
-				serverUrl: officeServer.url,
-				username: "office",
-				password: "pw-office",
+				provider: CALDAV,
+				fields: {
+					serverUrl: officeServer.url,
+					username: "office",
+					password: "pw-office",
+				},
 			},
 			SYSTEM,
 		);
@@ -277,9 +310,12 @@ describe("accounts at their edges", () => {
 	it("lists accounts by label, and drops the calendars a server no longer has", async () => {
 		const alpha = await act<{ id: string }>("saveAccount", {
 			label: "Alpha",
-			serverUrl: anaServer.url,
-			username: "ana",
-			password: "pw-ana",
+			provider: CALDAV,
+			fields: {
+				serverUrl: anaServer.url,
+				username: "ana",
+				password: "pw-ana",
+			},
 		});
 		const labels = (await act<{ label: string }[]>("accounts", {})).map(
 			(item) => item.label,
@@ -291,9 +327,12 @@ describe("accounts at their edges", () => {
 			{
 				id: alpha.id,
 				label: "Alpha",
-				serverUrl: smallServer.url,
-				username: "ana",
-				password: "pw-ana",
+				provider: CALDAV,
+				fields: {
+					serverUrl: smallServer.url,
+					username: "ana",
+					password: "pw-ana",
+				},
 			},
 		);
 		expect(again.calendars.map((item) => item.displayName)).toEqual(["Small"]);
@@ -325,9 +364,12 @@ describe("calendars and settings at their edges", () => {
 			"saveAccount",
 			{
 				label: "Home",
-				serverUrl: benServer.url,
-				username: "ben",
-				password: "pw-ben",
+				provider: CALDAV,
+				fields: {
+					serverUrl: benServer.url,
+					username: "ben",
+					password: "pw-ben",
+				},
 			},
 			BEN,
 		);
@@ -725,12 +767,7 @@ describe("events at their edges", () => {
 				baseUrl: "http://localhost",
 				removeMode: async () => "cancel",
 				zoneOf: async () => "UTC",
-				connectionOf: (row) => ({
-					serverUrl: row.serverUrl,
-					username: "ana",
-					password: "pw-ana",
-					fetch: (url, init) => fetch(url, init),
-				}),
+				...anaAccess(),
 			},
 			{ sourceKey, calendarId: cancelled!.calendarId, version: 7 },
 		);
@@ -802,12 +839,7 @@ describe("events at their edges", () => {
 				baseUrl: "http://localhost",
 				removeMode: async () => "delete",
 				zoneOf: async () => "UTC",
-				connectionOf: () => ({
-					serverUrl: anaServer.url,
-					username: "ana",
-					password: "pw-ana",
-					fetch: (url: string | URL, init?: RequestInit) => fetch(url, init),
-				}),
+				...anaAccess(),
 			},
 			{
 				sourceKey,
@@ -900,13 +932,8 @@ describe("events at their edges", () => {
 					baseUrl: "http://localhost",
 					removeMode: async () => "delete",
 					zoneOf: async () => "UTC",
-					connectionOf: () => ({
-						serverUrl: "http://127.0.0.1:1/",
-						username: "ana",
-						password: "pw-ana",
-						fetch: async () => {
-							throw "offline";
-						},
+					...anaAccess(async () => {
+						throw "offline";
 					}),
 				},
 				{ sourceKey, calendarId: queued!.calendarId, version: queued!.version },

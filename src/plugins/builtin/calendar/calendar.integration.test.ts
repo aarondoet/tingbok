@@ -12,6 +12,8 @@ import { type FakeCaldav, startFakeCaldav } from "@tingbok/plugin-sdk/testing";
 import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import en from "./messages/english.ts";
+import { caldavProvider } from "./caldav.ts";
+import { CALDAV } from "./providers.ts";
 import { runPush } from "./push.ts";
 import { account, kindSetting, link, sourceEvent, task } from "./schema.ts";
 import type { CalendarExports } from "./types.ts";
@@ -178,9 +180,12 @@ async function shareOfficeWithBoard(): Promise<void> {
 			"saveSharedAccount",
 			{
 				label: "Office",
-				serverUrl: officeServer.url,
-				username: "office",
-				password: "pw-office",
+				provider: CALDAV,
+				fields: {
+					serverUrl: officeServer.url,
+					username: "office",
+					password: "pw-office",
+				},
 			},
 			SYSTEM,
 		);
@@ -219,9 +224,12 @@ describe("accounts", () => {
 			calendars: { displayName: string }[];
 		}>("saveAccount", {
 			label: "Home",
-			serverUrl: anaServer.url,
-			username: "ana",
-			password: "pw-ana",
+			provider: CALDAV,
+			fields: {
+				serverUrl: anaServer.url,
+				username: "ana",
+				password: "pw-ana",
+			},
 		});
 		expect(view.scope).toBe("user");
 		expect(view.calendars.map((item) => item.displayName).sort()).toEqual([
@@ -236,23 +244,32 @@ describe("accounts", () => {
 	it("keeps the stored password when a blank one is saved, and tests with it", async () => {
 		const [stored] = await act<{ id: string }[]>("accounts", {});
 		const tested = await act<{ calendars: unknown[] }>("testAccount", {
-			serverUrl: anaServer.url,
-			username: "ana",
-			password: "",
-			accountId: stored!.id,
+			provider: CALDAV,
+			fields: {
+				serverUrl: anaServer.url,
+				username: "ana",
+				password: "",
+			},
+			id: stored!.id,
 		});
 		expect(tested.calendars).toHaveLength(2);
 		await act("saveAccount", {
 			id: stored!.id,
 			label: "Home",
-			serverUrl: anaServer.url,
-			username: "ana",
+			provider: CALDAV,
+			fields: {
+				serverUrl: anaServer.url,
+				username: "ana",
+			},
 		});
 		const again = await act<{ calendars: unknown[] }>("testAccount", {
-			serverUrl: anaServer.url,
-			username: "ana",
-			password: "",
-			accountId: stored!.id,
+			provider: CALDAV,
+			fields: {
+				serverUrl: anaServer.url,
+				username: "ana",
+				password: "",
+			},
+			id: stored!.id,
 		});
 		expect(again.calendars).toHaveLength(2);
 	});
@@ -260,27 +277,36 @@ describe("accounts", () => {
 	it("refuses a blank password when there is no account to take it from", async () => {
 		await expect(
 			act("testAccount", {
-				serverUrl: anaServer.url,
-				username: "ana",
-				password: "",
+				provider: CALDAV,
+				fields: {
+					serverUrl: anaServer.url,
+					username: "ana",
+					password: "",
+				},
 			}),
-		).rejects.toThrow("error_password_required");
+		).rejects.toThrow("error_fields_required");
 		await expect(
 			act("testAccount", {
-				serverUrl: anaServer.url,
-				username: "ana",
-				password: "",
-				accountId: "no-such-account",
+				provider: CALDAV,
+				fields: {
+					serverUrl: anaServer.url,
+					username: "ana",
+					password: "",
+				},
+				id: "no-such-account",
 			}),
-		).rejects.toThrow("error_password_required");
+		).rejects.toThrow("error_account_not_found");
 	});
 
 	it("names a failed login as account-unreachable", async () => {
 		await expect(
 			act("testAccount", {
-				serverUrl: anaServer.url,
-				username: "ana",
-				password: "wrong",
+				provider: CALDAV,
+				fields: {
+					serverUrl: anaServer.url,
+					username: "ana",
+					password: "wrong",
+				},
 			}),
 		).rejects.toThrow("error_account_unreachable");
 	});
@@ -336,9 +362,12 @@ describe("accounts", () => {
 			"saveSharedAccount",
 			{
 				label: "Office",
-				serverUrl: officeServer.url,
-				username: "office",
-				password: "pw-office",
+				provider: CALDAV,
+				fields: {
+					serverUrl: officeServer.url,
+					username: "office",
+					password: "pw-office",
+				},
 			},
 			SYSTEM,
 		);
@@ -360,9 +389,12 @@ describe("accounts", () => {
 			"saveAccount",
 			{
 				label: "Home",
-				serverUrl: benServer.url,
-				username: "ben",
-				password: "pw-ben",
+				provider: CALDAV,
+				fields: {
+					serverUrl: benServer.url,
+					username: "ben",
+					password: "pw-ben",
+				},
 			},
 			BEN,
 		);
@@ -674,25 +706,20 @@ describe("retry after a crash", () => {
 			baseUrl: "http://localhost",
 			removeMode: async () => "delete" as const,
 			zoneOf: async () => "UTC",
-			connectionOf: (row: {
-				id: string;
-				serverUrl: string;
-				username: string;
-			}) => ({
-				serverUrl: row.serverUrl,
-				username: row.username,
-				password: "pw-ana",
-				fetch: async (url: string | URL, init?: RequestInit) => {
+			providerOf: () =>
+				caldavProvider(async (url, init) => {
 					const answer = await fetch(url, init);
 					if (!killed && init?.method === "PUT") {
 						killed = true;
 						throw new Error("worker killed");
 					}
 					return answer;
-				},
-			}),
+				}),
+			seal: (plaintext: string) => plaintext,
+			open: () => "pw-ana",
+			asSystem: <T>(run: () => Promise<T>) => run(),
 		};
-		await expect(runPush(host.db(CAL), flaky as never, job)).rejects.toThrow(
+		await expect(runPush(host.db(CAL), flaky, job)).rejects.toThrow(
 			"worker killed",
 		);
 		expect(killed).toBe(true);

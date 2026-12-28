@@ -25,7 +25,7 @@ export const typeSettings = v.object({
 
 export default definePlugin({
 	id: "builtin:calendar",
-	version: "0.8.0",
+	version: "0.9.0",
 	apiVersion: "^0.0.0",
 	// A capture at the compile or the publish writes the events into the block.
 	protocolAccess: ["edit"],

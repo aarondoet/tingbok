@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
 import { signInAs, upsertMockUser } from "../helpers/login.ts";
+import { compileAgain } from "./author.ts";
 import { draftProtocol, signInAdmin } from "./draft.ts";
 import { expect, test } from "./test.ts";
 
@@ -51,9 +52,9 @@ test("todos of a compiled draft are listed, have a page of their own and show be
 	const path = await draftProtocol(page);
 	const typeName = `Board ${path.split("/").pop()!.slice(1, 9)}`;
 	await writeText(page);
-	await page.getByRole("button", { name: "Compile draft" }).click();
+	await compileAgain(page);
 
-	// The compile runs as a job after the click: reload the list until it has the todo of this meeting type.
+	// The plugins read the compiled text in a job: reload the list until it has the todo of this meeting type.
 	// The database is shared by every test of the run, and "All todos" lists every type the reader may
 	// see, so the row is found by its meeting type (unique to this test) and the filter is awaited.
 	const main = page.getByRole("main");

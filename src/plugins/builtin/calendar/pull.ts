@@ -1,29 +1,42 @@
 /*
- * The pull: reads the changes of a calendar from its server and applies them to the mirror (`calendar_event`).
+ * The pull: reads the changes of a calendar from its service and applies them to the mirror (`calendar_event`).
  *
- * The change set comes from `sync-collection` with the calendar's sync token. A server without it, or one that
- * refuses the token, is answered with a full listing of the ETags (PROPFIND, depth 1) and compared with the mirror.
- * The server is asked outside any transaction; the answer is applied in one short transaction that locks the
+ * The service is asked outside any transaction; the answer is applied in one short transaction that locks the
  * calendar's row and compares its sync token with the one the answer was asked with, so two instances that pull at
  * once apply one answer and the other finds the token moved on (`stale`).
  */
-import { propfind, syncCollection } from "tsdav";
 import { and, eq, inArray, ne, notInArray } from "drizzle-orm";
 import type { PluginDb } from "@tingbok/plugin-sdk";
 import { Temporal } from "@tingbok/plugin-sdk/time";
-import { authOf, currentCopy, type DavConnection, fetchOf } from "./dav.ts";
 import { type ParsedEvent, parseObject } from "./expand.ts";
+import { buildIcs } from "./ics.ts";
+import { connect, type ProviderEnv } from "./providers.ts";
 import { account, calendar, calendarEvent, link } from "./schema.ts";
-import { hashOf, newId } from "./source.ts";
+import { hashOf, icsOf, newId, payloadOf } from "./source.ts";
+import type { CalendarServiceEvent } from "./types.ts";
 
 /** How long a mirror may be read as it is before a reader starts a refresh; also the pull's interval. */
 export const PULL_INTERVAL = Temporal.Duration.from({ minutes: 5 });
 
-/** One object the server holds: its absolute URL, its ETag and its iCalendar text. */
+/** One event the service holds: its id (for CalDAV its URL), its version (the ETag) and its iCalendar text. */
 export interface PulledObject {
 	href: string;
 	etag: string | null;
 	data: string;
+	/** The text is not the service's own but made from what it reported, so it never equals a pushed one. */
+	made?: boolean;
+}
+
+/** An event as the service reported it, with its iCalendar text, which is made here when it gave none. */
+export function pulledOf(
+	reported: CalendarServiceEvent,
+	stamp: Temporal.Instant,
+): PulledObject {
+	const base = { href: reported.id, etag: reported.version ?? null };
+	if ("ics" in reported) return { ...base, data: reported.ics };
+	const { uid, event, timeZone } = reported;
+	const data = buildIcs({ ...icsOf(payloadOf(event)), uid, stamp }, timeZone);
+	return { ...base, data, made: true };
 }
 
 /**
@@ -40,143 +53,6 @@ export interface PullAnswer {
 
 /** Why a pull did not change the mirror: another instance applied its answer first, or the calendar is gone. */
 export type PullOutcome = "applied" | "stale" | "gone" | "skipped";
-
-/** The text of a DAV property (tsdav gives a property's text as a string). */
-export function textOf(value: unknown): string | undefined {
-	return typeof value === "string" ? value : undefined;
-}
-
-/** The sync token of a `sync-collection` answer: tsdav keeps the whole multistatus with each response. */
-export function tokenOf(responses: { raw?: unknown }[]): string | undefined {
-	for (const response of responses) {
-		const multistatus = (
-			response.raw as { multistatus?: { syncToken?: unknown } } | undefined
-		)?.multistatus;
-		const token = textOf(multistatus?.syncToken);
-		if (token !== undefined && token !== "") return token;
-	}
-	return undefined;
-}
-
-/** A DAV href as an absolute URL, relative to the calendar's address. */
-function absoluteOf(href: string, calendarHref: string): string {
-	return new URL(href, calendarHref).toString();
-}
-
-/** Whether an absolute URL names a member of the calendar (an object, not the collection itself). */
-function isMember(href: string, calendarHref: string): boolean {
-	return !href.endsWith("/") && href !== calendarHref;
-}
-
-/** Downloads the text of the given objects, one GET each. An object that vanished meanwhile is left out. */
-export async function download(
-	connection: DavConnection,
-	hrefs: string[],
-	etags: Map<string, string | null>,
-): Promise<PulledObject[]> {
-	const out: PulledObject[] = [];
-	for (const href of hrefs) {
-		const data = await currentCopy(connection, href);
-		if (data !== null) out.push({ href, etag: etags.get(href) ?? null, data });
-	}
-	return out;
-}
-
-/**
- * Asks the server what changed since `syncToken` (or for everything, without one), and downloads the changed objects.
- * `known` maps each URL the mirror holds to its ETag; it drives the listing fallback.
- */
-export async function fetchChanges(
-	connection: DavConnection,
-	calendarHref: string,
-	syncToken: string | null,
-	known: Map<string, string | null>,
-): Promise<PullAnswer> {
-	const fetch = fetchOf(connection);
-	const headers = authOf(connection);
-	// The attempts: with the stored token, then (when the server refuses it) without one, which is a full sync.
-	const attempts: (string | undefined)[] =
-		syncToken === null ? [undefined] : [syncToken, undefined];
-	for (const attempt of attempts) {
-		let responses: Awaited<ReturnType<typeof syncCollection>>;
-		try {
-			responses = await syncCollection({
-				url: calendarHref,
-				props: { getetag: {} },
-				syncLevel: 1,
-				...(attempt === undefined ? {} : { syncToken: attempt }),
-				headers,
-				fetch,
-			});
-		} catch {
-			continue;
-		}
-		if (
-			responses.some(
-				(response) => response.status >= 400 && response.status !== 404,
-			)
-		) {
-			continue;
-		}
-		const etags = new Map<string, string | null>();
-		const changedHrefs: string[] = [];
-		const removed: string[] = [];
-		for (const response of responses) {
-			if (response.href === undefined) continue;
-			const href = absoluteOf(response.href, calendarHref);
-			if (!isMember(href, calendarHref)) continue;
-			if (response.status === 404) {
-				removed.push(href);
-				continue;
-			}
-			etags.set(href, textOf(response.props?.getetag) ?? null);
-			changedHrefs.push(href);
-		}
-		// A full answer (no token asked) lists every member, so the mirror keeps nothing the server did not list.
-		const full = attempt === undefined;
-		const token = tokenOf(responses);
-		return {
-			changed: await download(connection, changedHrefs, etags),
-			removed,
-			...(full ? { listed: changedHrefs } : {}),
-			...(token === undefined ? {} : { syncToken: token }),
-		};
-	}
-	return listingAnswer(connection, calendarHref, known);
-}
-
-/**
- * The fallback for a server without `sync-collection`: every member and its ETag (PROPFIND, depth 1), compared with
- * the mirror's ETags. A member with a new ETag, or none known, is downloaded; a known URL that is gone is removed.
- */
-async function listingAnswer(
-	connection: DavConnection,
-	calendarHref: string,
-	known: Map<string, string | null>,
-): Promise<PullAnswer> {
-	const answers = await propfind({
-		url: calendarHref,
-		props: { getetag: {} },
-		depth: "1",
-		headers: authOf(connection),
-		fetch: fetchOf(connection),
-	});
-	const etags = new Map<string, string | null>();
-	for (const response of answers) {
-		if (response.href === undefined) continue;
-		const href = absoluteOf(response.href, calendarHref);
-		if (!isMember(href, calendarHref)) continue;
-		etags.set(href, textOf(response.props?.getetag) ?? null);
-	}
-	const changedHrefs = [...etags.keys()].filter(
-		(href) => !known.has(href) || known.get(href) !== etags.get(href),
-	);
-	return {
-		changed: await download(connection, changedHrefs, etags),
-		removed: [...known.keys()].filter((href) => !etags.has(href)),
-		listed: [...etags.keys()],
-	};
-}
 
 /** The mirror rows of one object: one per `VEVENT` (the master and each override). An object that does not parse gives none. */
 export function rowsOf(
@@ -286,7 +162,8 @@ export async function applyPull(
 				const external =
 					object.etag !== null && item.etag !== null
 						? object.etag !== item.etag
-						: hashOf(object.data) !== item.lastPushedHash;
+						: object.made !== true &&
+							hashOf(object.data) !== item.lastPushedHash;
 				const state = external ? "externally_modified" : "synced";
 				if (state !== item.state) {
 					await tx
@@ -305,15 +182,9 @@ export async function applyPull(
 	});
 }
 
-/** What a pull needs from the host: the clock, the account's connection, and the queue of the next pull. */
-export interface PullEnv {
+/** What a pull needs from the host: the clock, the services, and the queue of the next pull. */
+export interface PullEnv extends ProviderEnv {
 	now(): Temporal.Instant;
-	connectionOf(row: {
-		id: string;
-		serverUrl: string;
-		username: string;
-		sealedPassword: string;
-	}): DavConnection;
 	/** Queues the pull of a calendar at an instant (a keyed job; see `pullKeyOf`). */
 	schedule(calendarId: string, at: Temporal.Instant): Promise<void>;
 }
@@ -345,7 +216,8 @@ export function isStale(
 
 /**
  * One pull of a calendar: asks the server for its changes, applies them, and queues the next pull one interval
- * later. A calendar that is no longer pulled, or is gone, ends the chain.
+ * later. A calendar that is no longer pulled, or is gone, ends the chain; so does one whose service is switched off,
+ * until somebody reads it again.
  */
 export async function runPull(
 	db: PluginDb,
@@ -359,21 +231,29 @@ export async function runPull(
 		.where(eq(calendar.id, calendarId));
 	if (found === undefined) return "gone";
 	const { row, owner } = found;
-	if (!row.pull) return "skipped";
-	const known = new Map<string, string | null>();
+	if (!row.pull || env.providerOf(owner.provider) === undefined) {
+		return "skipped";
+	}
+	const known = new Map<string, string | undefined>();
 	for (const item of await db
 		.select({ href: calendarEvent.href, etag: calendarEvent.etag })
 		.from(calendarEvent)
 		.where(eq(calendarEvent.calendarId, calendarId))) {
-		known.set(item.href, item.etag);
+		known.set(item.href, item.etag ?? undefined);
 	}
-	const answer = await fetchChanges(
-		env.connectionOf(owner),
-		row.href,
-		row.syncToken,
-		known,
+	const changes = await connect(db, env, owner).call((provider, opened) =>
+		provider.changes(opened, {
+			calendarId: row.href,
+			...(row.syncToken === null ? {} : { cursor: row.syncToken }),
+			known,
+		}),
 	);
-	const outcome = await applyPull(db, env, calendarId, row.syncToken, answer);
+	const outcome = await applyPull(db, env, calendarId, row.syncToken, {
+		changed: changes.changed.map((event) => pulledOf(event, env.now())),
+		removed: changes.removed,
+		...(changes.all === undefined ? {} : { listed: changes.all }),
+		...(changes.cursor === undefined ? {} : { syncToken: changes.cursor }),
+	});
 	await env.schedule(calendarId, env.now().add(PULL_INTERVAL));
 	return outcome;
 }

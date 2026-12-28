@@ -174,6 +174,8 @@ test.describe("the confidentiality matrix", () => {
 		test(`a ${reader.level} reader gets no internal marker from any route that returns protocol data`, async ({
 			page,
 		}) => {
+			// Every route in turn: that alone takes about 20 seconds.
+			test.setTimeout(90_000);
 			const seeded = await seed(page);
 			// The seed route answers only ids and the public path, so every level records that it was called.
 			const covered = new Set<string>([

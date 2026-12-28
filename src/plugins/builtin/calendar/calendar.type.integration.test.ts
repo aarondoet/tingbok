@@ -16,6 +16,7 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import en from "./messages/english.ts";
+import { CALDAV } from "./providers.ts";
 import type { CalendarExports } from "./types.ts";
 
 vi.mock("./i18n.gen.js", () =>
@@ -85,9 +86,12 @@ beforeAll(async () => {
 		calendars: { id: string; displayName: string }[];
 	}>("saveSharedAccount", {
 		label: "Office",
-		serverUrl: server.url,
-		username: "office",
-		password: "pw-office",
+		provider: CALDAV,
+		fields: {
+			serverUrl: server.url,
+			username: "office",
+			password: "pw-office",
+		},
 	});
 	const idOf = (name: string) =>
 		account.calendars.find((item) => item.displayName === name)!.id;

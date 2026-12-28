@@ -12,6 +12,7 @@ import { type FakeCaldav, startFakeCaldav } from "@tingbok/plugin-sdk/testing";
 import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import en from "./messages/english.ts";
+import { CALDAV } from "./providers.ts";
 import type { EventsViewData } from "./types.ts";
 
 vi.mock("./i18n.gen.js", () =>
@@ -203,9 +204,12 @@ beforeAll(async () => {
 		"saveAccount",
 		{
 			label: "Ana",
-			serverUrl: anaServer.url,
-			username: "ana",
-			password: "pw-ana",
+			provider: CALDAV,
+			fields: {
+				serverUrl: anaServer.url,
+				username: "ana",
+				password: "pw-ana",
+			},
 		},
 		ANA,
 	);
@@ -214,9 +218,12 @@ beforeAll(async () => {
 		"saveSharedAccount",
 		{
 			label: "Office",
-			serverUrl: office.url,
-			username: "office",
-			password: "pw-office",
+			provider: CALDAV,
+			fields: {
+				serverUrl: office.url,
+				username: "office",
+				password: "pw-office",
+			},
 		},
 		BEN,
 	);

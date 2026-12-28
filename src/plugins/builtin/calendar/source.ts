@@ -231,6 +231,22 @@ export function icsOf(payload: StoredPayload): Omit<IcsEvent, "uid" | "stamp"> {
 	};
 }
 
+/** What a stored event says, as a plugin gave it. */
+export function detailsOf(payload: StoredPayload): CalendarEventDetails {
+	const { title, description, location, url, status, reminders } = payload;
+	return {
+		title,
+		status,
+		...wallClocksOf(payload),
+		...(description === undefined ? {} : { description }),
+		...(location === undefined ? {} : { location }),
+		...(url === undefined ? {} : { url }),
+		...(reminders === undefined
+			? {}
+			: { reminders: reminders.map((minutesBefore) => ({ minutesBefore })) }),
+	};
+}
+
 /** The wall-clock values of a stored payload. */
 export function wallClocksOf(payload: StoredPayload): {
 	start: WallClock;

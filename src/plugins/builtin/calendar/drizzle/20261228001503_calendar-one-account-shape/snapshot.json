@@ -1,0 +1,168 @@
+{
+	"type": "diff",
+	"version": "10",
+	"dialect": "postgres",
+	"id": "8f08f6db-eff4-4b00-b437-5ec4e3bfd8ca",
+	"prevIds": ["84704439-7068-4b9e-bffd-8c641ebc4b76"],
+	"footprints": [
+		{
+			"statementType": "drop_column",
+			"statementTarget": [
+				"column",
+				"plugin_builtin_calendar",
+				"account",
+				"server_url"
+			],
+			"writes": [
+				"s|col|plugin_builtin_calendar.account.server_url",
+				"n|col|plugin_builtin_calendar.account.server_url",
+				"e|col|plugin_builtin_calendar.account.server_url"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_calendar.account",
+				"n|sch|plugin_builtin_calendar"
+			]
+		},
+		{
+			"statementType": "drop_column",
+			"statementTarget": [
+				"column",
+				"plugin_builtin_calendar",
+				"account",
+				"username"
+			],
+			"writes": [
+				"s|col|plugin_builtin_calendar.account.username",
+				"n|col|plugin_builtin_calendar.account.username",
+				"e|col|plugin_builtin_calendar.account.username"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_calendar.account",
+				"n|sch|plugin_builtin_calendar"
+			]
+		},
+		{
+			"statementType": "drop_column",
+			"statementTarget": [
+				"column",
+				"plugin_builtin_calendar",
+				"account",
+				"sealed_password"
+			],
+			"writes": [
+				"s|col|plugin_builtin_calendar.account.sealed_password",
+				"n|col|plugin_builtin_calendar.account.sealed_password",
+				"e|col|plugin_builtin_calendar.account.sealed_password"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_calendar.account",
+				"n|sch|plugin_builtin_calendar"
+			]
+		},
+		{
+			"statementType": "drop_column",
+			"statementTarget": [
+				"column",
+				"plugin_builtin_calendar",
+				"calendar",
+				"ctag"
+			],
+			"writes": [
+				"s|col|plugin_builtin_calendar.calendar.ctag",
+				"n|col|plugin_builtin_calendar.calendar.ctag",
+				"e|col|plugin_builtin_calendar.calendar.ctag"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_calendar.calendar",
+				"n|sch|plugin_builtin_calendar"
+			]
+		},
+		{
+			"statementType": "alter_column",
+			"statementTarget": [
+				"column",
+				"plugin_builtin_calendar",
+				"account",
+				"provider"
+			],
+			"writes": ["s|colprop|plugin_builtin_calendar.account.provider.notNull"],
+			"reads": [
+				"n|tbl|plugin_builtin_calendar.account",
+				"n|sch|plugin_builtin_calendar",
+				"n|col|plugin_builtin_calendar.account.provider"
+			],
+			"sqlHash": "93acfa2f3e406a87"
+		},
+		{
+			"statementType": "alter_column",
+			"statementTarget": [
+				"column",
+				"plugin_builtin_calendar",
+				"account",
+				"values"
+			],
+			"writes": ["s|colprop|plugin_builtin_calendar.account.values.notNull"],
+			"reads": [
+				"n|tbl|plugin_builtin_calendar.account",
+				"n|sch|plugin_builtin_calendar",
+				"n|col|plugin_builtin_calendar.account.values"
+			],
+			"sqlHash": "893b79878241b05d"
+		},
+		{
+			"statementType": "alter_column",
+			"statementTarget": [
+				"column",
+				"plugin_builtin_calendar",
+				"account",
+				"secrets"
+			],
+			"writes": ["s|colprop|plugin_builtin_calendar.account.secrets.notNull"],
+			"reads": [
+				"n|tbl|plugin_builtin_calendar.account",
+				"n|sch|plugin_builtin_calendar",
+				"n|col|plugin_builtin_calendar.account.secrets"
+			],
+			"sqlHash": "09d4e0097a077655"
+		}
+	],
+	"deltas": [
+		{
+			"op": "drop",
+			"key": "columns\u0000[\"plugin_builtin_calendar\",\"account\",\"server_url\"]"
+		},
+		{
+			"op": "drop",
+			"key": "columns\u0000[\"plugin_builtin_calendar\",\"account\",\"username\"]"
+		},
+		{
+			"op": "drop",
+			"key": "columns\u0000[\"plugin_builtin_calendar\",\"account\",\"sealed_password\"]"
+		},
+		{
+			"op": "drop",
+			"key": "columns\u0000[\"plugin_builtin_calendar\",\"calendar\",\"ctag\"]"
+		},
+		{
+			"op": "alter",
+			"key": "columns\u0000[\"plugin_builtin_calendar\",\"account\",\"provider\"]",
+			"set": {
+				"notNull": true
+			}
+		},
+		{
+			"op": "alter",
+			"key": "columns\u0000[\"plugin_builtin_calendar\",\"account\",\"values\"]",
+			"set": {
+				"notNull": true
+			}
+		},
+		{
+			"op": "alter",
+			"key": "columns\u0000[\"plugin_builtin_calendar\",\"account\",\"secrets\"]",
+			"set": {
+				"notNull": true
+			}
+		}
+	]
+}

@@ -7,6 +7,7 @@ import {
 	feedToken,
 	kindSetting,
 	link,
+	signIn,
 	sourceEvent,
 	task,
 } from "./schema.ts";
@@ -22,6 +23,7 @@ describe("the calendar schema", () => {
 			kindSetting,
 			feedToken,
 			calendarEvent,
+			signIn,
 		];
 		for (const table of tables) {
 			const config = getTableConfig(table);

@@ -435,7 +435,7 @@ Solange dein Plugin ausgeschaltet ist, warten Regeln mit einem seiner Auslöser 
 - `builtin:meetings` listet die kommenden Sitzungen (`upcoming`) und sagt, ob ein Protokoll genehmigt ist (`approvalOf`), für denjenigen, für den dein Code handelt. Die Ereignisse `builtin:meetings/meeting.planned`, `meeting.moved` (mit dem Datum und Ort davor) und `meeting.cancelled` melden jedes geplante Protokoll, ob ein Sitzungsblock, eine Wiederholung oder eine Person es geplant hat. Ein Handler von `builtin:meetings/protocol.before-approve` lehnt eine Genehmigung mit einer Begründung ab, ob ein Bearbeitender, ein anderes Plugin oder ein angenommener Antrag sie gibt. `ctx.hooks.resolve("builtin:meetings/meeting.url", …)` liefert die URL einer Online-Sitzung. Die Slots `builtin:meetings/meeting.card` und `builtin:meetings/approval.panel` ergänzen jede Sitzung der Karte und der Dashboard-Liste sowie den Bereich zur Genehmigung.
 - Mit `builtin:retention` schützt du ein Protokoll durch eine eigene rechtliche Sperre vor dem Löschen (`holdSet`, `holdLift`), und `isHeld` sagt, ob irgendjemand es sperrt. Jedes Plugin hebt nur seine eigene Sperre auf. Ein Handler von `builtin:retention/record.before-purge` wirft `HookAbort` mit einer Begründung, um einen Eintrag zu behalten, den ein Lauf gleich löschen würde; auch ein Handler, der fehlschlägt, behält ihn. Die Ereignisse `builtin:retention/records.purged`, `hold.set` und `hold.lifted` melden, was geschehen ist. Für deine eigenen Daten gibt es Regeln, sobald ihr Datenbestand ein Löschen anbietet.
 - `builtin:search` sucht für denjenigen, für den dein Code handelt (`query`), mit den Arten, Sitzungsarten, Daten und Facetten, die du nennst. Die Suchen eines Benutzers zählen zu seinen Suchen pro Minute. Eigenes nimmst du auf Systemebene in den Index auf, in Hooks, Ereignissen und Jobs: `registerSourceKind`, dann `upsertEntry` und `removeEntry`, und ein voller Abgleich (`beginSync`, `endSync`) in `ctx.hooks.after("builtin:search/rebuild", …)`. Einen Eintrag finden diejenigen, die `access` und `audience` nennen; übergib den öffentlichen und den internen Text deshalb als zwei Einträge. `ResultRow` zeichnet ein Ergebnis: `ui.override("builtin:search/ResultRow", …)` zeichnet deine eigene Art und zeigt für alle anderen das Original. `registerExtractor` liest den Text von Anhängen, siehe unten.
-- `builtin:calendar` schreibt die Termine deines Plugins in die Kalender derjenigen, für die sie sind (`upsertEvent`, `removeEvent`), unter einer Art, die du mit `registerSourceKind` meldest, und legt einzelne Termine an (`createEvent`), für denjenigen, für den dein Code handelt. Termine können Erinnerungen haben (`reminders`). Ein Handler von `builtin:calendar/event.before-write` sieht jeden Termin, bevor er geschrieben wird, und ändert ihn oder lehnt ihn ab.
+- `builtin:calendar` schreibt die Termine deines Plugins in die Kalender derjenigen, für die sie sind (`upsertEvent`, `removeEvent`), unter einer Art, die du mit `registerSourceKind` meldest, und legt einzelne Termine an (`createEvent`), für denjenigen, für den dein Code handelt. Termine können Erinnerungen haben (`reminders`). Ein Handler von `builtin:calendar/event.before-write` sieht jeden Termin, bevor er geschrieben wird, und ändert ihn oder lehnt ihn ab. `registerProvider` ergänzt einen Kalenderdienst, siehe unten.
 - Offizielle Plugins, die getrennt installiert werden, beschreiben in ihren eigenen Anleitungen, was sie anderen Plugins anbieten.
 
 ### Etwas bei einem anderen Plugin registrieren
@@ -524,6 +524,43 @@ ctx.plugins.extend("builtin:printer", (printer) =>
 - `status` wird alle 30 Sekunden gefragt, höchstens einen Tag lang. Ein Dienst, den man nicht fragen kann, antwortet schon in `send` mit `completed`, sobald er den Auftrag übernommen hat.
 - Die Gründe stehen in der Auftragsliste; lass Geheimnisse darin weg.
 - Solange dein Plugin ausgeschaltet ist, werden seine Drucker nicht angeboten, und wartende Aufträge werden erneut versucht und schlagen dann fehl. Sie gehen nie an einen anderen Drucker.
+
+### Ein Kalenderdienst
+
+`builtin:calendar` spricht CalDAV. Für einen Dienst mit einer eigenen Schnittstelle meldest du im Setup einen Anbieter an. Man wählt ihn dann beim Hinzufügen eines Kontos, und seine Kalender funktionieren wie alle anderen:
+
+```ts
+ctx.plugins.extend("builtin:calendar", (calendar) =>
+	calendar.registerProvider({
+		id: "cloud",
+		label: m.cloud_calendar,
+		signIn: {
+			start: async ({ state, redirectUrl }) => ({
+				url: authorizeUrl({ state, redirectUrl }),
+			}),
+			finish: async ({ query, redirectUrl }) => ({
+				secrets: await tokensFor(query.code, redirectUrl),
+			}),
+		},
+		calendars: async (account) => calendarsOf(await api(account)),
+		changes: async (account, { calendarId, cursor }) =>
+			changesOf(await api(account), calendarId, cursor),
+		write: async (account, { calendarId, id, uid, event, timeZone }) =>
+			save(await api(account), /* … */),
+		remove: async (account, { calendarId, id }) =>
+			remove(await api(account), calendarId, id),
+	}),
+);
+```
+
+- `fields` ist, wonach das Formular eines Kontos fragt, etwa eine Adresse oder ein Schlüssel; `type: "secret"` wird verschlüsselt gespeichert und nie angezeigt. `signIn` schickt die Leute stattdessen oder danach auf die Seite des Dienstes. Ein Anbieter kann beides haben.
+- `start` antwortet mit der `https`-Adresse dieser Seite, die `state` enthält. Der Dienst schickt die Leute zu `redirectUrl` zurück. Das ist für jeden Anbieter `<Adresse der App>/api/v1/plugins/builtin/calendar/sign-in`: Wer die Instanz betreibt, trägt sie beim Dienst ein. Was `finish` antwortet, wird mit dem Konto gespeichert.
+- Jeder Aufruf erhält das Konto (`account`) mit seinen `values` und `secrets`. Ist ein Token abgelaufen, rufe `account.renew(async (secrets) => …)` auf: Es speichert die neuen, und nur eine Instanz zugleich fragt den Dienst.
+- `changes` antwortet, was sich seit `cursor` geändert hat, oder ohne ihn alles. Nenne in `all` alle Termine, wenn die Antwort den ganzen Kalender betrifft: Welche die App kennt und du nicht nennst, sind weg. `known` enthält die Versionen, die die App hat, für einen Dienst, der keine Änderungen melden kann.
+- Ein Termin hat die Form, die dir lieber ist: als Felder (`event`, `timeZone`, `uid`) oder als iCalendar-Text (`ics`). `write` erhält beides.
+- `write` kann sich wiederholen, wenn eine Antwort verloren ging. Suche einen Termin deshalb über seine `uid`, bevor du einen zweiten anlegst. Die Fassung der App gewinnt; melde `overwritten`, wenn jemand den Termin beim Dienst geändert hatte.
+- Wirf ein `ActionAbort` mit einer eigenen Meldung, wenn ein Konto nicht benutzbar ist. Jeder andere Fehler führt zu einem neuen Versuch, und seine Meldung wird womöglich gespeichert; lass Geheimnisse darin weg.
+- Solange dein Plugin ausgeschaltet ist, bleiben seine Konten bestehen, und Fälliges wird geschrieben, sobald es wieder eingeschaltet ist.
 
 ### Text aus Anhängen
 

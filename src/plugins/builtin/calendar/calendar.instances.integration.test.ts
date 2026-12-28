@@ -17,6 +17,7 @@ import { type FakeCaldav, startFakeCaldav } from "@tingbok/plugin-sdk/testing";
 import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import en from "./messages/english.ts";
+import { CALDAV } from "./providers.ts";
 import { link } from "./schema.ts";
 import type { CalendarExports } from "./types.ts";
 
@@ -90,9 +91,12 @@ describe("two instances", () => {
 	it("write one event once, even when both write it at the same time", async () => {
 		await act(first, "saveAccount", {
 			label: "Home",
-			serverUrl: server.url,
-			username: "ana",
-			password: "pw-ana",
+			provider: CALDAV,
+			fields: {
+				serverUrl: server.url,
+				username: "ana",
+				password: "pw-ana",
+			},
 		});
 		const [work] = await act<{ id: string; displayName: string }[]>(
 			first,

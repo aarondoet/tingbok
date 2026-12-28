@@ -1,46 +1,71 @@
 /*
- * CalDAV accounts and their calendars: saving an account (discovering its calendars and storing them, with
- * their flags kept), testing a connection without saving, the calendars' pull, push and default flags, and
- * the listing the screens and exports use. Passwords are sealed with the plugin's secret service and are
- * never returned.
+ * Calendar accounts and their calendars: saving an account (reading its calendars from the service and storing them,
+ * with their flags kept), the calendars' pull, push and default flags, and the listing the screens and exports use.
+ * Secrets are sealed with the plugin's secret service and are never returned.
  */
 import { and, eq, inArray, or } from "drizzle-orm";
 import { ActionAbort, type PluginDb } from "@tingbok/plugin-sdk";
-import type { DiscoveredCalendar } from "./dav.ts";
+import { isDeepStrictEqual } from "node:util";
+import {
+	calendarsAt,
+	draftAccount,
+	fieldsOf,
+	mergedAccount,
+	openAccount,
+	openSecrets,
+	type ProviderEnv,
+	sealSecrets,
+} from "./providers.ts";
 import { account, calendar } from "./schema.ts";
 import { m } from "./i18n.gen.js";
 import { newId } from "./source.ts";
-import type { CalendarRef } from "./types.ts";
+import type {
+	CalendarAccount,
+	CalendarAccountData,
+	CalendarProvider,
+	CalendarRef,
+} from "./types.ts";
 
-/** What the accounts need from the plugin: the clock, the secrets and the discovery of a server. */
-export interface AccountEnv {
+/** What the accounts need from the plugin: the clock, the secrets and the services. */
+export interface AccountEnv extends ProviderEnv {
 	now(): string;
-	seal(plaintext: string, scope: string): string;
-	open(sealed: string, scope: string): string;
-	/** Lists the calendars of a server for a user and password. */
-	discover(connection: {
-		serverUrl: string;
-		username: string;
-		password: string;
-	}): Promise<DiscoveredCalendar[]>;
 }
 
-/** The fields of an account as a user or an administrator types them. */
+/** An account as a user or an administrator types it. */
 export interface AccountInput {
+	/** The key of the service; for a stored account the one it has. */
+	provider: string;
 	label: string;
-	serverUrl: string;
-	username: string;
-	/** A new password. Absent or empty on an update keeps the stored one. */
-	password?: string;
+	/** The fields of the service. An empty secret keeps the stored one. */
+	fields: Record<string, string>;
 }
 
-/** An account as the screens see it: no password. */
+/** A calendar service as the form of an account shows it, with its texts in the reader's language. */
+export interface ServiceView {
+	/** The key of its provider. */
+	key: string;
+	label: string;
+	/** Whether a new account is connected at a page of the service. */
+	signIn: boolean;
+	fields: {
+		id: string;
+		label: string;
+		hint?: string | undefined;
+		type: "text" | "url" | "secret";
+		required: boolean;
+	}[];
+}
+
+/** An account as the screens see it: no secrets. */
 export interface AccountView {
 	id: string;
 	scope: "user" | "shared";
+	provider: string;
+	/** Whether its service is there; its plugin may be switched off. */
+	available: boolean;
 	label: string;
-	serverUrl: string;
-	username: string;
+	/** The fields that are no secrets, in the order of the form. */
+	values: { id: string; value: string }[];
 	calendars: CalendarView[];
 }
 
@@ -65,16 +90,11 @@ function ownedBy(owner: AccountOwner) {
 		: eq(account.scope, "shared");
 }
 
-/** The account id a sealed password belongs to (its scope in `ctx.secrets`). */
-export function passwordScope(accountId: string): string {
-	return `account:${accountId}`;
-}
-
-/** The discovered calendars of an account, with the flags they keep (new ones start with every flag off). */
+/** A calendar the service reported, with the flags it keeps (a new one starts with every flag off). */
 function calendarRow(
 	ownerId: string | null,
 	accountId: string,
-	found: DiscoveredCalendar,
+	found: { id: string; name: string },
 	stamp: string,
 	existing: typeof calendar.$inferSelect | undefined,
 ) {
@@ -82,9 +102,8 @@ function calendarRow(
 		id: existing?.id ?? newId(),
 		accountId,
 		ownerId,
-		href: found.href,
-		displayName: found.displayName,
-		ctag: found.ctag ?? null,
+		href: found.id,
+		displayName: found.name,
 		pull: existing?.pull ?? false,
 		push: existing?.push ?? false,
 		isDefault: existing?.isDefault ?? false,
@@ -114,19 +133,27 @@ async function calendarsOf(
 		.sort((a, b) => a.displayName.localeCompare(b.displayName));
 }
 
-/** The account with its calendars, or undefined. */
-export async function accountView(
+/** The account with its calendars, as the screens show it. */
+async function viewOf(
 	db: PluginDb,
-	id: string,
-): Promise<AccountView | undefined> {
-	const [row] = await db.select().from(account).where(eq(account.id, id));
-	if (row === undefined) return undefined;
+	env: Pick<ProviderEnv, "providerOf">,
+	row: typeof account.$inferSelect,
+): Promise<AccountView> {
+	const provider = env.providerOf(row.provider);
+	// A service that is off cannot name its fields: their stored order says nothing, so they go by name.
+	const ids =
+		provider === undefined
+			? Object.keys(row.values).sort()
+			: fieldsOf(provider, false).map((field) => field.id);
 	return {
 		id: row.id,
 		scope: row.scope as "user" | "shared",
+		provider: row.provider,
+		available: provider !== undefined,
 		label: row.label,
-		serverUrl: row.serverUrl,
-		username: row.username,
+		values: ids
+			.filter((id) => row.values[id] !== undefined)
+			.map((id) => ({ id, value: row.values[id]! })),
 		calendars: await calendarsOf(db, row.id),
 	};
 }
@@ -134,72 +161,132 @@ export async function accountView(
 /** The accounts of an owner, with their calendars. */
 export async function listAccounts(
 	db: PluginDb,
+	env: Pick<ProviderEnv, "providerOf">,
 	owner: AccountOwner,
 ): Promise<AccountView[]> {
 	const rows = await db.select().from(account).where(ownedBy(owner));
 	const views: AccountView[] = [];
-	for (const row of rows) {
-		views.push({
-			id: row.id,
-			scope: owner.scope,
-			label: row.label,
-			serverUrl: row.serverUrl,
-			username: row.username,
-			calendars: await calendarsOf(db, row.id),
-		});
-	}
+	for (const row of rows) views.push(await viewOf(db, env, row));
 	return views.sort((a, b) => a.label.localeCompare(b.label));
 }
 
+/** An account of an owner, locked for a change; another one, or none, is "not found". */
+export async function ownedAccount(
+	db: PluginDb,
+	owner: AccountOwner,
+	id: string,
+): Promise<typeof account.$inferSelect> {
+	const [row] = await db
+		.select()
+		.from(account)
+		.where(and(eq(account.id, id), ownedBy(owner)))
+		.for("update");
+	if (row === undefined) throw new ActionAbort(m.error_account_not_found);
+	return row;
+}
+
+/** The provider with this key, or a refusal while its plugin is off. */
+export function availableProvider(
+	env: Pick<ProviderEnv, "providerOf">,
+	key: string,
+): CalendarProvider {
+	const provider = env.providerOf(key);
+	if (provider === undefined) throw new ActionAbort(m.error_service_off);
+	return provider;
+}
+
 /**
- * Saves an account. A new one (or one whose server or user changed) is checked by discovering its calendars
- * first, and nothing is stored when that fails; the discovered calendars replace the stored ones, keeping the
- * flags of those that still exist.
+ * What a form says about an account: its provider, and the account as it would be stored. A stored account keeps its
+ * service. Its row stays locked until the transaction ends, so secrets that a job renews meanwhile are not overwritten
+ * with those read here.
  */
+export async function typedAccount(
+	db: PluginDb,
+	env: ProviderEnv,
+	owner: AccountOwner,
+	id: string | undefined,
+	input: Omit<AccountInput, "label">,
+): Promise<{
+	provider: CalendarProvider;
+	key: string;
+	data: CalendarAccountData;
+	/** The account for a call that does not save it. */
+	opened: CalendarAccount;
+}> {
+	if (id === undefined) {
+		const provider = availableProvider(env, input.provider);
+		const data = mergedAccount(provider, input.fields);
+		return { provider, key: input.provider, data, opened: draftAccount(data) };
+	}
+	const existing = await ownedAccount(db, owner, id);
+	const { provider: key, values } = existing;
+	const provider = availableProvider(env, key);
+	const stored = { values, secrets: openSecrets(env, existing) };
+	const data = mergedAccount(provider, input.fields, stored);
+	return {
+		provider,
+		key,
+		data,
+		// Secrets that a call renews replace the stored ones only when they are of the account as it is stored.
+		opened: isDeepStrictEqual(data, stored)
+			? openAccount(db, env, existing)
+			: draftAccount(data),
+	};
+}
+
+/** Saves what a form says. An account at a service with a sign-in page is new only after the sign-in. */
 export async function saveAccount(
 	db: PluginDb,
 	env: AccountEnv,
 	owner: AccountOwner,
 	id: string | undefined,
-	input: AccountInput,
+	{ label, ...input }: AccountInput,
+): Promise<AccountView> {
+	const typed = await typedAccount(db, env, owner, id, input);
+	if (id === undefined && typed.provider.signIn !== undefined) {
+		throw new ActionAbort(m.error_sign_in_needed);
+	}
+	return storeAccount(db, env, owner, id, { label, ...typed });
+}
+
+/**
+ * Stores an account. It is checked first by asking the service for its calendars, and nothing is stored when that
+ * fails; the answer replaces the stored calendars, keeping the flags of those that still exist.
+ */
+export async function storeAccount(
+	db: PluginDb,
+	env: AccountEnv,
+	owner: AccountOwner,
+	id: string | undefined,
+	{
+		label,
+		provider,
+		key,
+		data,
+	}: {
+		label: string;
+		provider: CalendarProvider;
+		key: string;
+		data: CalendarAccountData;
+	},
 ): Promise<AccountView> {
 	const stamp = env.now();
-	const [existing] =
-		id === undefined
-			? [undefined]
-			: await db
-					.select()
-					.from(account)
-					.where(and(eq(account.id, id), ownedBy(owner)));
-	if (id !== undefined && existing === undefined)
-		throw new ActionAbort(m.error_account_not_found);
-	const accountId = existing?.id ?? newId();
+	const accountId = id ?? newId();
 	// The owner of a user's account is that user; a shared account has none.
 	const calendarOwner = owner.scope === "user" ? owner.ownerId : null;
-	const password =
-		input.password !== undefined && input.password !== ""
-			? input.password
-			: existing === undefined
-				? undefined
-				: env.open(existing.sealedPassword, passwordScope(existing.id));
-	if (password === undefined) throw new ActionAbort(m.error_password_required);
-	const discovered = await env.discover({
-		serverUrl: input.serverUrl,
-		username: input.username,
-		password,
-	});
-	const sealed = env.seal(password, passwordScope(accountId));
+	const draft = draftAccount(data);
+	const discovered = await calendarsAt(env, provider, draft);
 	const values = {
-		label: input.label,
-		serverUrl: input.serverUrl,
-		username: input.username,
-		sealedPassword: sealed,
+		label,
+		values: draft.values,
+		secrets: sealSecrets(env, accountId, draft.secrets),
 		updatedAt: stamp,
 	};
 	await db.transaction(async (tx) => {
-		if (existing === undefined) {
+		if (id === undefined) {
 			await tx.insert(account).values({
 				id: accountId,
+				provider: key,
 				scope: owner.scope,
 				ownerId: calendarOwner,
 				...values,
@@ -212,7 +299,7 @@ export async function saveAccount(
 			.select()
 			.from(calendar)
 			.where(eq(calendar.accountId, accountId));
-		const hrefs = new Set(discovered.map((found) => found.href));
+		const hrefs = new Set(discovered.map((found) => found.id));
 		const gone = stored
 			.filter((row) => !hrefs.has(row.href))
 			.map((row) => row.id);
@@ -220,7 +307,7 @@ export async function saveAccount(
 			await tx.delete(calendar).where(inArray(calendar.id, gone));
 		}
 		for (const found of discovered) {
-			const current = stored.find((row) => row.href === found.href);
+			const current = stored.find((row) => row.href === found.id);
 			const row = calendarRow(calendarOwner, accountId, found, stamp, current);
 			if (current === undefined) {
 				await tx.insert(calendar).values(row);
@@ -229,14 +316,13 @@ export async function saveAccount(
 					.update(calendar)
 					.set({
 						displayName: row.displayName,
-						ctag: row.ctag,
 						updatedAt: stamp,
 					})
 					.where(eq(calendar.id, current.id));
 			}
 		}
 	});
-	return (await accountView(db, accountId))!;
+	return viewOf(db, env, await ownedAccount(db, owner, accountId));
 }
 
 /** Deletes an account, its calendars and their pending pushes (the events stay on the server). */

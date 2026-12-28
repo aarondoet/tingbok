@@ -17,6 +17,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import en from "./messages/english.ts";
+import { CALDAV } from "./providers.ts";
 import { task } from "./schema.ts";
 import { RECONCILE_BATCH } from "./source.ts";
 import type { CalendarExports } from "./types.ts";
@@ -81,9 +82,12 @@ beforeAll(async () => {
 		"saveAccount",
 		{
 			label: "Home",
-			serverUrl: benServer.url,
-			username: "ben",
-			password: "pw-ben",
+			provider: CALDAV,
+			fields: {
+				serverUrl: benServer.url,
+				username: "ben",
+				password: "pw-ben",
+			},
 		},
 		BEN,
 	);

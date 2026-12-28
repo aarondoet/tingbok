@@ -6,7 +6,7 @@ The threat model of Tingbok and the controls that answer it. Written for the mai
 
 - **Protocol text**, above all the internal version (`core:protocol.read-internal`). A reader without it must never receive internal text, its marks, its attachments or its history.
 - **Accounts and sessions**: sign-in through the identity provider, session cookies, API keys.
-- **Secrets**: `SETTINGS_ENCRYPTION_KEY`, the database passwords, the identity provider's client secret, the metrics token, the object storage key and the CalDAV account passwords (sealed in the database).
+- **Secrets**: `SETTINGS_ENCRYPTION_KEY`, the database passwords, the identity provider's client secret, the metrics token, the object storage key, and the passwords, keys and tokens of calendar accounts (sealed in the database).
 - **The audit log**: its integrity (a hash chain) and its completeness.
 - **Availability** of the instance, which several instances share.
 

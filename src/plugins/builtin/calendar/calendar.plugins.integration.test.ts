@@ -20,6 +20,7 @@ import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import en from "./messages/english.ts";
+import { CALDAV } from "./providers.ts";
 import { sourceEvent } from "./schema.ts";
 import type {
 	CalendarBeforeWrite,
@@ -126,9 +127,12 @@ beforeAll(async () => {
 			"saveAccount",
 			{
 				label: "Mine",
-				serverUrl: server.url,
-				username: server === ana ? "ana" : "ben",
-				password: "pw",
+				provider: CALDAV,
+				fields: {
+					serverUrl: server.url,
+					username: server === ana ? "ana" : "ben",
+					password: "pw",
+				},
 			},
 			actor,
 		);

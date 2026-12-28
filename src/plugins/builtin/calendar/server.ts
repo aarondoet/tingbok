@@ -1,6 +1,7 @@
 import {
 	AccessDenied,
 	ActionAbort,
+	createProviders,
 	defineServer,
 	exportsFor,
 	HookAbort,
@@ -15,18 +16,17 @@ import { Temporal } from "@tingbok/plugin-sdk/time";
 import { and, eq, gt, inArray, isNull } from "drizzle-orm";
 import * as v from "valibot";
 import {
+	type AccountEnv,
+	type AccountOwner,
+	availableProvider,
 	calendarsFor,
 	deleteAccount,
 	listAccounts,
-	passwordScope,
 	saveAccount,
 	setCalendarFlags,
+	typedAccount,
 } from "./accounts.ts";
-import {
-	type DavConnection,
-	discoverCalendars,
-	connectionReason,
-} from "./dav.ts";
+import { caldavProvider } from "./caldav.ts";
 import { registerDatasets } from "./datasets.ts";
 import { m } from "./i18n.gen.js";
 import {
@@ -63,10 +63,14 @@ import {
 	calendarEvent,
 	kindSetting,
 	link,
+	signIn,
 	sourceEvent,
 } from "./schema.ts";
-import { filenameFor, putEvent, runPush } from "./push.ts";
+import { runPush } from "./push.ts";
+import { CALDAV, calendarsAt, connect, type ProviderEnv } from "./providers.ts";
+import { finishSignIn, startSignIn } from "./sign-in.ts";
 import {
+	detailsOf,
 	icsOf,
 	newId,
 	parseSourceKey,
@@ -83,6 +87,7 @@ import type {
 	CalendarBeforeWrite,
 	CalendarEventInput,
 	CalendarExports,
+	CalendarProvider,
 	EventsViewData,
 	NewCalendarEvent,
 } from "./types.ts";
@@ -100,14 +105,12 @@ const PLUGIN_ID = "builtin:calendar" as PluginId;
 
 const id = v.pipe(v.string(), v.minLength(1), v.maxLength(64));
 const label = v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(100));
-const serverUrl = v.pipe(
-	v.string(),
-	v.trim(),
-	v.minLength(8),
-	v.maxLength(2048),
+/** The fields of an account, as its service asks for them. */
+const accountFields = v.record(
+	v.pipe(v.string(), v.maxLength(64)),
+	v.pipe(v.string(), v.maxLength(4096)),
 );
-const username = v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(200));
-const password = v.optional(v.pipe(v.string(), v.maxLength(500)));
+const providerKey = v.pipe(v.string(), v.maxLength(200));
 const kindKey = v.pipe(v.string(), v.regex(/^[^/]+\/[a-z][a-z0-9_-]*$/));
 
 const calendarView = v.object({
@@ -122,17 +125,19 @@ const calendarView = v.object({
 const accountViewSchema = v.object({
 	id: v.string(),
 	scope: v.picklist(["user", "shared"]),
+	provider: v.string(),
+	available: v.boolean(),
 	label: v.string(),
-	serverUrl: v.string(),
-	username: v.string(),
+	values: v.array(v.object({ id: v.string(), value: v.string() })),
 	calendars: v.array(calendarView),
 });
 
+/** An account as the form sends it. Without `id` it is a new one, and `provider` is its service. */
 const accountInput = v.object({
+	id: v.optional(id),
+	provider: providerKey,
 	label,
-	serverUrl,
-	username,
-	password,
+	fields: accountFields,
 });
 
 /** A new event, as the user writes it: a date (all day) or a date and time, with an optional end and details. */
@@ -214,13 +219,28 @@ const declared = {
 		input: v.object({}),
 		output: v.array(accountViewSchema),
 	},
+	// The services an account can be at, with what their form asks for.
+	services: {
+		input: v.object({}),
+		output: v.array(
+			v.object({
+				key: v.string(),
+				label: v.string(),
+				signIn: v.boolean(),
+				fields: v.array(
+					v.object({
+						id: v.string(),
+						label: v.string(),
+						hint: v.optional(v.string()),
+						type: v.picklist(["text", "url", "secret"]),
+						required: v.boolean(),
+					}),
+				),
+			}),
+		),
+	},
 	testAccount: {
-		input: v.object({
-			serverUrl,
-			username,
-			password,
-			accountId: v.optional(id),
-		}),
+		input: v.omit(accountInput, ["label"]),
 		output: v.object({
 			calendars: v.array(
 				v.object({ href: v.string(), displayName: v.string() }),
@@ -228,8 +248,17 @@ const declared = {
 		}),
 	},
 	saveAccount: {
-		input: v.object({ id: v.optional(id), ...accountInput.entries }),
+		input: accountInput,
 		output: accountViewSchema,
+	},
+	// The address of the service's page, where the account is connected.
+	signIn: {
+		input: accountInput,
+		output: v.object({ url: v.string() }),
+	},
+	signInShared: {
+		input: accountInput,
+		output: v.object({ url: v.string() }),
 	},
 	deleteAccount: {
 		input: v.object({ id }),
@@ -263,8 +292,16 @@ const declared = {
 		input: v.object({ typeId: v.string(), sharedCalendarId: v.string() }),
 		output: v.object({}),
 	},
+	testSharedAccount: {
+		input: v.omit(accountInput, ["label"]),
+		output: v.object({
+			calendars: v.array(
+				v.object({ href: v.string(), displayName: v.string() }),
+			),
+		}),
+	},
 	saveSharedAccount: {
-		input: v.object({ id: v.optional(id), ...accountInput.entries }),
+		input: accountInput,
 		output: accountViewSchema,
 	},
 	deleteSharedAccount: {
@@ -367,7 +404,6 @@ export default defineServer({
 	manifest,
 	actions: declared,
 	setup: (ctx) => {
-		registerDatasets(ctx.datasets);
 		const registry = createKindRegistry();
 		const settings = ctx.settings.global;
 		const readGlobal = async () =>
@@ -396,42 +432,21 @@ export default defineServer({
 		/** A check that a kind is registered (events of an unknown kind are refused). */
 		const kindKnown = (key: string) => registry.get(key) !== undefined;
 
-		/** The connection of an account, with its password opened for one request. */
-		const connectionOf = (row: {
-			id: string;
-			serverUrl: string;
-			username: string;
-			sealedPassword: string;
-		}): DavConnection => ({
-			serverUrl: row.serverUrl,
-			username: row.username,
-			password: ctx.secrets.open(row.sealedPassword, passwordScope(row.id)),
-			fetch: (url, init) => ctx.http.fetch(url, init),
-		});
-
-		/** Discovers the calendars of a server; a refused address or a failed login is named by a code. */
-		const discover = async (input: {
-			serverUrl: string;
-			username: string;
-			password: string;
-		}) => {
-			try {
-				return await discoverCalendars({
-					...input,
-					fetch: (url, init) => ctx.http.fetch(url, init),
-				});
-			} catch (error) {
-				throw new ActionAbort(connectionReason(error), { cause: error });
-			}
+		const providers = createProviders<CalendarProvider>(ctx.plugins);
+		const caldav = caldavProvider((url, init) => ctx.http.fetch(url, init));
+		const providerEnv: ProviderEnv = {
+			providerOf: (key) =>
+				key === CALDAV ? caldav : providers.get(key)?.provider,
+			seal: (plaintext, scope) => ctx.secrets.seal(plaintext, scope),
+			open: (sealed, scope) => ctx.secrets.open(sealed, scope),
+			asSystem: (run) => ctx.asSystem(run),
 		};
-
-		const accountEnv = {
+		const accountEnv: AccountEnv = {
+			...providerEnv,
 			now: () => nowInstant().toString(),
-			seal: (plaintext: string, scope: string) =>
-				ctx.secrets.seal(plaintext, scope),
-			open: (sealed: string, scope: string) => ctx.secrets.open(sealed, scope),
-			discover,
 		};
+
+		registerDatasets(ctx.datasets, providerEnv);
 
 		const beforeWritePoint = ctx.hooks.defineHook(
 			"event.before-write",
@@ -471,7 +486,7 @@ export default defineServer({
 			baseUrl: ctx.config.baseUrl,
 			removeMode: async () => (await readGlobal()).removeMode,
 			zoneOf: zoneOfContext,
-			connectionOf,
+			...providerEnv,
 		});
 
 		// The outbox point of a task: written in the transaction that queues it; its after handler starts the push.
@@ -508,7 +523,7 @@ export default defineServer({
 		/** The environment of a pull: the account's connection, and the queue of the next pull. */
 		const pullEnvWith = (): PullEnv => ({
 			now: nowInstant,
-			connectionOf,
+			...providerEnv,
 			schedule: async (calendarId, at) => {
 				await ctx.jobs.enqueue(
 					"pull",
@@ -594,18 +609,26 @@ export default defineServer({
 			});
 			if ("refused" in shown) throw new ActionAbort(shown.refused);
 			const uid = `${newId()}@${new URL(ctx.config.baseUrl).host}`;
+			const payload = payloadOf(shown);
+			const timeZone = await ctx.time.getTimezone(context);
 			const ics = buildIcs(
-				{ ...icsOf(payloadOf(shown)), uid, stamp: nowInstant() },
-				await ctx.time.getTimezone(context),
+				{ ...icsOf(payload), uid, stamp: nowInstant() },
+				timeZone,
 			);
-			const written = await putEvent(
-				connectionOf(owner),
-				{ calendarHref: target.href, filename: filenameFor(uid) },
-				ics,
+			availableProvider(providerEnv, owner.provider);
+			const written = await connect(db, providerEnv, owner).call(
+				(provider, opened) =>
+					provider.write(opened, {
+						calendarId: target.href,
+						uid,
+						event: detailsOf(payload),
+						timeZone,
+						ics,
+					}),
 			);
 			const mirror = rowsOf(
 				target.id,
-				{ href: written.href, etag: written.etag, data: ics },
+				{ href: written.id, etag: written.version ?? null, data: ics },
 				nowInstant().toString(),
 			);
 			await db.transaction(async (tx) => {
@@ -614,12 +637,12 @@ export default defineServer({
 					.where(
 						and(
 							eq(calendarEvent.calendarId, target.id),
-							eq(calendarEvent.href, written.href),
+							eq(calendarEvent.href, written.id),
 						),
 					);
 				for (const row of mirror) await tx.insert(calendarEvent).values(row);
 			});
-			return { href: written.href };
+			return { href: written.id };
 		};
 
 		/**
@@ -669,7 +692,9 @@ export default defineServer({
 					throw new ActionAbort(m.error_calendar_not_shared);
 				}
 				const window = windowOf(parsed.output, protocol, now, zone);
-				const events = await listEventsFor(db, listingEnv(), {
+				// Everybody reads the captured list, so its times are those of the protocol.
+				const env = { ...listingEnv(), zoneOf: async () => zone };
+				const events = await listEventsFor(db, env, {
 					calendarIds: ids,
 					from: window.from,
 					to: window.to,
@@ -817,8 +842,21 @@ export default defineServer({
 				{ key: `resync-type:${change.scopeId!}` },
 			);
 		});
+		// The events that could not be written while a service was off are written once its plugin is back.
+		ctx.hooks.after("plugin.enable", async ({ pluginId }) => {
+			const rows = await ctx.db
+				.selectDistinct({ provider: account.provider })
+				.from(account);
+			if (!rows.some((row) => row.provider.startsWith(`${pluginId}/`))) return;
+			await ctx.jobs.enqueue(
+				"resync",
+				{},
+				{ key: `resync-service:${pluginId}` },
+			);
+		});
 		ctx.hooks.after("user.deleted", async ({ userId }) => {
 			await ctx.db.transaction(async (tx) => {
+				await tx.delete(signIn).where(eq(signIn.userId, userId));
 				await tx
 					.delete(account)
 					.where(and(eq(account.scope, "user"), eq(account.ownerId, userId)));
@@ -849,60 +887,138 @@ export default defineServer({
 			...declared.accounts,
 			permission: PERMISSION_READ,
 			handler: async (_input, { actor, db }) =>
-				listAccounts(db, { scope: "user", ownerId: userOf(actor) }),
+				listAccounts(db, providerEnv, {
+					scope: "user",
+					ownerId: userOf(actor),
+				}),
+		});
+
+		ctx.actions.define("services", {
+			...declared.services,
+			permission: PERMISSION_READ,
+			handler: async () =>
+				[{ key: CALDAV, provider: caldav }, ...providers.list()].map(
+					({ key, provider }) => ({
+						key,
+						label: provider.label(),
+						signIn: provider.signIn !== undefined,
+						fields: (provider.fields ?? []).map(
+							({ id, label, hint, type = "text", required = true }) => ({
+								id,
+								label: label(),
+								...(hint === undefined ? {} : { hint: hint() }),
+								type,
+								required,
+							}),
+						),
+					}),
+				),
+		});
+
+		type TypedAccount = v.InferOutput<typeof accountInput>;
+		/** Asks the service of an account for its calendars, with what the form says, without storing anything. */
+		const testAccount = async (
+			db: PluginDb,
+			owner: AccountOwner,
+			{ id: accountId, ...input }: Omit<TypedAccount, "label">,
+		) => {
+			const { provider, opened } = await typedAccount(
+				db,
+				providerEnv,
+				owner,
+				accountId,
+				input,
+			);
+			const found = await calendarsAt(providerEnv, provider, opened);
+			return {
+				calendars: found.map((item) => ({
+					href: item.id,
+					displayName: item.name,
+				})),
+			};
+		};
+		const signInAt = async (
+			db: PluginDb,
+			userId: string,
+			owner: AccountOwner,
+			input: TypedAccount,
+		) => ({
+			url: await startSignIn(db, accountEnv, {
+				...input,
+				userId,
+				owner,
+				baseUrl: ctx.config.baseUrl,
+			}),
 		});
 
 		ctx.actions.define("testAccount", {
 			...declared.testAccount,
 			permission: PERMISSION_READ,
-			handler: async (input, { actor, db }) => {
-				const userId = userOf(actor);
-				let secret = input.password ?? "";
-				if (secret === "") {
-					const [owned] = await db
-						.select()
-						.from(account)
-						.where(
-							and(
-								eq(account.id, input.accountId ?? ""),
-								eq(account.scope, "user"),
-								eq(account.ownerId, userId),
-							),
-						);
-					if (owned === undefined)
-						throw new ActionAbort(m.error_password_required);
-					secret = ctx.secrets.open(
-						owned.sealedPassword,
-						passwordScope(owned.id),
-					);
-				}
-				const found = await discover({
-					serverUrl: input.serverUrl,
-					username: input.username,
-					password: secret,
-				});
-				return {
-					calendars: found.map((item) => ({
-						href: item.href,
-						displayName: item.displayName,
-					})),
-				};
-			},
+			handler: async (input, { actor, db }) =>
+				testAccount(db, { scope: "user", ownerId: userOf(actor) }, input),
 		});
 
 		ctx.actions.define("saveAccount", {
 			...declared.saveAccount,
 			permission: PERMISSION_READ,
-			handler: async (input, { actor, db }) => {
-				const userId = userOf(actor);
-				const { id: accountId, ...fields } = input;
-				return saveAccount(
+			handler: async ({ id: accountId, ...input }, { actor, db }) =>
+				saveAccount(
 					db,
 					accountEnv,
-					{ scope: "user", ownerId: userId },
+					{ scope: "user", ownerId: userOf(actor) },
 					accountId,
-					fields,
+					input,
+				),
+		});
+
+		ctx.actions.define("signIn", {
+			...declared.signIn,
+			permission: PERMISSION_READ,
+			handler: async (input, { actor, db }) => {
+				const userId = userOf(actor);
+				return signInAt(db, userId, { scope: "user", ownerId: userId }, input);
+			},
+		});
+
+		ctx.actions.define("signInShared", {
+			...declared.signInShared,
+			permission: PERMISSION_MANAGE,
+			handler: async (input, { actor, db }) =>
+				signInAt(db, userOf(actor), { scope: "shared" }, input),
+		});
+
+		// Where the page of a service sends people back to. The random `state` in the address says what they came for.
+		ctx.routes.add({
+			method: "GET",
+			path: "/sign-in",
+			permission: PERMISSION_READ,
+			handler: async (_input, { actor, db, query }) => {
+				const { scope, result } = await finishSignIn(
+					db,
+					{
+						...accountEnv,
+						mayManage: isAdmin,
+						failed: (error, provider) =>
+							ctx.logger.warn(
+								{ error, provider },
+								"A calendar account could not be connected",
+							),
+					},
+					{
+						userId: userOf(actor),
+						baseUrl: ctx.config.baseUrl,
+						query: Object.fromEntries(query),
+					},
 				);
+				const page = scope === "user" ? "/settings" : "/admin/plugins";
+				return new Response(null, {
+					status: 303,
+					headers: {
+						location: `${ctx.config.baseUrl}${page}?calendar-account=${result}`,
+						"cache-control": "no-store",
+						"referrer-policy": "no-referrer",
+					},
+				});
 			},
 		});
 
@@ -968,7 +1084,8 @@ export default defineServer({
 		ctx.actions.define("sharedAccounts", {
 			...declared.sharedAccounts,
 			permission: PERMISSION_MANAGE,
-			handler: async (_input, { db }) => listAccounts(db, { scope: "shared" }),
+			handler: async (_input, { db }) =>
+				listAccounts(db, providerEnv, { scope: "shared" }),
 		});
 
 		// The shared calendars' names and push flags only, for a meeting type's receiver list. The account's
@@ -977,12 +1094,13 @@ export default defineServer({
 			...declared.sharedCalendarNames,
 			permission: PERMISSION_SHARED_NAMES,
 			handler: async (_input, { db }) =>
-				(await listAccounts(db, { scope: "shared" })).flatMap((account) =>
-					account.calendars.map((calendar) => ({
-						id: calendar.id,
-						displayName: calendar.displayName,
-						push: calendar.push,
-					})),
+				(await listAccounts(db, providerEnv, { scope: "shared" })).flatMap(
+					(account) =>
+						account.calendars.map((calendar) => ({
+							id: calendar.id,
+							displayName: calendar.displayName,
+							push: calendar.push,
+						})),
 				),
 		});
 
@@ -1030,19 +1148,18 @@ export default defineServer({
 			},
 		});
 
+		ctx.actions.define("testSharedAccount", {
+			...declared.testSharedAccount,
+			permission: PERMISSION_MANAGE,
+			handler: async (input, { db }) =>
+				testAccount(db, { scope: "shared" }, input),
+		});
+
 		ctx.actions.define("saveSharedAccount", {
 			...declared.saveSharedAccount,
 			permission: PERMISSION_MANAGE,
-			handler: async (input, { db }) => {
-				const { id: accountId, ...fields } = input;
-				return saveAccount(
-					db,
-					accountEnv,
-					{ scope: "shared" },
-					accountId,
-					fields,
-				);
-			},
+			handler: async ({ id: accountId, ...input }, { db }) =>
+				saveAccount(db, accountEnv, { scope: "shared" }, accountId, input),
 		});
 
 		ctx.actions.define("deleteSharedAccount", {
@@ -1461,6 +1578,7 @@ export default defineServer({
 			registerSourceKind: (kind) => {
 				registry.register(caller, kind);
 			},
+			registerProvider: (provider) => providers.register(caller, provider),
 			flaggedSourceKeys: async (sourceKeys) => {
 				requireSystem(ctx, "flaggedSourceKeys");
 				if (sourceKeys.length === 0) return [];

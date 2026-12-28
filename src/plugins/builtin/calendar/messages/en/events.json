@@ -12,8 +12,12 @@
 		"description": "Shown when the calendar list cannot be fetched."
 	},
 	"event_all_day": {
-		"message": "All day",
-		"description": "Shown for an all-day event in place of its times."
+		"message": "All day, {$day :date}",
+		"description": "Shown for an all-day event in place of its times; {$day} is its date."
+	},
+	"event_all_days": {
+		"message": "All day, {$first :date} to {$last :date}",
+		"description": "Shown for an all-day event of several days in place of its times; {$first} and {$last} are its first and last date."
 	},
 	"event_flagged": {
 		"message": "Changed in the calendar. The app's version replaced the change.",
@@ -24,11 +28,11 @@
 		"description": "Shown in the event list when there are no events."
 	},
 	"event_starts": {
-		"message": "Starts {$when}",
+		"message": "Starts {$when :datetime}",
 		"description": "Text of an event's start time; {$when} is the start."
 	},
 	"event_ends": {
-		"message": "Ends {$when}",
+		"message": "Ends {$when :datetime}",
 		"description": "Text of an event's end time; {$when} is the end."
 	},
 	"form_title": {

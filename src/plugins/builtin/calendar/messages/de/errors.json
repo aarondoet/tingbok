@@ -15,10 +15,6 @@
 		"message": "Diese Serveradresse ist nicht erlaubt. Verwende eine https://-Adresse eines öffentlichen Servers.",
 		"description": "Error: the account address is refused by the address rules."
 	},
-	"error_password_required": {
-		"message": "Gib das Passwort ein.",
-		"description": "Error: a password is needed and none is stored."
-	},
 	"error_calendar_not_found": {
 		"message": "Dieser Kalender steht dir nicht zur Verfügung.",
 		"description": "Error: the calendar does not exist or the user may not use it."
@@ -50,5 +46,21 @@
 	"error_forbidden": {
 		"message": "Die Live-Termine dieses Entwurfs sind nicht verfügbar.",
 		"description": "Angezeigt, wenn die Leseberechtigung für den internen Text eines Entwurfs fehlt, den die Live-Termine brauchen."
+	},
+	"error_fields_required": {
+		"message": "Fülle alle Pflichtfelder aus.",
+		"description": "Error: the account form misses something its service needs."
+	},
+	"error_service_off": {
+		"message": "Dieser Kalenderdienst ist ausgeschaltet.",
+		"description": "Error: the plugin that brings the calendar service is off."
+	},
+	"error_sign_in_needed": {
+		"message": "Verbinde dieses Konto, indem du dich beim Dienst anmeldest.",
+		"description": "Error: a new account of this service needs its sign-in page."
+	},
+	"error_no_sign_in": {
+		"message": "Dieser Kalenderdienst hat keine Anmeldeseite.",
+		"description": "Error: a sign-in was started for a service that does not have one."
 	}
 }

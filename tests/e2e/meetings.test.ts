@@ -119,8 +119,9 @@ test("a meeting block plans the next meeting: the draft's sidebar and the dashbo
 		page.getByText("Connected. All changes are saved."),
 	).toBeVisible();
 	await page.getByRole("button", { name: "Compile draft" }).click();
+	await expect(page.getByText("Draft", { exact: true }).first()).toBeVisible();
 
-	// The compile runs as a job after the click, and the planned protocol follows it: reload the draft until the
+	// The plugins read the compiled text in a job, and the planned protocol follows it: reload the draft until the
 	// sidebar lists the meeting.
 	const details = page.getByRole("complementary", { name: "Protocol details" });
 	await expect(async () => {

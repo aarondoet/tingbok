@@ -12,6 +12,7 @@ import { type FakeCaldav, startFakeCaldav } from "@tingbok/plugin-sdk/testing";
 import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import en from "./messages/english.ts";
+import { CALDAV } from "./providers.ts";
 import {
 	calendar as calendarTable,
 	calendarEvent,
@@ -146,9 +147,12 @@ describe("the pull into the mirror", () => {
 	it("saves the account and enables the pull of its calendar", async () => {
 		await act("saveAccount", {
 			label: "Ana",
-			serverUrl: anaServer.url,
-			username: "ana",
-			password: "pw-ana",
+			provider: CALDAV,
+			fields: {
+				serverUrl: anaServer.url,
+				username: "ana",
+				password: "pw-ana",
+			},
 		});
 		workId = await calendarNamed("Work");
 		const saved = await act<{ pull: boolean }>("setCalendar", {
@@ -180,12 +184,12 @@ describe("the pull into the mirror", () => {
 			...RANGE,
 		});
 		const standups = events.filter((event) => event.title === "Standup");
-		// 09:00 wall-clock in Berlin: 08:00 UTC before the spring change, 07:00 UTC after it.
-		expect(standups.map((event) => event.start)).toEqual([
-			"2027-03-15T09:00:00",
-			"2027-03-22T09:00:00",
-			"2027-03-29T09:00:00",
-			"2027-04-05T09:00:00",
+		// 09:00 wall-clock in Berlin: for a reader in UTC 08:00 before the spring change and 07:00 after it.
+		expect(standups.map((event) => [event.start, event.end])).toEqual([
+			["2027-03-15T08:00:00", "2027-03-15T08:30:00"],
+			["2027-03-22T08:00:00", "2027-03-22T08:30:00"],
+			["2027-03-29T07:00:00", "2027-03-29T07:30:00"],
+			["2027-04-05T07:00:00", "2027-04-05T07:30:00"],
 		]);
 		expect(standups.map((event) => event.startsAt)).toEqual([
 			"2027-03-15T08:00:00Z",
@@ -430,9 +434,12 @@ describe("the pull on a server without sync-collection", () => {
 	it("lists the ETags, pulls the new object, and drops the one the listing no longer names", async () => {
 		await act("saveAccount", {
 			label: "Plain",
-			serverUrl: plainServer.url,
-			username: "plain",
-			password: "pw-plain",
+			provider: CALDAV,
+			fields: {
+				serverUrl: plainServer.url,
+				username: "plain",
+				password: "pw-plain",
+			},
 		});
 		teamId = await calendarNamed("Team");
 		await act("setCalendar", { calendarId: teamId, pull: true });
@@ -609,9 +616,12 @@ describe("reading events at the edges of a range", () => {
 				"saveSharedAccount",
 				{
 					label: "Office",
-					serverUrl: shared.url,
-					username: "office",
-					password: "pw-office",
+					provider: CALDAV,
+					fields: {
+						serverUrl: shared.url,
+						username: "office",
+						password: "pw-office",
+					},
 				},
 				BEN,
 			);
