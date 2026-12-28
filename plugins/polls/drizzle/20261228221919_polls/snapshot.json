@@ -1,0 +1,628 @@
+{
+	"type": "base",
+	"version": "10",
+	"dialect": "postgres",
+	"id": "c53fd73b-e7eb-4d53-82cc-f63ba2f7aa37",
+	"prevIds": ["00000000-0000-0000-0000-000000000000"],
+	"footprints": [
+		{
+			"statementType": "create_schema",
+			"statementTarget": ["schema", "plugin_tingbok_polls"],
+			"writes": [
+				"s|sch|plugin_tingbok_polls",
+				"n|sch|plugin_tingbok_polls",
+				"e|sch|plugin_tingbok_polls"
+			]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_tingbok_polls", "participant"],
+			"writes": [
+				"s|tbl|plugin_tingbok_polls.participant",
+				"n|tbl|plugin_tingbok_polls.participant",
+				"e|tbl|plugin_tingbok_polls.participant",
+				"n|rel|plugin_tingbok_polls.participant",
+				"n|type|plugin_tingbok_polls.participant",
+				"n|rel|plugin_tingbok_polls.participant_pkey",
+				"n|rel|plugin_tingbok_polls.participant_token_hash_key"
+			],
+			"reads": ["n|sch|plugin_tingbok_polls"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_tingbok_polls", "poll"],
+			"writes": [
+				"s|tbl|plugin_tingbok_polls.poll",
+				"n|tbl|plugin_tingbok_polls.poll",
+				"e|tbl|plugin_tingbok_polls.poll",
+				"n|rel|plugin_tingbok_polls.poll",
+				"n|type|plugin_tingbok_polls.poll",
+				"n|rel|plugin_tingbok_polls.poll_pkey",
+				"n|rel|plugin_tingbok_polls.poll_token_hash_key"
+			],
+			"reads": ["n|sch|plugin_tingbok_polls"]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_tingbok_polls",
+				"participant",
+				"participant_poll"
+			],
+			"writes": [
+				"s|idx|plugin_tingbok_polls.participant_poll",
+				"n|idx|plugin_tingbok_polls.participant_poll",
+				"e|idx|plugin_tingbok_polls.participant_poll",
+				"n|rel|plugin_tingbok_polls.participant_poll"
+			],
+			"reads": [
+				"n|tbl|plugin_tingbok_polls.participant",
+				"n|sch|plugin_tingbok_polls",
+				"n|col|plugin_tingbok_polls.participant.poll_id"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_tingbok_polls",
+				"participant",
+				"participant_person"
+			],
+			"writes": [
+				"s|idx|plugin_tingbok_polls.participant_person",
+				"n|idx|plugin_tingbok_polls.participant_person",
+				"e|idx|plugin_tingbok_polls.participant_person",
+				"n|rel|plugin_tingbok_polls.participant_person"
+			],
+			"reads": [
+				"n|tbl|plugin_tingbok_polls.participant",
+				"n|sch|plugin_tingbok_polls",
+				"n|col|plugin_tingbok_polls.participant.person_id"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_tingbok_polls",
+				"poll",
+				"poll_owner"
+			],
+			"writes": [
+				"s|idx|plugin_tingbok_polls.poll_owner",
+				"n|idx|plugin_tingbok_polls.poll_owner",
+				"e|idx|plugin_tingbok_polls.poll_owner",
+				"n|rel|plugin_tingbok_polls.poll_owner"
+			],
+			"reads": [
+				"n|tbl|plugin_tingbok_polls.poll",
+				"n|sch|plugin_tingbok_polls",
+				"n|col|plugin_tingbok_polls.poll.owner_id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "plugin_tingbok_polls", "participant"],
+			"writes": [
+				"s|fk|plugin_tingbok_polls.participant.participant_poll_id_poll_id_fkey",
+				"n|fk|plugin_tingbok_polls.participant.participant_poll_id_poll_id_fkey",
+				"e|fk|plugin_tingbok_polls.participant.participant_poll_id_poll_id_fkey",
+				"n|con|plugin_tingbok_polls.participant.participant_poll_id_poll_id_fkey"
+			],
+			"reads": [
+				"n|tbl|plugin_tingbok_polls.participant",
+				"n|sch|plugin_tingbok_polls",
+				"n|tbl|plugin_tingbok_polls.poll",
+				"n|sch|plugin_tingbok_polls",
+				"n|col|plugin_tingbok_polls.participant.poll_id",
+				"n|col|plugin_tingbok_polls.poll.id",
+				"e|uniqueness|plugin_tingbok_polls.poll.id"
+			]
+		}
+	],
+	"ddl": [
+		{
+			"name": "plugin_tingbok_polls",
+			"entityType": "schemas"
+		},
+		{
+			"schema": "plugin_tingbok_polls",
+			"name": "participant",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_tingbok_polls",
+			"name": "poll",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_tingbok_polls",
+			"table": "participant",
+			"name": "id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_polls",
+			"table": "participant",
+			"name": "poll_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_polls",
+			"table": "participant",
+			"name": "person_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_polls",
+			"table": "participant",
+			"name": "address",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_polls",
+			"table": "participant",
+			"name": "name",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_polls",
+			"table": "participant",
+			"name": "token",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_polls",
+			"table": "participant",
+			"name": "token_hash",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_polls",
+			"table": "participant",
+			"name": "via_link",
+			"type": "boolean",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": "false",
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_polls",
+			"table": "participant",
+			"name": "answers",
+			"type": "jsonb",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_polls",
+			"table": "poll",
+			"name": "id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_polls",
+			"table": "poll",
+			"name": "kind",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_polls",
+			"table": "poll",
+			"name": "title",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_polls",
+			"table": "poll",
+			"name": "body",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_polls",
+			"table": "poll",
+			"name": "owner_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_polls",
+			"table": "poll",
+			"name": "options",
+			"type": "jsonb",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_polls",
+			"table": "poll",
+			"name": "time_zone",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_polls",
+			"table": "poll",
+			"name": "anonymous",
+			"type": "boolean",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_polls",
+			"table": "poll",
+			"name": "multiple",
+			"type": "boolean",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_polls",
+			"table": "poll",
+			"name": "open",
+			"type": "boolean",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_polls",
+			"table": "poll",
+			"name": "deadline",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_polls",
+			"table": "poll",
+			"name": "created_at",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_polls",
+			"table": "poll",
+			"name": "token",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_polls",
+			"table": "poll",
+			"name": "token_hash",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_polls",
+			"table": "poll",
+			"name": "ballot_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_polls",
+			"table": "poll",
+			"name": "ended_at",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_polls",
+			"table": "poll",
+			"name": "counts",
+			"type": "jsonb",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_polls",
+			"table": "poll",
+			"name": "chosen",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_polls",
+			"table": "poll",
+			"name": "outcome",
+			"type": "jsonb",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_polls",
+			"table": "participant",
+			"name": "participant_poll",
+			"nameExplicit": true,
+			"columns": [
+				{
+					"value": "poll_id",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"with": "",
+			"method": "btree",
+			"entityType": "indexes"
+		},
+		{
+			"schema": "plugin_tingbok_polls",
+			"table": "participant",
+			"name": "participant_person",
+			"nameExplicit": true,
+			"columns": [
+				{
+					"value": "person_id",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"with": "",
+			"method": "btree",
+			"entityType": "indexes"
+		},
+		{
+			"schema": "plugin_tingbok_polls",
+			"table": "poll",
+			"name": "poll_owner",
+			"nameExplicit": true,
+			"columns": [
+				{
+					"value": "owner_id",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"with": "",
+			"method": "btree",
+			"entityType": "indexes"
+		},
+		{
+			"schema": "plugin_tingbok_polls",
+			"table": "participant",
+			"name": "participant_poll_id_poll_id_fkey",
+			"nameExplicit": false,
+			"columns": ["poll_id"],
+			"schemaTo": "plugin_tingbok_polls",
+			"tableTo": "poll",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"entityType": "fks"
+		},
+		{
+			"schema": "plugin_tingbok_polls",
+			"table": "participant",
+			"name": "participant_pkey",
+			"columns": ["id"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_tingbok_polls",
+			"table": "poll",
+			"name": "poll_pkey",
+			"columns": ["id"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_tingbok_polls",
+			"table": "participant",
+			"name": "participant_token_hash_key",
+			"nameExplicit": false,
+			"columns": ["token_hash"],
+			"nullsNotDistinct": false,
+			"entityType": "uniques"
+		},
+		{
+			"schema": "plugin_tingbok_polls",
+			"table": "poll",
+			"name": "poll_token_hash_key",
+			"nameExplicit": false,
+			"columns": ["token_hash"],
+			"nullsNotDistinct": false,
+			"entityType": "uniques"
+		},
+		{
+			"schema": "plugin_tingbok_polls",
+			"table": "poll",
+			"name": "poll_kind",
+			"value": "\"kind\" in ('dates', 'question')",
+			"entityType": "checks"
+		},
+		{
+			"schema": "plugin_tingbok_polls",
+			"table": "poll",
+			"name": "poll_anonymous",
+			"value": "not \"anonymous\" or (\"kind\" = 'question' and not \"multiple\" and not \"open\" and \"token_hash\" is null)",
+			"entityType": "checks"
+		}
+	]
+}

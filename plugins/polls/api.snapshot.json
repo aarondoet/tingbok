@@ -1,0 +1,59 @@
+{
+	"api": {
+		"actions": {
+			"answer": "tingbok:polls.answer",
+			"create": "tingbok:polls.create",
+			"decide": "tingbok:polls.create",
+			"end": "tingbok:polls.create",
+			"form": "tingbok:polls.create",
+			"join": "tingbok:polls.answer",
+			"link": "tingbok:polls.create",
+			"linked": "tingbok:polls.answer",
+			"list": "tingbok:polls.read",
+			"papers": "tingbok:polls.answer",
+			"poll": "tingbok:polls.read",
+			"remove": "tingbok:polls.create",
+			"removePerson": "tingbok:polls.create",
+			"targets": "tingbok:polls.create"
+		},
+		"components": {},
+		"events": {
+			"poll.decided": "event",
+			"poll.ended": "event",
+			"poll.started": "event"
+		},
+		"exports": {
+			"client": {},
+			"server": {}
+		},
+		"frontmatter": {},
+		"hookPoints": {},
+		"permissions": {
+			"tingbok:polls.answer": {
+				"rule": {
+					"anyone": true
+				},
+				"scope": "global"
+			},
+			"tingbok:polls.create": {
+				"rule": {
+					"anyType": "editorial"
+				},
+				"scope": "global"
+			},
+			"tingbok:polls.read": {
+				"rule": {
+					"authenticated": true
+				},
+				"scope": "global"
+			}
+		},
+		"ruleActions": {},
+		"ruleTriggers": {},
+		"settings": {},
+		"slots": {},
+		"syntax": {}
+	},
+	"id": "tingbok:polls",
+	"version": "0.0.0"
+}
