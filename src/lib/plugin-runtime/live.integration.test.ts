@@ -745,10 +745,19 @@ describe("the services a plugin's files and PDF export use", () => {
 			loadPolicy: async () =>
 				({ can, isAdmin: () => false, hasGroup: () => false }) as never,
 			actor: () => visitor,
+			protocolRef: async () => undefined,
+			meetingTypeRef: async (id) => ({ kind: "type", id }),
 		});
 		const permission = "core:protocol.read" as never;
 		await expect(allows({ permission })).resolves.toBe(true);
 		expect(can).toHaveBeenCalledWith(visitor, permission);
+		await expect(
+			allows({ permission, resource: { typeId: "t-1" } }),
+		).resolves.toBe(true);
+		expect(can).toHaveBeenLastCalledWith(visitor, permission, {
+			kind: "type",
+			id: "t-1",
+		});
 		await expect(allows({ permission, groups: ["board"] })).resolves.toBe(
 			false,
 		);

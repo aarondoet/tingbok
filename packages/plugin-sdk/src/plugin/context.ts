@@ -168,7 +168,7 @@ export interface RouteContext extends ActionContext {
 	headers: Headers;
 }
 
-/** The protocol or the meeting type a route is about. */
+/** The protocol or the meeting type that a permission is asked about. */
 export type RouteResource = { protocolId: string } | { typeId: string };
 
 type RouteAccess =
@@ -454,6 +454,12 @@ export interface Permissions {
 		permission: PermissionId;
 		/** Group names, given as data: the check passes when the actor is in one of them (an admin always passes). */
 		groups?: readonly string[];
+		/**
+		 * The protocol or the meeting type it is about. Permissions that belong to meeting types, such as
+		 * `core:protocol.create` and `core:protocol.edit`, need one: without it, or for one that does not exist, the answer
+		 * is `false` for everybody but the system.
+		 */
+		resource?: RouteResource;
 	}): Promise<boolean>;
 }
 
@@ -1251,10 +1257,11 @@ export interface UiExtensions {
 		key: Key,
 		component: Component<OverrideProps<Key>> | Component<Record<string, never>>,
 	): void;
-	/** Adds a page under `/x/<ns>/<name>/…`. */
+	/** Adds a page at `path` below `/x/<ns>/<name>`. */
 	route(path: string, page: Component<any>, options?: RouteOptions): void; // eslint-disable-line @typescript-eslint/no-explicit-any -- any props
 	navItem(item: {
 		label: I18nKey;
+		/** The path in the app, such as `/x/<ns>/<name>` for the page that `route("/", …)` adds. */
 		href: string;
 		/** A name of the SDK's icon set, or the path data of your own drawing in a 16 × 16 view box. */
 		icon?: string;
