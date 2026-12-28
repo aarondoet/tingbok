@@ -78,6 +78,7 @@ const own = await ctx.asSystem(() => ballots.forVoter({ ballotId, personId: pers
 ## Reading the result
 
 - `get(ballotId)` tells the state, the turnout and, once the vote is closed, the `result`: `counts` with the heads for each option id, and in a named vote also `weights`. Nobody gets an interim result.
+- `votesOf(ballotId)` tells who chose what in a closed vote by name. Your plugin decides who may see that.
 - `find(ref)` lists all votes of your plugin on a subject, the newest first.
 - `close(ballotId)` and `cancel(ballotId)` end a vote. Cancelling deletes its votes.
 - The events `tingbok:ballots/ballot.opened`, `ballot.closed` and `ballot.cancelled` carry `plugin` and `ref`. Votes on motions carry `protocolId` and `motionId` instead.

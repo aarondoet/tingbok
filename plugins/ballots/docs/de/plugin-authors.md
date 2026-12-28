@@ -78,6 +78,7 @@ const own = await ctx.asSystem(() => ballots.forVoter({ ballotId, personId: pers
 ## Das Ergebnis lesen
 
 - `get(ballotId)` nennt den Stand, die Beteiligung und nach dem Ende das `result`: `counts` mit den Stimmen je Options-Id und in einer namentlichen Abstimmung auch `weights`. Ein Zwischenergebnis bekommt niemand.
+- `votesOf(ballotId)` sagt, wer in einer beendeten namentlichen Abstimmung was gewählt hat. Dein Plugin entscheidet, wer das sehen darf.
 - `find(ref)` listet alle Abstimmungen deines Plugins zu einem Gegenstand, die neueste zuerst.
 - `close(ballotId)` und `cancel(ballotId)` beenden eine Abstimmung. Beim Verwerfen werden ihre Stimmen gelöscht.
 - Die Ereignisse `tingbok:ballots/ballot.opened`, `ballot.closed` und `ballot.cancelled` tragen `plugin` und `ref`. Abstimmungen über Anträge tragen stattdessen `protocolId` und `motionId`.

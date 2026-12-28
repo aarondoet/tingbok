@@ -127,6 +127,13 @@ export interface BallotsExports {
 		/** `for`, `against` or `abstain`, or the id of one of the ballot's options. */
 		option: string;
 	}): Promise<VoteOutcome>;
+	/**
+	 * Who chose what in a closed ballot by name, without those who did not vote; undefined for any other ballot. It is up
+	 * to your plugin who may see it.
+	 */
+	votesOf(
+		ballotId: string,
+	): Promise<{ personId: string; option: string }[] | undefined>;
 	/** Signs the blinded papers of a voter in a secret ballot, one for each head. */
 	issue(input: {
 		ballotId: string;

@@ -762,6 +762,17 @@ export default defineServer({
 				engine();
 				return ctx.db.transaction((tx) => voteNamed(tx, input));
 			},
+			votesOf: async (ballotId) => {
+				engine();
+				const [loaded] = await loadBallots(ctx.db, { ballotId });
+				if (loaded?.ballot.mode !== "named") return undefined;
+				if (loaded.ballot.state !== "closed") return undefined;
+				// Closing keeps only the voters who voted.
+				return loaded.voters.map(({ personId, vote }) => ({
+					personId,
+					option: vote!.option,
+				}));
+			},
 			issue: async (input) => {
 				engine();
 				return ctx.db.transaction((tx) => issuePapers(tx, ctx.secrets, input));

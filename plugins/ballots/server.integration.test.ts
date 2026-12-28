@@ -1056,8 +1056,12 @@ describe("the engine for other plugins", () => {
 		// Nobody but the voter learns the vote before the end.
 		expect(await engine().get(ballotId)).toMatchObject({ changeable: true });
 		expect(await engine().get(ballotId)).not.toHaveProperty("result");
+		expect(await engine().votesOf(ballotId)).toBeUndefined();
 		expect(await engine().close(ballotId)).toBe("closed");
 		expect(await vote("for")).toBe("closed");
+		expect(await engine().votesOf(ballotId)).toEqual([
+			{ personId: "P-1", option: "against" },
+		]);
 		const { result } = (await engine().get(ballotId))!;
 		expect(result!.counts).toMatchObject({ for: 0, abstain: 0 });
 		expect(result!.counts["against"]).toBeGreaterThan(0);
@@ -1097,6 +1101,7 @@ describe("the engine for other plugins", () => {
 			counts: { for: 1, against: 1, abstain: 0 },
 		});
 		expect(summary).not.toHaveProperty("publicKey");
+		expect(await engine().votesOf(ballotId)).toBeUndefined();
 	});
 
 	const COLOURS = [
