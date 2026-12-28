@@ -38,7 +38,7 @@
 				"motionsIn": "(protocolId: string) => Promise<MotionInText[]>",
 				"motionsOfType": "(input: { typeId: string; from: string; }) => Promise<{ motionId: string; createdOn: string; }[]>",
 				"recordVote": "(vote: RecordedVote) => Promise<{ found: boolean; }>",
-				"setStatus": "(decision: { protocolId: string; motionId: string; status: \"open\" | \"declined\" | \"accepted\"; rationale?: string | undefined; }) => Promise<{ found: boolean; }>"
+				"setStatus": "(decision: { protocolId: string; motionId: string; status: \"accepted\" | \"declined\" | \"open\"; rationale?: string | undefined; }) => Promise<{ found: boolean; }>"
 			}
 		},
 		"frontmatter": {},

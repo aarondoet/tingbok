@@ -566,6 +566,120 @@ describe("the attendance server entry", () => {
 	});
 });
 
+describe("the people expected at the meetings of a type", () => {
+	/** The entry with the types "board" (group G-1), "team" (G-2) and "open" (none), and the events it emits. */
+	async function withGroups() {
+		const fake = fakeContext();
+		const { ctx } = fake;
+		const emitted: unknown[] = [];
+		ctx.events.define = (() => ({
+			emit: vi.fn(async (_tx: unknown, payload: unknown) => {
+				emitted.push(payload);
+			}),
+		})) as never;
+		ctx.types.readable = vi.fn(async () =>
+			["board", "team", "open"].map((id) => ({ id, name: id, shortName: id })),
+		);
+		const groups: Record<string, string> = { board: "G-1", team: "G-2" };
+		ctx.settings.type = vi.fn(((id: string) => ({
+			get: async () => ({ expectedGroup: groups[id] ?? "" }),
+		})) as never);
+		const exported = (await setup(ctx)) as AttendanceExports;
+		return { ...fake, emitted, exported };
+	}
+
+	it("are exported by name, to those who may read the type", async () => {
+		const { people, exported, ctx } = await withGroups();
+		people.listPeople = vi.fn(async () => [
+			{ personId: "P-1", displayName: "Anna", kind: "member", handle: "anna" },
+		]) as never;
+		await expect(exported.expectedPeople("board")).resolves.toEqual([
+			{ personId: "P-1", displayName: "Anna", kind: "member" },
+		]);
+		await expect(exported.expectedPeople("open")).resolves.toEqual([]);
+		ctx.types.readable = vi.fn(async () => []);
+		await expect(exported.expectedPeople("board")).resolves.toEqual([]);
+	});
+
+	it("are said to have changed for the types whose group changed", async () => {
+		const { handlers, emitted } = await withGroups();
+		for (const point of [
+			"people-group.changed",
+			"people-group.archived",
+			"membership.added",
+			"membership.removed",
+		]) {
+			emitted.length = 0;
+			await handlers[`builtin:people/${point}`]!({ groupId: "G-2" } as never);
+			expect(emitted, point).toEqual([{ typeId: "team" }]);
+		}
+	});
+
+	it("are said to have changed for every type with a group when a person is archived or restored", async () => {
+		const { handlers, emitted } = await withGroups();
+		for (const point of ["person.archived", "person.restored"]) {
+			emitted.length = 0;
+			await handlers[`builtin:people/${point}`]!({ personId: "P-1" } as never);
+			expect(emitted, point).toEqual([{ typeId: "board" }, { typeId: "team" }]);
+		}
+	});
+
+	it("are said to have changed when the type names another group, and for no other setting", async () => {
+		const { handlers, emitted } = await withGroups();
+		const change = {
+			pluginId: "builtin:attendance",
+			scope: "meetingType",
+			scopeId: "open",
+			changed: ["expectedGroup"],
+		};
+		for (const other of [
+			{ ...change, pluginId: "builtin:mail" },
+			{ ...change, scope: "global", scopeId: undefined },
+			{ ...change, changed: ["quorum"] },
+		]) {
+			await handlers["settings.changed"]!(other as never);
+		}
+		expect(emitted).toEqual([]);
+		await handlers["settings.changed"]!(change as never);
+		expect(emitted).toEqual([{ typeId: "open" }]);
+	});
+
+	it("are listed with their answer to the invitation when they have one", async () => {
+		const { ctx, people, actions } = await withGroups();
+		ctx.protocols.get = vi.fn(async () => ({
+			typeId: "board",
+			date: Temporal.PlainDate.from("2026-01-05"),
+		})) as never;
+		people.listPeople = vi.fn(async () =>
+			["P-1", "P-2", "P-3"].map((personId) => ({
+				personId,
+				displayName: personId,
+				kind: "member",
+			})),
+		) as never;
+		ctx.plugins.get = ((id: string) =>
+			id === "builtin:people"
+				? people
+				: {
+						repliesOf: async () => [
+							{ personId: "P-1", reply: "declined" },
+							{ personId: "P-2" },
+						],
+					}) as never;
+		const { expected } = (await actions.listAttendance!.handler(
+			{ protocolId: "p-1" },
+			{ db: {}, actor: USER },
+		)) as { expected: { personId: string; invitation?: string }[] };
+		expect(
+			expected.map(({ personId, invitation }) => [personId, invitation]),
+		).toEqual([
+			["P-1", "declined"],
+			["P-2", "none"],
+			["P-3", undefined],
+		]);
+	});
+});
+
 describe("the types action", () => {
 	it("lists the meeting types the caller may read, behind the statistics permission", async () => {
 		const fake = fakeContext();
@@ -846,6 +960,7 @@ describe("the exports for a caller without rights", () => {
 		await expect(exported.expectedWeight("board")).resolves.toBeUndefined();
 		await expect(exported.quorumOf("board")).resolves.toBeUndefined();
 		await expect(exported.expectedMembers("board")).resolves.toBeUndefined();
+		await expect(exported.expectedPeople("board")).resolves.toEqual([]);
 		expect(ctx.protocols.readTree).not.toHaveBeenCalled();
 	});
 });

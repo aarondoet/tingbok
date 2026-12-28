@@ -12,7 +12,7 @@ Das Plugin **Anwesenheit** hält fest, wer an einer Sitzung teilgenommen hat: Mi
 
 Jedes Protokoll hat in seiner Seitenleiste das Feld **Anwesenheit**, neben dem Text. Es ist allen sichtbar, die die internen Teile des Protokolls lesen dürfen; ändern können es nur Bearbeitende.
 
-- **Erwartete Mitglieder** ist eine Liste zum Abhaken. Aufgeführt werden die Personen der erwarteten Gruppe der Sitzungsart (festgelegt im Abschnitt **Anwesenheit** auf der Seite der Sitzungsart). Anhaken markiert eine Person als anwesend, Abhaken als abwesend.
+- **Erwartete Mitglieder** ist eine Liste zum Abhaken. Aufgeführt werden die Personen der erwarteten Gruppe der Sitzungsart (festgelegt im Abschnitt **Anwesenheit** auf der Seite der Sitzungsart). Anhaken markiert eine Person als anwesend, Abhaken als abwesend. Hat das Plugin **Sitzungen** sie eingeladen, steht ihre Antwort neben dem Namen. Eine Antwort ändert nichts an der Anwesenheit.
 - **Teilnehmende** zeigt alle, die für das Protokoll erfasst sind; Gäste tragen die Kennzeichnung „Gast“. Jede Person hat eine Ankunfts- und eine Abfahrtszeit: Zeiten setzen und „Zeiten speichern“ wählen. Wer nur einen Teil der Sitzung da war, behält diese Zeiten, damit die Anwesenheit zu jeder Uhrzeit stimmt. „Entfernen“ nimmt die Person von der Liste.
 - **Person aus dem Register hinzufügen** übernimmt jedes Mitglied, jeden Gast und jeden Kontakt aus dem Personenregister.
 - **Gäste** fügt einen Gast mit Namen und optionaler Notiz hinzu. Ein Gast, der nicht im Register steht, wird dort angelegt und mit dem Protokoll erfasst.

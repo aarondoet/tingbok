@@ -42,6 +42,14 @@
 	const Picker = usePluginAccess().get("builtin:people")?.PersonPicker;
 	type View = Awaited<ReturnType<typeof actions.listAttendance>>;
 
+	/** The answers to the invitation of a planned meeting, beside the expected members. */
+	const REPLY = {
+		accepted: m.panel_reply_accepted,
+		declined: m.panel_reply_declined,
+		tentative: m.panel_reply_tentative,
+		none: m.panel_reply_none,
+	};
+
 	let view = $state<View | undefined>(undefined);
 	let failed = $state(false);
 	let status = $state("");
@@ -144,6 +152,9 @@
 							</Checkbox>
 							{#if person.kind === "guest"}
 								<Badge>{m.panel_guest()}</Badge>
+							{/if}
+							{#if person.invitation}
+								<Badge>{REPLY[person.invitation]()}</Badge>
 							{/if}
 							<VoteRight vote={person.vote} />
 						</li>

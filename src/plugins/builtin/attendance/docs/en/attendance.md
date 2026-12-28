@@ -12,7 +12,7 @@ The **Attendance** plugin records who attended a meeting: members and guests fro
 
 Every protocol has an **Attendance** panel in its sidebar, beside the text. It is shown to everyone who may read the protocol's internal parts; only editors can change it.
 
-- **Expected members** is a checklist. The people of the meeting type's expected group (set in the **Attendance** section of the meeting type's page) are listed; tick a person to mark them present, untick them to mark them absent.
+- **Expected members** is a checklist. The people of the meeting type's expected group (set in the **Attendance** section of the meeting type's page) are listed; tick a person to mark them present, untick them to mark them absent. When the **Meetings** plugin invited them to the meeting, their answer stands beside the name: *Accepted*, *Declined*, *Maybe* or *No answer yet*. An answer changes nothing in the attendance.
 - **Attendees** lists everybody recorded for the protocol, with a "Guest" label on guests. Each attendee has an arrival and a departure time: set them and choose "Save times". A person who was present only for part of the meeting keeps those times, so the head count at a given time stays right. "Remove" takes the person off the list.
 - **Add a person from the registry** adds any member, guest or contact from the people registry.
 - **Guests** adds a guest by name, with an optional note. A guest who is not in the registry is created there and recorded with the protocol.
