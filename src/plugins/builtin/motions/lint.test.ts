@@ -4,7 +4,7 @@ import {
 	type SyntaxRoot,
 } from "@tingbok/plugin-sdk";
 import { describe, expect, it } from "vitest";
-import { Temporal } from "#lib/time/temporal.ts";
+import { Temporal } from "@tingbok/plugin-sdk/time";
 import { createSyntaxRegistry } from "../../../lib/syntax/registry.ts";
 import { parse } from "../../../lib/syntax/parse.ts";
 import { lintRoot } from "../../../lib/syntax/lint.ts";
