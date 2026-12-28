@@ -6,7 +6,7 @@ audience: admin
 
 # Webhooks
 
-Ein Webhook sendet eine signierte Nachricht an eine Adresse, die du einrichtest, wenn in Tingbok etwas geschieht, etwa wenn ein Protokoll veröffentlicht oder eine Tagesordnung gesperrt wird. Administratoren mit der Berechtigung für Webhooks verwalten sie unter **Webhooks** im Verwaltungsbereich.
+Ein Webhook sendet eine signierte Nachricht an eine Adresse, die du einrichtest, wenn in Tingbok etwas geschieht, etwa wenn ein Protokoll veröffentlicht oder eine Tagesordnung gesperrt wird. Administratoren mit der Berechtigung für Webhooks verwalten sie unter **Webhooks** im Verwaltungsbereich. Für lesbare Nachrichten in den Kanälen eines Chats gibt es das offizielle Plugin **Chat**.
 
 ## Einen Endpunkt hinzufügen
 
