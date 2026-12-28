@@ -121,6 +121,19 @@ describe("setupRegistrations", () => {
 		});
 	});
 
+	it("accepts a setup that asks for a program, which need not be there while the API is read", async () => {
+		const entry: SetupEntry = {
+			actions: {},
+			setup(ctx) {
+				ctx.binaries.path("convert");
+			},
+		};
+		await expect(setupRegistrations(ID, "1.0.0", entry)).resolves.toEqual({
+			actions: {},
+			events: [],
+		});
+	});
+
 	it("lets setup act for somebody else, as it can in the app", async () => {
 		const seen: unknown[] = [];
 		const entry: SetupEntry = {

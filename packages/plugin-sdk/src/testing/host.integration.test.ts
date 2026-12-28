@@ -474,7 +474,6 @@ describe("the testkit's protocol reader", () => {
 				options: {
 					version?: "public" | "internal";
 					blockRef?: string;
-					locale?: string;
 				},
 				actor: ActorRef,
 			) => {
@@ -496,7 +495,11 @@ describe("the testkit's protocol reader", () => {
 			).rejects.toThrow(AccessDenied);
 			expect(await pdf("zz", {}, { kind: "system" })).toBeUndefined();
 			const page = (
-				options: { version?: "public" | "internal"; blockRef?: string },
+				options: {
+					version?: "public" | "internal";
+					blockRef?: string;
+					locale?: string;
+				},
 				actor: ActorRef = { kind: "system" },
 				id = "b",
 			) =>

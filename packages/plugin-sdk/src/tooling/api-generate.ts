@@ -117,6 +117,8 @@ export async function setupRegistrations(
 			satisfies: () => false,
 			extend: () => {},
 		},
+		// Nothing is started while the API is read, and the programs may not have been fetched.
+		binaries: { path: (name: string) => name },
 		localeOf: async () => "en",
 		timeZone: async () => "UTC",
 		languages: () => ["en"],

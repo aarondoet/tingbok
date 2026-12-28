@@ -28,6 +28,7 @@ import {
 	createTestHost,
 	type TestDatabaseConfig,
 	type TestHost,
+	type TestHostOptions,
 	type TestPlugin,
 } from "./host.ts";
 import type {
@@ -53,6 +54,8 @@ export interface ConformanceOptions {
 	 * `databaseFromEnv`), so the checks can be registered before it exists.
 	 */
 	database: () => TestDatabaseConfig | Promise<TestDatabaseConfig>;
+	/** The programs of the plugins, as `createTestHost` takes them: `setup` asks for them. */
+	binaries?: TestHostOptions["binaries"];
 	/** The host's document engine, for the checks that run a text through it (lint suppression, quick fixes, purity). */
 	syntax?: SyntaxHarness;
 }
@@ -134,6 +137,12 @@ const PUBLIC_TYPE = {
 	anonymousRead: true,
 };
 
+/** What every host of the checks is started with. */
+const hostOf = async ({ database, binaries }: ConformanceOptions) => ({
+	database: await database(),
+	...(binaries === undefined ? {} : { binaries }),
+});
+
 /** Runs `fn` on a host of the given plugins and closes it afterwards. */
 async function withHost<T>(
 	options: ConformanceOptions,
@@ -142,7 +151,7 @@ async function withHost<T>(
 ): Promise<T> {
 	const host = await createTestHost({
 		plugins,
-		database: await options.database(),
+		...(await hostOf(options)),
 	});
 	try {
 		return await fn(host);
@@ -580,7 +589,7 @@ async function checkConfidentiality(
 	];
 	const host = await createTestHost({
 		plugins: options.plugins,
-		database: await options.database(),
+		...(await hostOf(options)),
 		types: [PUBLIC_TYPE],
 		protocols,
 	});
@@ -639,6 +648,7 @@ async function checkConfidentiality(
 			actor: { kind: "anonymous" },
 			query: new URLSearchParams({ protocolId }),
 			headers: new Headers(),
+			locale: "en",
 		};
 		const inputs = [
 			undefined,
@@ -674,7 +684,7 @@ async function checkSeoHead(options: ConformanceOptions): Promise<void> {
 	const protocolId = "00000000-0000-4000-8000-000000000c0f";
 	const host = await createTestHost({
 		plugins: options.plugins,
-		database: await options.database(),
+		...(await hostOf(options)),
 		types: [PUBLIC_TYPE],
 		protocols: [
 			{
