@@ -702,6 +702,35 @@ describe("the voting box in another plugin", () => {
 		});
 	});
 
+	it("lets a vote be changed where the ballot allows it", async () => {
+		await forEachPointer(async () => {
+			const votes: string[] = [];
+			const { screen } = await box(
+				{
+					vote: async (option) => {
+						votes.push(option);
+						return { outcome: "counted" };
+					},
+				},
+				{ changeable: true, status: "done", choice: "red" },
+			);
+			await sees(screen, /^Your vote: “Red”\./);
+			await expect
+				.element(button(screen, "Red"))
+				.toHaveAttribute("aria-pressed", "true");
+			await expectNoAxeViolations(screen.container);
+			await button(screen, "Light blue").click();
+			await sees(screen, "You can change your vote until the vote is over.");
+			await button(screen, "Cast this vote").click();
+			await sees(screen, /^Your vote: “Light blue”\./);
+			await expect
+				.element(button(screen, "Red"))
+				.toHaveAttribute("aria-pressed", "false");
+			expect(votes).toEqual(["blue"]);
+			await screen.unmount();
+		});
+	});
+
 	it("says when the ballot does not have the option", async () => {
 		const { screen } = await box({
 			vote: async () => ({ outcome: "invalid" }),

@@ -1,6 +1,6 @@
 /*
  * What other plugins read about a motion's decision (`builtin:meetings` follows an approval motion): the status
- * its published public occurrences add up to, and the protocol where that status was written. Internal occurrences
+ * its published public occurrences add up to, and the protocol where that status was written or recorded. Internal occurrences
  * and those of unpublished protocols are left out, so nothing decided inside an internal part or a draft reaches a
  * public reader through another plugin.
  */
@@ -10,6 +10,10 @@ import { motion } from "./schema.ts";
 import { load } from "./service.ts";
 import type { MotionDecision } from "./types.ts";
 import type { StoredOccurrence } from "./view.ts";
+
+/** The protocol that shows an occurrence: its own, or the one that records a decision made outside. */
+const shownIn = (occurrence: StoredOccurrence) =>
+	occurrence.protocolId ?? occurrence.recordedIn ?? "";
 
 /**
  * The decision of sorted occurrences: the last published public occurrence that changed the status. An occurrence
@@ -25,7 +29,7 @@ export function publicDecisionOf(
 		if (status === undefined || status === decision.status) continue;
 		decision = {
 			status,
-			protocolId: occurrence.protocolId,
+			protocolId: shownIn(occurrence),
 			date: occurrence.startsAt.slice(0, 10),
 		};
 	}
@@ -40,13 +44,13 @@ export async function decisionOf(
 ): Promise<MotionDecision | undefined> {
 	const occurrences = (await load(db, [motionId])).get(motionId)?.occurrences;
 	const readable = new Set<string>();
-	for (const id of new Set(occurrences?.map((found) => found.protocolId))) {
+	for (const id of new Set(occurrences?.map(shownIn))) {
 		if (await canRead(id)) readable.add(id);
 	}
 	return occurrences === undefined || readable.size === 0
 		? undefined
 		: publicDecisionOf(
-				occurrences.filter((found) => readable.has(found.protocolId)),
+				occurrences.filter((found) => readable.has(shownIn(found))),
 			);
 }
 

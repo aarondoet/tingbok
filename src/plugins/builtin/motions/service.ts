@@ -1,10 +1,10 @@
 /*
  * The projection of `builtin:motions`: a protocol's occurrences, references and the motions they add up to,
- * kept in the plugin's own tables. Every change of one protocol is one transaction under one advisory lock, so
+ * kept in the plugin's own tables. A motion decided outside of a protocol counts as one more occurrence. Every change of one protocol is one transaction under one advisory lock, so
  * two instances that reconcile at once never mix their rows, and it reports what changed for the events.
  */
 import type { AgendaEntry, PluginDb } from "@tingbok/plugin-sdk";
-import { asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { MotionStatus } from "./block.ts";
 import { effectiveCategory } from "./category.ts";
 import {
@@ -19,6 +19,7 @@ import {
 	motionAppearance,
 	motionIssued,
 	motionOccurrence,
+	motionOutside,
 	motionProtocol,
 } from "./schema.ts";
 import { comparePlaces, type StoredOccurrence } from "./view.ts";
@@ -37,7 +38,7 @@ export interface AppearanceEntry extends AppearanceRow {
 /** Everything stored about one motion. */
 export interface Stored {
 	motion: MotionRow;
-	/** With whether their protocol is unpublished, as `draft`. */
+	/** With whether their protocol, or the one that records them, is unpublished, as `draft`. */
 	occurrences: (StoredOccurrence & { draft: boolean })[];
 	appearances: AppearanceEntry[];
 }
@@ -75,7 +76,7 @@ async function lock(tx: PluginDb): Promise<void> {
 /** The next motion ID, recorded so that the lint knows it before the projection holds it. */
 export async function issueId(
 	db: PluginDb,
-	protocolId: string,
+	protocolId: string | null,
 ): Promise<string> {
 	// raw-sql: `nextval` of the plugin's own sequence; the query builder has no sequence call.
 	const rows = (await db.execute(
@@ -99,8 +100,19 @@ export async function knownIds(db: PluginDb): Promise<string[]> {
 	return [...new Set([...issued, ...motions].map((row) => row.id))];
 }
 
-/** The values an occurrence row writes. */
-function valuesOf(row: typeof motionOccurrence.$inferSelect): MotionValues {
+/** The values an occurrence row, or a motion decided outside, writes. */
+function valuesOf(
+	row: Pick<
+		typeof motionOccurrence.$inferSelect,
+		| "status"
+		| "rationale"
+		| "votes"
+		| "category"
+		| "proposers"
+		| "tags"
+		| "body"
+	>,
+): MotionValues {
 	const entries = Object.entries({
 		status: row.status,
 		rationale: row.rationale,
@@ -113,7 +125,10 @@ function valuesOf(row: typeof motionOccurrence.$inferSelect): MotionValues {
 	return Object.fromEntries(entries) as MotionValues;
 }
 
-/** The occurrences of the named motions with the facts of their protocols, unsorted. */
+/**
+ * The occurrences of the named motions with the facts of their protocols, and their decisions outside of one,
+ * unsorted. A decision outside is an internal draft until the protocol that records it is published.
+ */
 async function occurrenceRows(
 	db: PluginDb,
 	ids: readonly string[],
@@ -126,16 +141,37 @@ async function occurrenceRows(
 			eq(motionProtocol.protocolId, motionOccurrence.protocolId),
 		)
 		.where(inArray(motionOccurrence.motionId, [...ids]));
-	return rows.map(({ motion_occurrence: row, motion_protocol: protocol }) => ({
-		motionId: row.motionId,
-		protocolId: row.protocolId,
-		position: row.position,
-		access: row.access,
-		startsAt: protocol.startsAt,
-		typeId: protocol.typeId,
-		draft: protocol.draft,
-		values: valuesOf(row),
-	}));
+	const outside = await db
+		.select({ row: motionOutside, draft: motionProtocol.draft })
+		.from(motionOutside)
+		.leftJoin(
+			motionProtocol,
+			eq(motionProtocol.protocolId, motionOutside.recordedIn),
+		)
+		.where(inArray(motionOutside.motionId, [...ids]));
+	return [
+		...rows.map(({ motion_occurrence: row, motion_protocol: protocol }) => ({
+			motionId: row.motionId,
+			protocolId: row.protocolId,
+			position: row.position,
+			access: row.access,
+			startsAt: protocol.startsAt,
+			typeId: protocol.typeId,
+			draft: protocol.draft,
+			values: valuesOf(row),
+		})),
+		...outside.map(({ row, draft }) => ({
+			motionId: row.motionId,
+			protocolId: null,
+			position: 0,
+			access: draft === false ? "public" : "internal",
+			startsAt: row.decidedAt,
+			typeId: row.typeId,
+			draft: draft !== false,
+			recordedIn: row.recordedIn,
+			values: valuesOf(row),
+		})),
+	];
 }
 
 /** The motions with the given IDs and everything about them; all motions without IDs. */
@@ -187,13 +223,17 @@ export async function load(
 	return result;
 }
 
-/** The IDs of the motions a protocol holds or references. */
+/** The IDs of the motions a protocol holds, references or records. */
 async function idsOf(tx: PluginDb, protocolId: string): Promise<string[]> {
 	const rows = await tx
 		.select({ id: motionAppearance.motionId })
 		.from(motionAppearance)
 		.where(eq(motionAppearance.protocolId, protocolId));
-	return rows.map((row) => row.id);
+	const recorded = await tx
+		.select({ id: motionOutside.motionId })
+		.from(motionOutside)
+		.where(eq(motionOutside.recordedIn, protocolId));
+	return [...rows, ...recorded].map((row) => row.id);
 }
 
 /**
@@ -223,8 +263,13 @@ async function recompute(
 		votes: state.votes ?? null,
 		category: state.category ?? null,
 		effectiveCategory:
-			effectiveCategory(state.category, await defaultCategoryOf(latest.typeId))
-				?.key ?? null,
+			effectiveCategory(
+				state.category,
+				// The default is that of the votes in meetings.
+				latest.protocolId === null
+					? undefined
+					: await defaultCategoryOf(latest.typeId),
+			)?.key ?? null,
 		categoryTypeId: latest.typeId,
 		proposers: state.proposers,
 		tags: state.tags,
@@ -342,6 +387,93 @@ export async function reconcile(
 	);
 }
 
+/** A motion that was decided outside of a protocol, as it is stored. */
+export type OutsideRow = Omit<
+	typeof motionOutside.$inferInsert,
+	"motionId" | "recordedIn"
+>;
+
+/** Creates a motion that was decided outside of a protocol. The same key again gives the same motion, unchanged. */
+export async function createOutside(
+	projection: Projection,
+	row: OutsideRow,
+): Promise<string> {
+	let motionId = "";
+	await project(
+		projection,
+		async (tx) => {
+			const [known] = await tx
+				.select({ motionId: motionOutside.motionId })
+				.from(motionOutside)
+				.where(
+					and(
+						eq(motionOutside.pluginId, row.pluginId),
+						eq(motionOutside.key, row.key),
+					),
+				);
+			motionId = known?.motionId ?? (await issueId(tx, null));
+			return [motionId];
+		},
+		async (tx) => {
+			await tx
+				.insert(motionOutside)
+				.values({ ...row, motionId })
+				.onConflictDoNothing({ target: motionOutside.motionId });
+		},
+	);
+	return motionId;
+}
+
+/** Removes decisions made outside of a protocol: a motion that stands in no protocol is gone then. Answers which. */
+export async function removeOutside(
+	projection: Projection,
+	motionIds: readonly string[],
+): Promise<string[]> {
+	let removed: string[] = [];
+	await project(
+		projection,
+		async () => motionIds,
+		async (tx) => {
+			const rows = await tx
+				.delete(motionOutside)
+				.where(inArray(motionOutside.motionId, [...motionIds]))
+				.returning({ motionId: motionOutside.motionId });
+			removed = rows.map((row) => row.motionId);
+		},
+	);
+	return removed;
+}
+
+/** Names the protocol that records a motion decided outside, or none. False when the plugin made no such motion. */
+export async function recordOutside(
+	projection: Projection,
+	{
+		pluginId,
+		motionId,
+		protocolId,
+	}: { pluginId: string; motionId: string; protocolId: string | null },
+): Promise<boolean> {
+	let found = false;
+	await project(
+		projection,
+		async () => [motionId],
+		async (tx) => {
+			const rows = await tx
+				.update(motionOutside)
+				.set({ recordedIn: protocolId })
+				.where(
+					and(
+						eq(motionOutside.motionId, motionId),
+						eq(motionOutside.pluginId, pluginId),
+					),
+				)
+				.returning({ motionId: motionOutside.motionId });
+			found = rows.length > 0;
+		},
+	);
+	return found;
+}
+
 /** Removes a protocol from the projection, as a compile of an empty text does, and forgets the protocol. */
 export async function removeProtocol(
 	projection: Projection,
@@ -357,6 +489,10 @@ export async function removeProtocol(
 			await tx
 				.delete(motionAppearance)
 				.where(eq(motionAppearance.protocolId, protocolId));
+			await tx
+				.update(motionOutside)
+				.set({ recordedIn: null })
+				.where(eq(motionOutside.recordedIn, protocolId));
 			await tx
 				.delete(motionProtocol)
 				.where(eq(motionProtocol.protocolId, protocolId));

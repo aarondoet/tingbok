@@ -59,6 +59,8 @@ export const ballot = pluginSchema.table(
 			.$type<"open" | "closed" | "cancelled">()
 			.notNull()
 			.default("open"),
+		/** A voter may replace their vote until the ballot closes. Only in a named ballot of another plugin. */
+		changeable: boolean("changeable").notNull().default(false),
 		/** The category of the motion counts vote weights. */
 		weighted: boolean("weighted").notNull().default(false),
 		/** The wall-clock time of the vote on the day of the meeting, `HH:mm`. */
@@ -102,6 +104,10 @@ export const ballot = pluginSchema.table(
 		check(
 			"ballot_options",
 			sql`(${table.options} IS NULL) = (${table.optionCounts} IS NULL) AND (${table.options} IS NULL OR ${table.subjectRef} IS NOT NULL)`, // raw-sql: as above.
+		),
+		check(
+			"ballot_changeable",
+			sql`NOT ${table.changeable} OR (${table.mode} = 'named' AND ${table.subjectRef} IS NOT NULL)`, // raw-sql: as above.
 		),
 		check(
 			"ballot_mode",

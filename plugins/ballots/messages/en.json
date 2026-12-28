@@ -92,6 +92,7 @@
 	},
 	"confirm_vote_button": "Cast this vote",
 	"confirm_vote_text": "Your vote is final. You cannot change it afterwards.",
+	"confirm_vote_changeable": "You can change your vote until the vote is over.",
 	"paper_of": "Vote {$number :integer} of {$count :integer}: you also vote for the people you represent, each vote on its own.",
 	"vote_for_others": "Your vote counts {$heads :integer} times: for you and the people you represent.",
 	"vote_prompt": "How do you vote?",
@@ -101,6 +102,10 @@
 	},
 	"secret_note": "This vote is secret. It is sent without your name, and only this browser can cast it. Do not clear its data until you have voted.",
 	"voted": "Your vote has been cast.",
+	"voted_changeable": {
+		"message": "Your vote: “{$option}”. You can change it until the vote is over.",
+		"description": "option is For, Against or Abstain, or an option of another plugin."
+	},
 	"collecting": "Preparing your ballot paper…",
 	"papers_elsewhere": "Your ballot paper for this vote is in another browser or on another device. You can only vote there.",
 	"papers_failed": "Your ballot paper could not be prepared.",

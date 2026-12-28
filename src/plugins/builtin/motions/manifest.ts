@@ -53,7 +53,7 @@ export const typeSettings = v.object({
 
 export default definePlugin({
 	id: "builtin:motions",
-	version: "0.10.0",
+	version: "0.11.0",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,

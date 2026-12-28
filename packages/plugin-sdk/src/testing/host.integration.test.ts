@@ -338,11 +338,27 @@ describe("the testkit's protocol reader", () => {
 					},
 				},
 				{ id: "t2", name: "Open" },
+				{ id: "t3", name: "Closed", internalReaders: ["u-in"] },
 			],
 		});
 		try {
 			const ctx = captured!;
-			const listed = await ctx.types.readable();
+			// Only its internal readers, and the system, are listed the type that names some.
+			const closed = async (
+				actor: Parameters<typeof host.as>[0],
+				level?: "public",
+			) =>
+				(
+					await host.as(actor, () =>
+						ctx.types.readable(level === undefined ? {} : { level }),
+					)
+				).some((type) => type.id === "t3");
+			expect(await closed({ kind: "system" })).toBe(true);
+			expect(await closed({ kind: "user", id: "u-in" })).toBe(true);
+			expect(await closed({ kind: "user", id: "u-out" })).toBe(false);
+			expect(await closed({ kind: "anonymous" })).toBe(false);
+			expect(await closed({ kind: "anonymous" }, "public")).toBe(true);
+			const listed = (await ctx.types.readable()).slice(0, 2);
 			expect(listed).toEqual([
 				expect.objectContaining({
 					id: "t1",

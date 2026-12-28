@@ -1,7 +1,7 @@
 <!--
-	Where a voter votes on their own device. In a secret ballot the device first collects the voter's papers, as soon
+	Where a voter votes on their own device. A vote by name can be replaced where the ballot allows it. In a secret ballot the device first collects the voter's papers, as soon
 	as the ballot is shown and not only when the vote is sent, so that the two do not follow each other. Each vote is
-	asked about once more, because it is final. Other plugins show it as well (`VoteBox` of the client exports).
+	asked about once more, because in most ballots it is final. Other plugins show it as well (`VoteBox` of the client exports).
 -->
 <script lang="ts">
 	import {
@@ -33,6 +33,12 @@
 		ballot.options ?? OPTIONS.map((id) => ({ id, label: optionLabel(id) })),
 	);
 	const isSecret = $derived(ballot.mode === "secret");
+	const isChangeable = $derived(ballot.changeable === true);
+	/** The last vote from here, until the ballot that is handed in knows it. */
+	let sent = $state<string>();
+	const choice = $derived(
+		options.find(({ id }) => id === (sent ?? ballot.choice)),
+	);
 	let papers = $state.raw<Paper[]>([]);
 	let problem = $state<
 		"elsewhere" | "papers" | "vote" | "closed" | "invalid"
@@ -45,7 +51,9 @@
 			? papers.length > 0 && ready.length === 0
 			: ballot.status === "done",
 	);
-	const canVote = $derived(isSecret ? ready.length > 0 : !isDone);
+	const canVote = $derived(
+		isSecret ? ready.length > 0 : isChangeable || !isDone,
+	);
 
 	/** Keeps the papers on this device before anything is sent or shown. */
 	function keep(next: Paper[]) {
@@ -122,7 +130,7 @@
 			if (outcome === "invalid") problem = "invalid";
 			else if (outcome !== "counted" && outcome !== "already") {
 				problem = "closed";
-			}
+			} else if (isChangeable) sent = option.id;
 			await onvoted?.();
 		} catch {
 			problem = "vote";
@@ -146,7 +154,7 @@
 		onconfirm={confirm}
 		onabort={abort}
 	>
-		{m.confirm_vote_text()}
+		{isChangeable ? m.confirm_vote_changeable() : m.confirm_vote_text()}
 	</ConfirmDialog>
 {/snippet}
 
@@ -174,6 +182,7 @@
 					type="button"
 					color="secondary"
 					class="min-h-14 min-w-28 text-base"
+					aria-pressed={isChangeable ? option === choice : undefined}
 					disabled={busy}
 					onclick={() => choose(option)}
 				>
@@ -186,7 +195,9 @@
 		{/if}
 	{/if}
 	<div role="status">
-		{#if isDone}
+		{#if isChangeable && choice !== undefined}
+			<P>{m.voted_changeable({ option: choice.label })}</P>
+		{:else if isDone}
 			<P>{m.voted()}</P>
 		{:else if isSecret && busy && !canVote}
 			<P>{m.collecting()}</P>

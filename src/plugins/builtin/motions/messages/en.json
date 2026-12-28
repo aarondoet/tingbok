@@ -60,6 +60,9 @@
 	"draft": "Draft",
 	"back_to_list": "All motions",
 	"detail_missing": "There is no such motion, or you may not see it.",
+	"outside": "Decided without a meeting",
+	"outside_decided": "Decided without a meeting on {$date}.",
+	"outside_recorded": "Recorded in {$title}, {$date}",
 	"places_title": "Appearances",
 	"place_occurrence": "Motion",
 	"place_reference": "Reference",
@@ -151,6 +154,7 @@
 	"casting_label": "Chair's casting vote",
 	"casting_none": "None",
 	"dataset_motions": "Motions",
+	"dataset_outside": "Motions decided without a meeting",
 	"export_motion": {
 		"message": "Motion {$id} of {$date :date}",
 		"description": "A heading in the summary of a person export"

@@ -33,6 +33,8 @@ export interface BallotSummary {
 	ballotId: string;
 	state: "open" | "closed" | "cancelled";
 	mode: Mode;
+	/** Voters may replace their vote until the ballot closes. */
+	changeable?: boolean;
 	/** The options the ballot was opened with; absent for `for`, `against` and `abstain`. */
 	options?: readonly BallotOption[];
 	/** The heads and the weight of everyone who may vote. */
@@ -49,7 +51,10 @@ export interface BallotSummary {
 	result?: { counts: Votes; weights?: Votes };
 }
 
-/** An open ballot as one of its voters sees it: what `VoteBox` shows. It holds nothing that others may not see. */
+/**
+ * An open ballot as one of its voters sees it: what `VoteBox` shows. `choice` is for that person alone; the rest holds
+ * nothing that others may not see.
+ */
 export interface VoterBallot {
 	ballotId: string;
 	mode: "named" | "secret";
@@ -60,6 +65,10 @@ export interface VoterBallot {
 	heads: number;
 	/** `done`: voted, or collected the papers of a secret ballot. */
 	status: "open" | "done";
+	/** The person may replace their vote until the ballot closes. */
+	changeable?: boolean;
+	/** The id of the option the person chose so far; only where the vote can be changed. */
+	choice?: string;
 	/** What the browser blinds the papers of a secret ballot for. */
 	publicKey?: string;
 }
@@ -97,6 +106,8 @@ export interface BallotsExports {
 		/** 2 to 100 options, in their order. Without them people vote for, against or abstain. */
 		options?: readonly BallotOption[];
 		mode: "named" | "secret";
+		/** Voters may replace their vote until the ballot closes. Only with `named`; it throws with `secret`. */
+		changeable?: boolean;
 		voters: readonly Voter[];
 		/** When the ballot closes by itself. Without it somebody has to close it. */
 		closesAt?: Temporal.Instant;
@@ -109,13 +120,20 @@ export interface BallotsExports {
 		ballotId: string;
 		personId: string;
 	}): Promise<VoterBallot | undefined>;
-	/** A voter's own vote in a named ballot; it is final. */
+	/** A voter's own vote in a named ballot. It is final, unless the ballot was opened as `changeable`. */
 	vote(input: {
 		ballotId: string;
 		personId: string;
 		/** `for`, `against` or `abstain`, or the id of one of the ballot's options. */
 		option: string;
 	}): Promise<VoteOutcome>;
+	/**
+	 * Who chose what in a closed ballot by name, without those who did not vote; undefined for any other ballot. It is up
+	 * to your plugin who may see it.
+	 */
+	votesOf(
+		ballotId: string,
+	): Promise<{ personId: string; option: string }[] | undefined>;
 	/** Signs the blinded papers of a voter in a secret ballot, one for each head. */
 	issue(input: {
 		ballotId: string;

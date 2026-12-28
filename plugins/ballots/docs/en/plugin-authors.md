@@ -33,6 +33,7 @@ const opened = await ctx.asSystem(() =>
 - `options` are 2 to 100, each with an id and a label. An id has letters, digits, `-` and `_`, at most 64, and begins with a letter or digit. The label is shown as you give it, in one language. Without `options` people vote for, against or abstain, in their own language.
 - Everybody chooses one option for each of their `heads`. Somebody who votes for two others as well has three.
 - `mode` is `named` or `secret`. The weights are added up only in a named vote: in a secret one, a weight that only one person has would name them.
+- With `changeable: true` voters may change their vote until the vote is over. This works by name only: in a secret vote nobody can find the earlier vote, so `open` throws.
 - With `closesAt` the vote closes by itself.
 
 Nothing is decided for you: which option wins, and what a tie means, is up to your plugin. The rules of the vote categories apply only to motions in a protocol.
@@ -67,7 +68,7 @@ const own = await ctx.asSystem(() => ballots.forVoter({ ballotId, personId: pers
 {/if}
 ```
 
-- Your action behind `vote` calls `vote`, for a named vote. The first vote counts and is final.
+- Your action behind `vote` calls `vote`, for a named vote. The first vote counts and is final, unless the vote is `changeable`: then the last one counts, and `forVoter` gives the current one as `choice`.
 - Your action behind `collect` calls `issue`, for a secret vote. It signs ballot papers without seeing them.
 - The votes of a secret vote do not go through your plugin: the box sends them itself, without the session. Do not try to record them, and do not log or count the calls of `collect` with a time. That could show who voted when.
 - Call `forgetPapers(ballotId)` in the browser when a secret vote is over.
@@ -77,6 +78,7 @@ const own = await ctx.asSystem(() => ballots.forVoter({ ballotId, personId: pers
 ## Reading the result
 
 - `get(ballotId)` tells the state, the turnout and, once the vote is closed, the `result`: `counts` with the heads for each option id, and in a named vote also `weights`. Nobody gets an interim result.
+- `votesOf(ballotId)` tells who chose what in a closed vote by name. Your plugin decides who may see that.
 - `find(ref)` lists all votes of your plugin on a subject, the newest first.
 - `close(ballotId)` and `cancel(ballotId)` end a vote. Cancelling deletes its votes.
 - The events `tingbok:ballots/ballot.opened`, `ballot.closed` and `ballot.cancelled` carry `plugin` and `ref`. Votes on motions carry `protocolId` and `motionId` instead.

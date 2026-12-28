@@ -33,6 +33,7 @@ const opened = await ctx.asSystem(() =>
 - `options` sind 2 bis 100, jede mit einer Id und einer Bezeichnung. Eine Id hat Buchstaben, Ziffern, `-` und `_`, höchstens 64, und beginnt mit einem Buchstaben oder einer Ziffer. Die Bezeichnung wird so angezeigt, wie du sie angibst, in einer Sprache. Ohne `options` stimmen die Leute mit Ja, Nein oder Enthaltung, in ihrer eigenen Sprache.
 - Jeder wählt eine Option für jede seiner Stimmen (`heads`). Wer für zwei andere mit abstimmt, hat drei.
 - `mode` ist `named` oder `secret`. Die Gewichte werden nur in einer namentlichen Abstimmung zusammengezählt: In einer geheimen würde ein Gewicht, das nur eine Person hat, sie verraten.
+- Mit `changeable: true` dürfen alle ihre Stimme bis zum Ende der Abstimmung ändern. Das geht nur namentlich: In einer geheimen Abstimmung kann niemand die frühere Stimme finden, deshalb wirft `open` dort einen Fehler.
 - Mit `closesAt` schließt die Abstimmung von selbst.
 
 Dir wird nichts abgenommen: Welche Option gewinnt und was ein Gleichstand bedeutet, entscheidet dein Plugin. Die Regeln der Abstimmungskategorien gelten nur für Anträge in einem Protokoll.
@@ -67,7 +68,7 @@ const own = await ctx.asSystem(() => ballots.forVoter({ ballotId, personId: pers
 {/if}
 ```
 
-- Deine Aktion hinter `vote` ruft `vote` auf, für eine namentliche Abstimmung. Die erste Stimme zählt und ist endgültig.
+- Deine Aktion hinter `vote` ruft `vote` auf, für eine namentliche Abstimmung. Die erste Stimme zählt und ist endgültig, außer die Abstimmung ist `changeable`: Dann zählt die letzte, und `forVoter` nennt die aktuelle als `choice`.
 - Deine Aktion hinter `collect` ruft `issue` auf, für eine geheime Abstimmung. Das unterschreibt Stimmzettel, ohne sie zu sehen.
 - Die Stimmen einer geheimen Abstimmung laufen nicht über dein Plugin: Die Box schickt sie selbst, ohne die Sitzung des Kontos. Versuche nicht, sie aufzuzeichnen, und protokolliere oder zähle die Aufrufe von `collect` nicht mit einer Zeit. Das könnte zeigen, wer wann abgestimmt hat.
 - Rufe im Browser `forgetPapers(ballotId)` auf, wenn eine geheime Abstimmung vorbei ist.
@@ -77,6 +78,7 @@ const own = await ctx.asSystem(() => ballots.forVoter({ ballotId, personId: pers
 ## Das Ergebnis lesen
 
 - `get(ballotId)` nennt den Stand, die Beteiligung und nach dem Ende das `result`: `counts` mit den Stimmen je Options-Id und in einer namentlichen Abstimmung auch `weights`. Ein Zwischenergebnis bekommt niemand.
+- `votesOf(ballotId)` sagt, wer in einer beendeten namentlichen Abstimmung was gewählt hat. Dein Plugin entscheidet, wer das sehen darf.
 - `find(ref)` listet alle Abstimmungen deines Plugins zu einem Gegenstand, die neueste zuerst.
 - `close(ballotId)` und `cancel(ballotId)` beenden eine Abstimmung. Beim Verwerfen werden ihre Stimmen gelöscht.
 - Die Ereignisse `tingbok:ballots/ballot.opened`, `ballot.closed` und `ballot.cancelled` tragen `plugin` und `ref`. Abstimmungen über Anträge tragen stattdessen `protocolId` und `motionId`.

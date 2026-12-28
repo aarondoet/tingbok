@@ -37,6 +37,7 @@ it("holds one open ballot for each subject", () => {
 	expect(shape.checks).toEqual([
 		"ballot_subject",
 		"ballot_options",
+		"ballot_changeable",
 		"ballot_mode",
 		"ballot_state",
 		"ballot_key",

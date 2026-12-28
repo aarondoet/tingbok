@@ -67,6 +67,8 @@ export interface NewBallot {
 	/** The options of another plugin's ballot; `for`, `against` and `abstain` without them. */
 	options?: readonly BallotOption[] | undefined;
 	mode: Mode;
+	/** A voter may replace their vote until the ballot closes. Refused in a secret ballot. */
+	changeable?: boolean | undefined;
 	voters: readonly Voter[];
 	weighted?: boolean;
 	voteTime?: string | undefined;
@@ -82,6 +84,10 @@ export async function openBallot(
 	input: NewBallot,
 ): Promise<string | undefined> {
 	if (input.options !== undefined) checkOptions(input.options);
+	if (input.changeable === true && input.mode !== "named") {
+		// Nobody can find the earlier vote of a person there.
+		throw new Error("Only a vote by name can be changed");
+	}
 	const id = randomUUID();
 	const keys = input.mode === "secret" ? await createKeys() : undefined;
 	const total = (of: "heads" | "weight") =>
@@ -110,6 +116,7 @@ export async function openBallot(
 					}),
 			question: input.question,
 			mode: input.mode,
+			changeable: input.changeable ?? false,
 			weighted: input.weighted ?? false,
 			voteTime: input.voteTime ?? null,
 			openedAt: input.now,
@@ -170,13 +177,13 @@ async function voterOf(tx: PluginDb, ballotId: string, personId: string) {
 }
 
 /**
- * `counted` is the first vote; `already` is another one, which changes nothing; `invalid` names no option of the
- * ballot.
+ * `counted` is the first vote, or one that replaces it where the ballot allows that; `already` is another one, which
+ * changes nothing; `invalid` names no option of the ballot.
  */
 export type VoteOutcome =
 	"counted" | "already" | "closed" | "not-a-voter" | "invalid";
 
-/** A voter's own vote in a named ballot. It is final. */
+/** A voter's own vote in a named ballot. It is final, unless the ballot lets voters change it. */
 export async function voteNamed(
 	tx: PluginDb,
 	{
@@ -191,11 +198,17 @@ export async function voteNamed(
 	if ((await voterOf(tx, ballotId, personId)) === undefined) {
 		return "not-a-voter";
 	}
-	const written = await tx
+	const own = tx
 		.insert(namedVote)
-		.values({ ballotId, personId, option, byEditor: false })
-		.onConflictDoNothing()
-		.returning({ personId: namedVote.personId });
+		.values({ ballotId, personId, option, byEditor: false });
+	const written = await (
+		found.changeable
+			? own.onConflictDoUpdate({
+					target: [namedVote.ballotId, namedVote.personId],
+					set: { option },
+				})
+			: own.onConflictDoNothing()
+	).returning({ personId: namedVote.personId });
 	return written.length === 0 ? "already" : "counted";
 }
 

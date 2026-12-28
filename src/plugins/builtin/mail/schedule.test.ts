@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Temporal } from "#lib/time/temporal.ts";
+import { Temporal } from "@tingbok/plugin-sdk/time";
 import { nextPurgeDay, purgeSlot } from "./service.ts";
 
 describe("the daily purge's schedule", () => {

@@ -12,7 +12,7 @@ import { useLocale } from "../../../../tests/helpers/i18n.ts";
 import { plugins as bundled } from "../../../../plugins.config.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import { coreDatasets } from "../../../lib/server/export/core-datasets.ts";
-import { Temporal } from "#lib/time/temporal.ts";
+import { Temporal } from "@tingbok/plugin-sdk/time";
 import { EXEMPT } from "./decisions.ts";
 
 /*

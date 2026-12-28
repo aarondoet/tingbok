@@ -1,0 +1,937 @@
+{
+	"type": "base",
+	"version": "10",
+	"dialect": "postgres",
+	"id": "afea7cd3-8a79-40a3-9672-f527459ea7e7",
+	"prevIds": ["00000000-0000-0000-0000-000000000000"],
+	"footprints": [
+		{
+			"statementType": "create_schema",
+			"statementTarget": ["schema", "plugin_tingbok_circulation"],
+			"writes": [
+				"s|sch|plugin_tingbok_circulation",
+				"n|sch|plugin_tingbok_circulation",
+				"e|sch|plugin_tingbok_circulation"
+			]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_tingbok_circulation", "file"],
+			"writes": [
+				"s|tbl|plugin_tingbok_circulation.file",
+				"n|tbl|plugin_tingbok_circulation.file",
+				"e|tbl|plugin_tingbok_circulation.file",
+				"n|rel|plugin_tingbok_circulation.file",
+				"n|type|plugin_tingbok_circulation.file",
+				"n|rel|plugin_tingbok_circulation.file_pkey"
+			],
+			"reads": ["n|sch|plugin_tingbok_circulation"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_tingbok_circulation", "kind"],
+			"writes": [
+				"s|tbl|plugin_tingbok_circulation.kind",
+				"n|tbl|plugin_tingbok_circulation.kind",
+				"e|tbl|plugin_tingbok_circulation.kind",
+				"n|rel|plugin_tingbok_circulation.kind",
+				"n|type|plugin_tingbok_circulation.kind",
+				"n|rel|plugin_tingbok_circulation.kind_pkey"
+			],
+			"reads": ["n|sch|plugin_tingbok_circulation"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_tingbok_circulation", "participant"],
+			"writes": [
+				"s|tbl|plugin_tingbok_circulation.participant",
+				"n|tbl|plugin_tingbok_circulation.participant",
+				"e|tbl|plugin_tingbok_circulation.participant",
+				"n|rel|plugin_tingbok_circulation.participant",
+				"n|type|plugin_tingbok_circulation.participant",
+				"n|rel|plugin_tingbok_circulation.participant_pkey",
+				"n|rel|plugin_tingbok_circulation.participant_once",
+				"n|rel|plugin_tingbok_circulation.participant_token_hash_key"
+			],
+			"reads": ["n|sch|plugin_tingbok_circulation"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_tingbok_circulation", "resolution"],
+			"writes": [
+				"s|tbl|plugin_tingbok_circulation.resolution",
+				"n|tbl|plugin_tingbok_circulation.resolution",
+				"e|tbl|plugin_tingbok_circulation.resolution",
+				"n|rel|plugin_tingbok_circulation.resolution",
+				"n|type|plugin_tingbok_circulation.resolution",
+				"n|rel|plugin_tingbok_circulation.resolution_pkey",
+				"n|rel|plugin_tingbok_circulation.resolution_number_key"
+			],
+			"reads": ["n|sch|plugin_tingbok_circulation"]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_tingbok_circulation",
+				"file",
+				"file_resolution"
+			],
+			"writes": [
+				"s|idx|plugin_tingbok_circulation.file_resolution",
+				"n|idx|plugin_tingbok_circulation.file_resolution",
+				"e|idx|plugin_tingbok_circulation.file_resolution",
+				"n|rel|plugin_tingbok_circulation.file_resolution"
+			],
+			"reads": [
+				"n|tbl|plugin_tingbok_circulation.file",
+				"n|sch|plugin_tingbok_circulation",
+				"n|col|plugin_tingbok_circulation.file.resolution_id"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_tingbok_circulation",
+				"kind",
+				"kind_type"
+			],
+			"writes": [
+				"s|idx|plugin_tingbok_circulation.kind_type",
+				"n|idx|plugin_tingbok_circulation.kind_type",
+				"e|idx|plugin_tingbok_circulation.kind_type",
+				"n|rel|plugin_tingbok_circulation.kind_type"
+			],
+			"reads": [
+				"n|tbl|plugin_tingbok_circulation.kind",
+				"n|sch|plugin_tingbok_circulation",
+				"n|col|plugin_tingbok_circulation.kind.type_id"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_tingbok_circulation",
+				"participant",
+				"participant_current"
+			],
+			"writes": [
+				"s|idx|plugin_tingbok_circulation.participant_current",
+				"n|idx|plugin_tingbok_circulation.participant_current",
+				"e|idx|plugin_tingbok_circulation.participant_current",
+				"n|rel|plugin_tingbok_circulation.participant_current"
+			],
+			"reads": [
+				"n|tbl|plugin_tingbok_circulation.participant",
+				"n|sch|plugin_tingbok_circulation",
+				"n|col|plugin_tingbok_circulation.participant.current_id"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_tingbok_circulation",
+				"resolution",
+				"resolution_type"
+			],
+			"writes": [
+				"s|idx|plugin_tingbok_circulation.resolution_type",
+				"n|idx|plugin_tingbok_circulation.resolution_type",
+				"e|idx|plugin_tingbok_circulation.resolution_type",
+				"n|rel|plugin_tingbok_circulation.resolution_type"
+			],
+			"reads": [
+				"n|tbl|plugin_tingbok_circulation.resolution",
+				"n|sch|plugin_tingbok_circulation",
+				"n|col|plugin_tingbok_circulation.resolution.type_id",
+				"n|col|plugin_tingbok_circulation.resolution.state"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_tingbok_circulation",
+				"resolution",
+				"resolution_recorded"
+			],
+			"writes": [
+				"s|idx|plugin_tingbok_circulation.resolution_recorded",
+				"n|idx|plugin_tingbok_circulation.resolution_recorded",
+				"e|idx|plugin_tingbok_circulation.resolution_recorded",
+				"n|rel|plugin_tingbok_circulation.resolution_recorded"
+			],
+			"reads": [
+				"n|tbl|plugin_tingbok_circulation.resolution",
+				"n|sch|plugin_tingbok_circulation",
+				"n|col|plugin_tingbok_circulation.resolution.recorded_in"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "plugin_tingbok_circulation", "file"],
+			"writes": [
+				"s|fk|plugin_tingbok_circulation.file.file_resolution_id_resolution_id_fkey",
+				"n|fk|plugin_tingbok_circulation.file.file_resolution_id_resolution_id_fkey",
+				"e|fk|plugin_tingbok_circulation.file.file_resolution_id_resolution_id_fkey",
+				"n|con|plugin_tingbok_circulation.file.file_resolution_id_resolution_id_fkey"
+			],
+			"reads": [
+				"n|tbl|plugin_tingbok_circulation.file",
+				"n|sch|plugin_tingbok_circulation",
+				"n|tbl|plugin_tingbok_circulation.resolution",
+				"n|sch|plugin_tingbok_circulation",
+				"n|col|plugin_tingbok_circulation.file.resolution_id",
+				"n|col|plugin_tingbok_circulation.resolution.id",
+				"e|uniqueness|plugin_tingbok_circulation.resolution.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "plugin_tingbok_circulation", "participant"],
+			"writes": [
+				"s|fk|plugin_tingbok_circulation.participant.participant_resolution_id_resolution_id_fkey",
+				"n|fk|plugin_tingbok_circulation.participant.participant_resolution_id_resolution_id_fkey",
+				"e|fk|plugin_tingbok_circulation.participant.participant_resolution_id_resolution_id_fkey",
+				"n|con|plugin_tingbok_circulation.participant.participant_resolution_id_resolution_id_fkey"
+			],
+			"reads": [
+				"n|tbl|plugin_tingbok_circulation.participant",
+				"n|sch|plugin_tingbok_circulation",
+				"n|tbl|plugin_tingbok_circulation.resolution",
+				"n|sch|plugin_tingbok_circulation",
+				"n|col|plugin_tingbok_circulation.participant.resolution_id",
+				"n|col|plugin_tingbok_circulation.resolution.id",
+				"e|uniqueness|plugin_tingbok_circulation.resolution.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "plugin_tingbok_circulation", "resolution"],
+			"writes": [
+				"s|fk|plugin_tingbok_circulation.resolution.resolution_kind_id_kind_id_fkey",
+				"n|fk|plugin_tingbok_circulation.resolution.resolution_kind_id_kind_id_fkey",
+				"e|fk|plugin_tingbok_circulation.resolution.resolution_kind_id_kind_id_fkey",
+				"n|con|plugin_tingbok_circulation.resolution.resolution_kind_id_kind_id_fkey"
+			],
+			"reads": [
+				"n|tbl|plugin_tingbok_circulation.resolution",
+				"n|sch|plugin_tingbok_circulation",
+				"n|tbl|plugin_tingbok_circulation.kind",
+				"n|sch|plugin_tingbok_circulation",
+				"n|col|plugin_tingbok_circulation.resolution.kind_id",
+				"n|col|plugin_tingbok_circulation.kind.id",
+				"e|uniqueness|plugin_tingbok_circulation.kind.id"
+			]
+		}
+	],
+	"ddl": [
+		{
+			"name": "plugin_tingbok_circulation",
+			"entityType": "schemas"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"name": "file",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"name": "kind",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"name": "participant",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"name": "resolution",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "file",
+			"name": "id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "file",
+			"name": "resolution_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "file",
+			"name": "name",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "file",
+			"name": "size",
+			"type": "integer",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "kind",
+			"name": "id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "kind",
+			"name": "type_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "kind",
+			"name": "terms",
+			"type": "jsonb",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "participant",
+			"name": "id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "participant",
+			"name": "resolution_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "participant",
+			"name": "person_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "participant",
+			"name": "current_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "participant",
+			"name": "weight",
+			"type": "double precision",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "participant",
+			"name": "token",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "participant",
+			"name": "token_hash",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "participant",
+			"name": "via_link",
+			"type": "boolean",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": "false",
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "participant",
+			"name": "comment",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "resolution",
+			"name": "id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "resolution",
+			"name": "number",
+			"type": "integer",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": {
+				"type": "always",
+				"name": "resolution_number_seq",
+				"increment": "1",
+				"startWith": "1",
+				"minValue": "1",
+				"maxValue": "2147483647",
+				"cache": 1,
+				"cycle": false
+			},
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "resolution",
+			"name": "type_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "resolution",
+			"name": "kind_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "resolution",
+			"name": "title",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "resolution",
+			"name": "body",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "resolution",
+			"name": "state",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "resolution",
+			"name": "approves",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "resolution",
+			"name": "deadline",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "resolution",
+			"name": "created_at",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "resolution",
+			"name": "terms",
+			"type": "jsonb",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "resolution",
+			"name": "time_zone",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "resolution",
+			"name": "started_by",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "resolution",
+			"name": "ballot_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "resolution",
+			"name": "closed_at",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "resolution",
+			"name": "result",
+			"type": "jsonb",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "resolution",
+			"name": "motion_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "resolution",
+			"name": "inserted_in",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "resolution",
+			"name": "recorded_in",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "file",
+			"name": "file_resolution",
+			"nameExplicit": true,
+			"columns": [
+				{
+					"value": "resolution_id",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"with": "",
+			"method": "btree",
+			"entityType": "indexes"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "kind",
+			"name": "kind_type",
+			"nameExplicit": true,
+			"columns": [
+				{
+					"value": "type_id",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"with": "",
+			"method": "btree",
+			"entityType": "indexes"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "participant",
+			"name": "participant_current",
+			"nameExplicit": true,
+			"columns": [
+				{
+					"value": "current_id",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"with": "",
+			"method": "btree",
+			"entityType": "indexes"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "resolution",
+			"name": "resolution_type",
+			"nameExplicit": true,
+			"columns": [
+				{
+					"value": "type_id",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				},
+				{
+					"value": "state",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"with": "",
+			"method": "btree",
+			"entityType": "indexes"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "resolution",
+			"name": "resolution_recorded",
+			"nameExplicit": true,
+			"columns": [
+				{
+					"value": "recorded_in",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"with": "",
+			"method": "btree",
+			"entityType": "indexes"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "file",
+			"name": "file_resolution_id_resolution_id_fkey",
+			"nameExplicit": false,
+			"columns": ["resolution_id"],
+			"schemaTo": "plugin_tingbok_circulation",
+			"tableTo": "resolution",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"entityType": "fks"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "participant",
+			"name": "participant_resolution_id_resolution_id_fkey",
+			"nameExplicit": false,
+			"columns": ["resolution_id"],
+			"schemaTo": "plugin_tingbok_circulation",
+			"tableTo": "resolution",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"entityType": "fks"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "resolution",
+			"name": "resolution_kind_id_kind_id_fkey",
+			"nameExplicit": false,
+			"columns": ["kind_id"],
+			"schemaTo": "plugin_tingbok_circulation",
+			"tableTo": "kind",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "SET NULL",
+			"entityType": "fks"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "file",
+			"name": "file_pkey",
+			"columns": ["id"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "kind",
+			"name": "kind_pkey",
+			"columns": ["id"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "participant",
+			"name": "participant_pkey",
+			"columns": ["id"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "resolution",
+			"name": "resolution_pkey",
+			"columns": ["id"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "participant",
+			"name": "participant_once",
+			"nameExplicit": true,
+			"columns": ["resolution_id", "person_id"],
+			"nullsNotDistinct": false,
+			"entityType": "uniques"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "participant",
+			"name": "participant_token_hash_key",
+			"nameExplicit": false,
+			"columns": ["token_hash"],
+			"nullsNotDistinct": false,
+			"entityType": "uniques"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "resolution",
+			"name": "resolution_number_key",
+			"nameExplicit": false,
+			"columns": ["number"],
+			"nullsNotDistinct": false,
+			"entityType": "uniques"
+		},
+		{
+			"schema": "plugin_tingbok_circulation",
+			"table": "resolution",
+			"name": "resolution_state",
+			"value": "\"state\" in ('draft', 'open', 'accepted', 'declined', 'invalid', 'withdrawn')",
+			"entityType": "checks"
+		}
+	]
+}

@@ -75,47 +75,64 @@
 			props={{ motion, people: answer.people }}
 		/>
 		<Slot name="builtin:motions/motion.page" props={{ motionId: motion.id }} />
-		<section class="space-y-2" aria-labelledby="motion-places">
-			<Heading level={2} id="motion-places">{m.places_title()}</Heading>
-			<ol class="space-y-2 text-sm">
-				{#each answer.places as place, index (index)}
-					<li class="border-s-2 border-border ps-2">
-						<p class="flex flex-wrap items-center gap-1">
-							<A standalone href={href(place)}>{place.title}</A>
-							<span>{`${place.typeName} · ${place.date}`}</span>
-						</p>
-						<p class="flex flex-wrap items-center gap-1">
-							<Badge>
-								{place.kind === "occurrence"
-									? m.place_occurrence()
-									: m.place_reference()}
-							</Badge>
-							{#if place.draft}
-								<Badge color="warning">{m.draft()}</Badge>
-							{:else}
-								<Badge color="success">{m.place_published()}</Badge>
-							{/if}
-							{#if place.internal}
-								<Badge>{m.place_internal()}</Badge>
-							{/if}
-						</p>
-						{#if place.agendaTitle}
-							<p>{m.place_agenda({ title: place.agendaTitle })}</p>
-						{/if}
-						{#if place.kind === "occurrence"}
-							<p>{m.place_status({ status: statusLabel(place.status) })}</p>
-							{#if place.votes}<p>{votesText(place.votes)}</p>{/if}
-						{/if}
-						{#if place.sheet}
-							<p>
-								<A standalone href={sheet(place)} rel="external" download>
-									{m.download_sheet({ date: place.date })}
-								</A>
-							</p>
-						{/if}
-					</li>
-				{/each}
-			</ol>
-		</section>
+		{#if answer.outside}
+			{const { date, protocol } = $derived(answer.outside)}
+			<P>
+				<span>{m.outside_decided({ date })}</span>
+				{#if protocol}
+					<A standalone href={`/protocols/${protocol.slug}`}>
+						{m.outside_recorded({ title: protocol.title, date: protocol.date })}
+					</A>
+				{/if}
+			</P>
+		{/if}
+		{#if answer.places.length > 0}
+			{@render places(answer.places)}
+		{/if}
 	{/if}
 </div>
+
+{#snippet places(all: PlaceDto[])}
+	<section class="space-y-2" aria-labelledby="motion-places">
+		<Heading level={2} id="motion-places">{m.places_title()}</Heading>
+		<ol class="space-y-2 text-sm">
+			{#each all as place, index (index)}
+				<li class="border-s-2 border-border ps-2">
+					<p class="flex flex-wrap items-center gap-1">
+						<A standalone href={href(place)}>{place.title}</A>
+						<span>{`${place.typeName} · ${place.date}`}</span>
+					</p>
+					<p class="flex flex-wrap items-center gap-1">
+						<Badge>
+							{place.kind === "occurrence"
+								? m.place_occurrence()
+								: m.place_reference()}
+						</Badge>
+						{#if place.draft}
+							<Badge color="warning">{m.draft()}</Badge>
+						{:else}
+							<Badge color="success">{m.place_published()}</Badge>
+						{/if}
+						{#if place.internal}
+							<Badge>{m.place_internal()}</Badge>
+						{/if}
+					</p>
+					{#if place.agendaTitle}
+						<p>{m.place_agenda({ title: place.agendaTitle })}</p>
+					{/if}
+					{#if place.kind === "occurrence"}
+						<p>{m.place_status({ status: statusLabel(place.status) })}</p>
+						{#if place.votes}<p>{votesText(place.votes)}</p>{/if}
+					{/if}
+					{#if place.sheet}
+						<p>
+							<A standalone href={sheet(place)} rel="external" download>
+								{m.download_sheet({ date: place.date })}
+							</A>
+						</p>
+					{/if}
+				</li>
+			{/each}
+		</ol>
+	</section>
+{/snippet}

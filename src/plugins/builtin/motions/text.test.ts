@@ -117,8 +117,11 @@ describe("the head of a decision sheet", () => {
 });
 
 describe("the order of places", () => {
-	const place = (startsAt: string, protocolId: string, position: number) =>
-		({ startsAt, protocolId, position }) as never;
+	const place = (
+		startsAt: string,
+		protocolId: string | null,
+		position: number,
+	) => ({ startsAt, protocolId, position }) as never;
 
 	it("is by start, then protocol, then place", () => {
 		const sorted = [
@@ -134,6 +137,10 @@ describe("the order of places", () => {
 			place("2026-02-01", "a", 0),
 		]);
 		expect(comparePlaces(sorted[0]!, sorted[3]!)).toBe(-1);
+		// A decision outside of a protocol comes before the protocols of the same moment.
+		const outside = place("2026-01-01", null, 0);
+		expect(comparePlaces(outside, sorted[0]!)).toBe(-1);
+		expect(comparePlaces(sorted[0]!, outside)).toBe(1);
 	});
 });
 

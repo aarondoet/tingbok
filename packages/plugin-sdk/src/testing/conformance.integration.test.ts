@@ -82,7 +82,7 @@ const plugins = [
 	used("calendar", "0.11.0"),
 	used("mail", "0.7.0"),
 	used("meetings", "0.12.0"),
-	used("motions", "0.10.0"),
+	used("motions", "0.11.0"),
 	used("people", "0.7.0"),
 	used("printer", "0.4.0"),
 	used("retention", "0.4.0"),

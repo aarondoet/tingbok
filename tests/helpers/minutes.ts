@@ -4,6 +4,7 @@
  */
 import {
 	type PluginId,
+	type PluginManifest,
 	syntaxContributions,
 	type SyntaxRoot,
 } from "@tingbok/plugin-sdk";
@@ -47,17 +48,27 @@ export const minutesPlugins: TestPlugin[] = [
 	},
 ];
 
-const registry = createSyntaxRegistry(
-	[motionsManifest, todosManifest].flatMap((manifest) =>
-		syntaxContributions(manifest).map((contribution) => ({
-			pluginId: manifest.id,
-			contribution,
-		})),
-	),
-);
+const registryOf = (manifests: readonly PluginManifest[]) =>
+	createSyntaxRegistry(
+		manifests.flatMap((manifest) =>
+			syntaxContributions(manifest).map((contribution) => ({
+				pluginId: manifest.id,
+				contribution,
+			})),
+		),
+	);
+const builtin = registryOf([motionsManifest, todosManifest]);
 
-/** Gives a protocol its text, as the editors would. */
-export function writeText(protocol: TestProtocol, source: string): void {
+/** Gives a protocol its text, as the editors would. `manifest` is of a plugin whose own blocks may stand in it. */
+export function writeText(
+	protocol: TestProtocol,
+	source: string,
+	manifest?: PluginManifest,
+): void {
+	const registry =
+		manifest === undefined
+			? builtin
+			: registryOf([motionsManifest, todosManifest, manifest]);
 	protocol.internalText = source;
 	protocol.publicText = redactInternal(source);
 	protocol.tree = indexableTree(

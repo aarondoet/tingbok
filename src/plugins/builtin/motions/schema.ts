@@ -6,12 +6,14 @@ import {
 	pgSchema,
 	primaryKey,
 	text,
+	unique,
 } from "drizzle-orm/pg-core";
 import type { Votes } from "./block.ts";
 
 /*
- * The tables of `builtin:motions`, in the plugin's own schema. The documents stay the source of truth: every
- * table but the issued IDs is a projection of protocol texts, rebuilt per protocol at its compile.
+ * The tables of `builtin:motions`, in the plugin's own schema. The documents and the motions decided outside of
+ * them are the source of truth: every other table but the issued IDs is a projection, rebuilt per protocol at its
+ * compile.
  *
  * Dates are `YYYY-MM-DD` text and wall-clock starts ISO text, so they sort as written.
  */
@@ -28,7 +30,8 @@ export const MOTION_SEQUENCE = "plugin_builtin_motions.motion_seq";
 /** The IDs given out, so that one is known from the moment it is written into a document. */
 export const motionIssued = motionsSchema.table("motion_issued", {
 	id: text("id").primaryKey(),
-	protocolId: text("protocol_id").notNull(),
+	/** Null for a motion that was decided outside of a protocol. */
+	protocolId: text("protocol_id"),
 });
 
 /** The protocols that hold motions or references, as far as the projection needs them. */
@@ -48,10 +51,11 @@ export const motion = motionsSchema.table(
 		id: text("id").primaryKey(),
 		/** The meeting type that raised it: the type of its first occurrence. */
 		typeId: text("type_id").notNull(),
-		originProtocolId: text("origin_protocol_id").notNull(),
-		/** The start date of the protocol of the first occurrence. */
+		/** The protocol of the first occurrence; null for a motion decided outside of a protocol. */
+		originProtocolId: text("origin_protocol_id"),
+		/** The start date of the protocol of the first occurrence, or the day of the decision outside of one. */
 		createdOn: text("created_on").notNull(),
-		/** True while the origin protocol is not published. */
+		/** True while the origin protocol, or the one that records it, is not published. */
 		draft: boolean("draft").notNull(),
 		/** Null while it is undecided. */
 		status: text("status"),
@@ -93,6 +97,33 @@ export const motionOccurrence = motionsSchema.table(
 	(table) => [
 		primaryKey({ columns: [table.protocolId, table.position] }),
 		index("motion_occurrence_motion_id").on(table.motionId),
+	],
+);
+
+/** The motions that were decided outside of a protocol, as another plugin wrote them. */
+export const motionOutside = motionsSchema.table(
+	"motion_outside",
+	{
+		motionId: text("motion_id").primaryKey(),
+		/** The plugin that made it and what that plugin calls it, so that making it twice gives one motion. */
+		pluginId: text("plugin_id").notNull(),
+		key: text("key").notNull(),
+		typeId: text("type_id").notNull(),
+		/** The wall-clock time of the decision (`YYYY-MM-DDTHH:mm:ss`). */
+		decidedAt: text("decided_at").notNull(),
+		status: text("status").notNull(),
+		rationale: text("rationale"),
+		votes: jsonb("votes").$type<Votes>(),
+		category: text("category"),
+		proposers: text("proposers").array(),
+		tags: text("tags").array(),
+		body: text("body").notNull(),
+		/** The protocol whose text records it: once it is published, its readers see the motion. */
+		recordedIn: text("recorded_in"),
+	},
+	(table) => [
+		unique("motion_outside_key").on(table.pluginId, table.key),
+		index("motion_outside_recorded_in").on(table.recordedIn),
 	],
 );
 

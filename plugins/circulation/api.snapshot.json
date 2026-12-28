@@ -1,0 +1,157 @@
+{
+	"api": {
+		"actions": {
+			"close": "core:protocol.edit",
+			"comment": "tingbok:circulation.vote",
+			"draft": "core:protocol.edit",
+			"electorate": "core:protocol.edit",
+			"kinds": "core:meeting-type.manage",
+			"linked": "tingbok:circulation.vote",
+			"list": "tingbok:circulation.read",
+			"papers": "tingbok:circulation.vote",
+			"removeDraft": "core:protocol.edit",
+			"removeFile": "core:protocol.edit",
+			"removeKind": "core:meeting-type.manage",
+			"resolution": "tingbok:circulation.read",
+			"saveDraft": "core:protocol.edit",
+			"saveKind": "core:meeting-type.manage",
+			"settle": "tingbok:circulation.vote",
+			"start": "core:protocol.edit",
+			"vote": "tingbok:circulation.vote",
+			"withdraw": "core:protocol.edit"
+		},
+		"components": {},
+		"events": {
+			"resolution.closed": "event",
+			"resolution.started": "event"
+		},
+		"exports": {
+			"client": {},
+			"server": {}
+		},
+		"frontmatter": {},
+		"hookPoints": {},
+		"permissions": {
+			"tingbok:circulation.read": {
+				"rule": {
+					"authenticated": true
+				},
+				"scope": "global"
+			},
+			"tingbok:circulation.vote": {
+				"rule": {
+					"anyone": true
+				},
+				"scope": "global"
+			}
+		},
+		"ruleActions": {},
+		"ruleTriggers": {},
+		"settings": {},
+		"slots": {},
+		"syntax": {
+			"bare": "yaml",
+			"body": "markdown",
+			"docs": {
+				"description": {
+					"message": "plugin_tingbok_circulation_docs_block"
+				},
+				"example": "```circulation\n---\nresolution: R-7\ntitle: New laptop for the office\ndate: 2027-02-01\nresult: accepted\nvotes: 6/1/0\nmotion: M-31\n---\nWe buy a laptop for at most 900 euros.\n```"
+			},
+			"lang": "circulation",
+			"schema": {
+				"entries": {
+					"byLink": {
+						"schema": "optional",
+						"wrapped": {
+							"schema": "number"
+						}
+					},
+					"date": {
+						"schema": "optional",
+						"wrapped": {
+							"schema": "string"
+						}
+					},
+					"motion": {
+						"schema": "optional",
+						"wrapped": {
+							"schema": "string"
+						}
+					},
+					"resolution": {
+						"schema": "string"
+					},
+					"result": {
+						"schema": "optional",
+						"wrapped": {
+							"options": [
+								"accepted",
+								"declined",
+								"invalid",
+								"withdrawn"
+							],
+							"schema": "picklist"
+						}
+					},
+					"title": {
+						"schema": "optional",
+						"wrapped": {
+							"schema": "string"
+						}
+					},
+					"voters": {
+						"schema": "optional",
+						"wrapped": {
+							"entries": {
+								"abstain": {
+									"schema": "optional",
+									"wrapped": {
+										"item": {
+											"schema": "string"
+										},
+										"schema": "array"
+									}
+								},
+								"against": {
+									"schema": "optional",
+									"wrapped": {
+										"item": {
+											"schema": "string"
+										},
+										"schema": "array"
+									}
+								},
+								"for": {
+									"schema": "optional",
+									"wrapped": {
+										"item": {
+											"schema": "string"
+										},
+										"schema": "array"
+									}
+								}
+							},
+							"schema": "object"
+						}
+					},
+					"votes": {
+						"schema": "optional",
+						"wrapped": {
+							"schema": "string"
+						}
+					},
+					"weightedVotes": {
+						"schema": "optional",
+						"wrapped": {
+							"schema": "string"
+						}
+					}
+				},
+				"schema": "object"
+			}
+		}
+	},
+	"id": "tingbok:circulation",
+	"version": "0.0.0"
+}

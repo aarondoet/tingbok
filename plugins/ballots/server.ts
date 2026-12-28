@@ -685,6 +685,7 @@ export default defineServer({
 				ballotId: row.id,
 				state: row.state,
 				mode: row.mode,
+				...(row.changeable ? { changeable: true } : {}),
 				...(row.options === null ? {} : { options: row.options }),
 				heads: row.heads,
 				weight: row.weight,
@@ -749,11 +750,28 @@ export default defineServer({
 					mode: row.mode,
 					...(row.options === null ? {} : { options: row.options }),
 					...ownPart(row, own),
+					...(row.changeable
+						? {
+								changeable: true,
+								...(own.vote === undefined ? {} : { choice: own.vote.option }),
+							}
+						: {}),
 				};
 			},
 			vote: async (input) => {
 				engine();
 				return ctx.db.transaction((tx) => voteNamed(tx, input));
+			},
+			votesOf: async (ballotId) => {
+				engine();
+				const [loaded] = await loadBallots(ctx.db, { ballotId });
+				if (loaded?.ballot.mode !== "named") return undefined;
+				if (loaded.ballot.state !== "closed") return undefined;
+				// Closing keeps only the voters who voted.
+				return loaded.voters.map(({ personId, vote }) => ({
+					personId,
+					option: vote!.option,
+				}));
 			},
 			issue: async (input) => {
 				engine();

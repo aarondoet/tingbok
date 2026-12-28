@@ -4,21 +4,59 @@
  * they read through `ctx.plugins.get("builtin:motions")`.
  */
 import type { HookSpec, I18nKey, MotionLintData } from "@tingbok/plugin-sdk";
+import type { Temporal } from "@tingbok/plugin-sdk/time";
 import type { Component } from "svelte";
 import type { MotionDto } from "./actions.ts";
 import type { Casting, MotionStatus, Votes } from "./block.ts";
-import type { Tally } from "./outcome.ts";
+import type { Rule } from "./category.ts";
+import type { Outcome, Tally } from "./outcome.ts";
 
 export type { MotionDto, MotionStatus, Tally, Votes };
+
+/** The rule of a vote category: what a vote needs to be accepted. Keep it as it is and give it to `judgeVote`. */
+export type VoteRule = Rule;
+
+/** What the rule makes of a vote: accepted or declined, or no result with the reason. */
+export type VoteJudgement =
+	| Pick<Extract<Outcome, { yes: number }>, "status" | "belowQuorum">
+	| Extract<Outcome, { status: undefined }>;
+
+/** A vote category as the administrators defined it. */
+export interface VoteCategory {
+	key: string;
+	label: string;
+	rule: VoteRule;
+	/** It counts vote weights, so a vote needs `weights`. */
+	weighted: boolean;
+}
+
+/** Exact counts of a vote. */
+export interface VoteCounts {
+	for: number;
+	against: number;
+	abstain: number;
+}
+
+/** A vote that was taken elsewhere, for `judgeVote`. */
+export interface JudgedVote {
+	rule: VoteRule;
+	votes: VoteCounts;
+	/** The votes by weight; only where they are known. */
+	weights?: VoteCounts;
+	/** Who counts as "members present", by heads and by weight. */
+	present: { heads: number; weight: number };
+	/** Who counts as "all members". */
+	members: { heads: number; weight: number };
+}
 
 /** A motion's decision as its public occurrences add it up; internal occurrences never count. */
 export type MotionDecision =
 	| { status?: undefined }
 	| {
 			status: MotionStatus;
-			/** The protocol of the occurrence that wrote the status. */
+			/** The protocol of the occurrence that wrote the status, or that records a decision made outside. */
 			protocolId: string;
-			/** That protocol's date, `YYYY-MM-DD`. */
+			/** That protocol's date, `YYYY-MM-DD`; for a decision made outside, its own. */
 			date: string;
 	  };
 
@@ -54,10 +92,12 @@ export interface MotionInfo {
 	tags: string[];
 	/** The text, without its formatting. */
 	body: string;
-	/** True until the protocol that raised it is published. */
+	/** True until the protocol that raised it, or that records it, is published. */
 	draft: boolean;
-	/** The day of the meeting that raised it. */
+	/** The day of the meeting that raised it, or of the decision outside of one. */
 	createdOn: string;
+	/** It was decided outside of a protocol (`createOutside`). */
+	outside: boolean;
 	/** The protocols it stands in or is referred to in, earliest first. */
 	protocolIds: string[];
 }
@@ -122,6 +162,27 @@ export interface RecordedVote {
 	time?: string;
 }
 
+/** A motion that was decided without a meeting, for example by circulation. */
+export interface OutsideMotion {
+	/** What your plugin calls it (at most 200 characters): the same key again gives the same motion. */
+	key: string;
+	/** The meeting type that decided. */
+	typeId: string;
+	/** The wall-clock time of the decision. */
+	decidedAt: Temporal.PlainDateTime;
+	status: MotionStatus;
+	/** The text, as plain text. */
+	body: string;
+	/** Counts (`for/against/abstain`), or the names per option as `proposers` are written. */
+	votes?: Votes;
+	rationale?: string;
+	/** The key of a category. Without one the motion has none; the type's default is for votes in meetings. */
+	category?: string;
+	/** Handles or names. */
+	proposers?: readonly string[];
+	tags?: readonly string[];
+}
+
 /**
  * The server-side exports of `builtin:motions`. They answer for whoever the plugin's code acts for: what that
  * user may not read looks as if it did not exist.
@@ -162,6 +223,28 @@ export interface MotionsExports {
 		motionId: string;
 		status: MotionStatus | "open";
 		rationale?: string;
+	}): Promise<{ found: boolean }>;
+	/** The vote categories, in the order of the settings. Everybody may know them. */
+	categories(): Promise<VoteCategory[]>;
+	/**
+	 * What a category's rule makes of a vote that was taken elsewhere, such as by circulation. Nobody has a casting vote
+	 * there, so a tie is declined where the chair would decide it, and the quorum of the meeting type does not apply.
+	 */
+	judgeVote(vote: JudgedVote): VoteJudgement;
+	/**
+	 * Creates a decided motion that stands in no protocol, once per `key`. Until `recordOutside` names a
+	 * protocol and that one is published, only those see it who may read the internal parts of the meeting type.
+	 * Only for the system: check first what your caller may decide.
+	 */
+	createOutside(motion: OutsideMotion): Promise<{ motionId: string }>;
+	/**
+	 * Names the protocol whose text records a motion made by `createOutside`: when it is published, whoever may
+	 * read it sees the motion. `null` takes the record back. `found` is false for a motion that your plugin did
+	 * not create. Only for the system.
+	 */
+	recordOutside(record: {
+		motionId: string;
+		protocolId: string | null;
 	}): Promise<{ found: boolean }>;
 }
 

@@ -470,6 +470,94 @@ describe("the rationale of a decision", () => {
 	});
 });
 
+describe("the vote categories for other plugins", () => {
+	const all = { heads: 9, weight: 12 };
+	const judge = async (
+		key: string,
+		votes: { for: number; against: number; abstain: number },
+		over: object = {},
+	) => {
+		const { rule } = (await motions().categories()).find(
+			(category) => category.key === key,
+		)!;
+		const heads = votes.for + votes.against + votes.abstain;
+		return motions().judgeVote({
+			rule,
+			votes,
+			present: { heads, weight: heads },
+			members: all,
+			...over,
+		});
+	};
+	const inSettings = (rule: object) =>
+		host.settingsOf(MOTIONS)!.global.set(
+			{
+				categories: [{ key: "rule", label: "A rule", rule, autoApply: false }],
+			} as never,
+			{} as never,
+		);
+	const majority = {
+		kind: "share",
+		basis: "cast",
+		threshold: { num: 1, den: 2, strict: true },
+		abstentions: "ignore",
+	};
+
+	it("judges a vote that was taken elsewhere, with a tie declined", async () => {
+		const before = await host.settingsOf(MOTIONS)!.global.get();
+		try {
+			await inSettings({ conditions: [majority], tie: "chair" });
+			expect(await motions().categories()).toEqual([
+				expect.objectContaining({
+					key: "rule",
+					label: "A rule",
+					weighted: false,
+				}),
+			]);
+			expect(await judge("rule", { for: 3, against: 1, abstain: 5 })).toEqual({
+				status: "accepted",
+			});
+			expect(await judge("rule", { for: 3, against: 3, abstain: 0 })).toEqual({
+				status: "declined",
+			});
+
+			// "Members present" are those who voted, "all members" those who may vote.
+			await inSettings({
+				conditions: [{ ...majority, basis: "members" }],
+				quorum: { meeting: true },
+			});
+			expect(await judge("rule", { for: 4, against: 0, abstain: 0 })).toEqual({
+				status: "declined",
+			});
+			await inSettings({ conditions: [majority], quorum: { min: 5 } });
+			expect(await judge("rule", { for: 4, against: 0, abstain: 0 })).toEqual({
+				status: undefined,
+				reason: "quorum",
+			});
+			await inSettings({
+				conditions: [majority],
+				quorum: { min: 5, presumed: true },
+			});
+			expect(await judge("rule", { for: 4, against: 0, abstain: 0 })).toEqual({
+				status: "accepted",
+				belowQuorum: true,
+			});
+
+			await inSettings({ conditions: [{ ...majority, weighted: true }] });
+			expect((await motions().categories())[0]!.weighted).toBe(true);
+			expect(
+				await judge(
+					"rule",
+					{ for: 1, against: 2, abstain: 0 },
+					{ weights: { for: 5, against: 2, abstain: 0 } },
+				),
+			).toEqual({ status: "accepted" });
+		} finally {
+			await host.settingsOf(MOTIONS)!.global.set(before as never, {} as never);
+		}
+	});
+});
+
 describe("the exports that read and decide", () => {
 	const meeting = protocol(
 		"p-read",
@@ -495,6 +583,7 @@ describe("the exports that read and decide", () => {
 			body: "Buy a shed",
 			draft: true,
 			createdOn: "2026-07-06",
+			outside: false,
 			protocolIds: ["p-read"],
 		});
 		await expect(ids()).resolves.toEqual(["M-10", "M-9", "M-8"]);

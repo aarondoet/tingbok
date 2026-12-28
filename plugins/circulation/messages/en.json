@@ -1,0 +1,323 @@
+{
+	"title": "Resolutions by circulation",
+	"description": "Decisions without a meeting: people vote by a deadline, and the result goes into the next minutes.",
+	"permission_read": "See resolutions by circulation",
+	"permission_vote": "Vote on resolutions by circulation",
+	"docs_block": "Records a resolution that was decided by circulation. The plugin writes this block into the next protocol.",
+	"calendar_kind": {
+		"message": "Deadlines of resolutions by circulation",
+		"description": "A kind of calendar events that people can switch off."
+	},
+	"dataset_resolutions": {
+		"message": "Resolutions by circulation",
+		"description": "A kind of stored data."
+	},
+	"export_title": {
+		"message": "Resolution by circulation that ended on {$at :datetime}",
+		"description": "A heading in the export of a person's data."
+	},
+	"export_resolution": "Resolution",
+	"export_text": "Text",
+	"export_comment": "Your comment",
+	"heading": {
+		"message": "Resolutions",
+		"description": "The page with the list, also in the navigation."
+	},
+	"heading_one": "Resolution by circulation",
+	"back": {
+		"message": "All resolutions",
+		"description": "A link to the list."
+	},
+	"loading": "Loading …",
+	"cancel": "Cancel",
+	"action_failed": "That did not work. Load the page again to see how things are now.",
+	"at": {
+		"message": "{$at :datetime dateStyle=medium timeStyle=short}",
+		"description": "A time, on its own."
+	},
+	"person_unknown": {
+		"message": "Somebody who is no longer in the directory",
+		"description": "In place of a name."
+	},
+	"protocol_name": {
+		"message": "Protocol of {$date :date style=long}",
+		"description": "The name of a protocol without a title."
+	},
+	"list_new": {
+		"message": "New resolution: {$type}",
+		"description": "A link to the form. The placeholder is the name of a meeting type."
+	},
+	"list_empty": "There are no resolutions that you take part in or may read.",
+	"list_waiting": {
+		"message": "Your vote is missing",
+		"description": "A badge in the list."
+	},
+	"list_more": "The list shows the newest {$count :integer} resolutions.",
+	"column_resolution": {
+		"message": "Resolution",
+		"description": "A column of the list."
+	},
+	"column_type": {
+		"message": "Meeting type",
+		"description": "A column of the list."
+	},
+	"column_state": {
+		"message": "Status",
+		"description": "A column of the list."
+	},
+	"column_deadline": {
+		"message": "Deadline",
+		"description": "A column of the list."
+	},
+	"state_draft": {
+		"message": "Draft",
+		"description": "The status of a resolution."
+	},
+	"state_open": {
+		"message": "Voting",
+		"description": "The status of a resolution."
+	},
+	"state_accepted": {
+		"message": "Accepted",
+		"description": "The status of a resolution."
+	},
+	"state_declined": {
+		"message": "Declined",
+		"description": "The status of a resolution."
+	},
+	"state_invalid": {
+		"message": "Not valid",
+		"description": "The status of a resolution: too few people voted."
+	},
+	"state_withdrawn": {
+		"message": "Withdrawn",
+		"description": "The status of a resolution."
+	},
+	"missing": "This resolution does not exist, or you may not see it.",
+	"link_missing": "This link does not work any more. Ask whoever sent it to you.",
+	"deadline": {
+		"message": "Vote by {$deadline :datetime dateStyle=full timeStyle=short} ({$zone}).",
+		"description": "The placeholders are a time and its time zone."
+	},
+	"approves": {
+		"message": "When accepted, this approves the minutes of",
+		"description": "A link to a protocol follows."
+	},
+	"files": "Files",
+	"file_size": {
+		"message": "{$size :integer} KB",
+		"description": "The size of a file."
+	},
+	"terms": {
+		"message": "What it needs",
+		"description": "The heading of the rules of a vote."
+	},
+	"terms_category": {
+		"message": "Majority: {$category}",
+		"description": "The placeholder is the name of a vote category."
+	},
+	"terms_unanimous": "Every vote has to be a yes.",
+	"terms_participation": "At least {$percent :integer} % of the voters have to vote.",
+	"terms_named": "The vote is by name. Only people who may read the internal parts of the minutes see who voted how.",
+	"terms_secret": "The vote is secret. Nobody can find out who voted how.",
+	"terms_names": "The vote is by name, and the minutes name who voted how.",
+	"terms_changeable": "You can change your vote until the deadline.",
+	"vote": {
+		"message": "Vote",
+		"description": "A heading."
+	},
+	"turnout": "{$voted :integer} of {$voters :integer} have voted.",
+	"preparing": "The vote is being prepared. Load the page again in a moment.",
+	"comment": "Comment",
+	"comment_hint": "Once the vote is over, everybody who takes part and the readers of the internal minutes see it with your name, also when the vote is secret. It does not go into the minutes.",
+	"comment_save": "Save comment",
+	"comment_saved": "Your comment was saved.",
+	"comment_failed": "The comment was not saved. The vote may be over.",
+	"comments": {
+		"message": "Comments",
+		"description": "A heading."
+	},
+	"result": {
+		"message": "Result",
+		"description": "A heading."
+	},
+	"result_votes": {
+		"message": "{$votes}, of {$voters :integer} who could vote",
+		"description": "The first placeholder is the counts, such as: 5 for, 1 against, 0 abstained."
+	},
+	"reason_participation": "Too few people voted.",
+	"reason_quorum": "Too few people voted for the quorum of this majority.",
+	"votes": {
+		"message": "{$yes :integer} for, {$against :integer} against, {$abstain :integer} abstained",
+		"description": "The counts of a vote."
+	},
+	"link_voters": "Voted through a personal link: {$names}",
+	"close": "Close the vote",
+	"close_title": "Close the vote on {$id}?",
+	"close_text": "Nobody can vote any more, and the result is final.",
+	"withdraw": "Withdraw",
+	"withdraw_title": "Withdraw {$id}?",
+	"withdraw_text": "The votes are deleted, and everybody who takes part gets a mail. The next minutes say that the resolution was withdrawn. This cannot be undone.",
+	"draft_tools": {
+		"message": "Draft",
+		"description": "A heading."
+	},
+	"draft_hint": "Only editors of the meeting type see this draft. Once the vote has started, nothing about the resolution can be changed.",
+	"draft_edit": "Edit the draft",
+	"file_add": "Add files",
+	"file_add_hint": "Up to 10 files of at most 10 MB. The server may allow less.",
+	"file_remove": "Remove {$name}",
+	"file_problem_too_many": "{$name} was not added: a resolution has at most 10 files.",
+	"file_problem_name": "{$name} was not added: the file has no usable name.",
+	"file_problem_size": "{$name} was not added: the file is empty or too large.",
+	"file_problem_failed": "{$name} was not added: the upload failed.",
+	"voters_count": ".input {$count :integer}\n.match $count\none {{{$count} person can vote.}}\n* {{{$count} people can vote.}}",
+	"voters_unreachable": "These people cannot vote or will not get a mail, because they have no account or no mail address: {$names}",
+	"start": "Start the vote",
+	"start_title": "Start the vote on {$id}?",
+	"start_text": "Everybody who can vote gets a mail. The resolution cannot be changed afterwards, only withdrawn.",
+	"remove_draft": "Delete the draft",
+	"remove_draft_title": "Delete the draft {$id}?",
+	"remove_draft_text": "The text and the files are deleted. This cannot be undone.",
+	"draft_heading": {
+		"message": "Draft of a resolution",
+		"description": "The heading of the form."
+	},
+	"draft_failed": "The form could not be loaded.",
+	"draft_no_kinds": {
+		"message": "{$type} has no kinds of resolutions yet. Whoever manages the meeting type can add them in its settings.",
+		"description": "The placeholder is the name of a meeting type."
+	},
+	"draft_type": "Meeting type: {$type}",
+	"draft_kind": "Kind of resolution",
+	"draft_title": "Title",
+	"draft_body": "Text of the resolution",
+	"draft_body_hint": "Plain text, as it goes into the minutes.",
+	"draft_deadline": "Deadline",
+	"draft_deadline_hint": "In the time zone {$zone}.",
+	"draft_day": "Day",
+	"draft_time": "Time",
+	"draft_approves": "Approves the minutes of",
+	"draft_approves_hint": "If the resolution is accepted, these minutes count as approved by circulation.",
+	"draft_approves_none": {
+		"message": "None",
+		"description": "The choice of no protocol."
+	},
+	"draft_save": "Save the draft",
+	"draft_saved": {
+		"message": "Saved as {$id}",
+		"description": "A link to the draft."
+	},
+	"draft_problem_gone": "This draft does not exist any more, or its vote has started.",
+	"draft_problem_title": "Enter a title.",
+	"draft_problem_kind": "This kind of resolution does not exist any more. Choose another one.",
+	"draft_problem_deadline": "The deadline has to be a time in the future.",
+	"draft_problem_approves": "These minutes cannot be approved any more. Choose others or none.",
+	"draft_problem_no_voters": "The group of this kind has no members, so nobody could vote.",
+	"draft_problem_category": "The majority of this kind does not exist any more. Whoever manages the meeting type has to choose another one.",
+	"kinds": {
+		"message": "Resolutions by circulation",
+		"description": "The heading of a section in the settings of a meeting type."
+	},
+	"kinds_hint": "Kinds of resolutions that editors of this meeting type can start without a meeting. A change applies to votes that start afterwards. Whether your statutes allow such resolutions is for you to check.",
+	"kinds_need": "Add a people group and a vote category first: they say who votes and which majority is needed.",
+	"kinds_failed": "The kinds of resolutions could not be loaded.",
+	"kind_add": "Add a kind of resolution",
+	"kind_edit": "Edit",
+	"kind_edit_label": "Edit {$name}",
+	"kind_remove": "Remove",
+	"kind_remove_label": "Remove {$name}",
+	"kind_remove_title": "Remove {$name}?",
+	"kind_remove_text": "No new vote of this kind can start. Votes that run and earlier results stay.",
+	"kind_removed": "The kind of resolution was removed.",
+	"kind_save": "Save this kind",
+	"kind_saved": "The kind of resolution was saved.",
+	"kind_save_failed": "The kind of resolution was not saved. Check that every field is filled in and the numbers are in their range.",
+	"kind_name": "Name",
+	"kind_name_default": {
+		"message": "Resolution by circulation",
+		"description": "The suggested name of a new kind of resolution."
+	},
+	"kind_name_hint": "The voters see it, for example in their mail.",
+	"kind_group": "Who votes",
+	"kind_group_hint": "A people group. Its members at the start of a vote can vote.",
+	"kind_category": "Majority",
+	"kind_category_hint": "A vote category of the motions. “All members” means everybody who can vote, “members present” everybody who did.",
+	"kind_unanimous": "Every vote has to be a yes; an abstention counts as a no",
+	"kind_participation": "Minimum participation in percent",
+	"kind_participation_hint": "If fewer of the voters vote, the resolution is not valid. 100 means everybody, 0 no minimum. Votes that are missing count as nothing.",
+	"kind_mode": "How people vote",
+	"kind_mode_named": "By name",
+	"kind_mode_secret": "In secret",
+	"kind_changeable": "People can change their vote until the deadline (the vote then always runs until the deadline)",
+	"kind_names": "The minutes name who voted how",
+	"kind_access": "People without an account",
+	"kind_links": "They get a personal link and vote without signing in",
+	"kind_links_hint": "Whoever gets hold of such a link can vote in that person's name. The minutes say how many votes came through links. Everybody with an account signs in.",
+	"kind_days": "Suggested length of a vote in days",
+	"kind_remind": "Reminder, in days before the deadline",
+	"kind_remind_hint": "Whoever has not voted gets a mail. 0 sends none.",
+	"kind_record": "Recorded in the next protocol of",
+	"kind_record_hint": "You can choose the meeting types that you manage.",
+	"kind_heading": "Agenda item of the record",
+	"kind_heading_default": {
+		"message": "Resolutions by circulation",
+		"description": "The suggested title of the agenda item."
+	},
+	"kind_heading_hint": "All resolutions with the same title go under one agenda item.",
+	"kind_problem_gone": "This kind of resolution does not exist any more.",
+	"kind_problem_too_many": "A meeting type can have at most 50 kinds of resolutions.",
+	"kind_problem_group": "This people group does not exist any more. Choose another one.",
+	"kind_problem_category": "This majority does not exist any more. Choose another one.",
+	"kind_problem_weighted_secret": "This majority counts vote weights, which a secret vote cannot do. Choose another majority or a vote by name.",
+	"kind_problem_record_type": "You do not manage the meeting type that would record the resolutions. Choose another one.",
+	"block_label": {
+		"message": "Resolution by circulation",
+		"description": "The accessible name of a record in the minutes."
+	},
+	"block_invalid": "This record is not complete.",
+	"record_result": {
+		"message": "{$result} on {$date :date style=long}",
+		"description": "The first placeholder is a status such as: Accepted."
+	},
+	"record_weighted": "By weight: {$votes}",
+	"record_by_link": ".input {$count :integer}\n.match $count\none {{{$count} vote came through a personal link.}}\n* {{{$count} votes came through personal links.}}",
+	"record_for": {
+		"message": "For: {$names}",
+		"description": "Who voted yes."
+	},
+	"record_against": {
+		"message": "Against: {$names}",
+		"description": "Who voted no."
+	},
+	"record_abstain": "Abstained: {$names}",
+	"record_motion": {
+		"message": "Motion {$id}",
+		"description": "The placeholder is a number such as M-12."
+	},
+	"mail_invited_subject": {
+		"message": "Please vote: {$number} {$title}",
+		"description": "The subject of a mail."
+	},
+	"mail_invited": {
+		"message": "Your vote is asked for ({$kind}).",
+		"description": "The placeholder is the name of a kind of resolution."
+	},
+	"mail_reminder_subject": {
+		"message": "Your vote is missing: {$number} {$title}",
+		"description": "The subject of a mail."
+	},
+	"mail_reminder": "You have not voted yet ({$kind}).",
+	"mail_over_subject": {
+		"message": "The vote is over: {$number} {$title}",
+		"description": "The subject of a mail."
+	},
+	"mail_over": "The vote is over ({$kind}). The result is here:",
+	"mail_withdrawn_subject": {
+		"message": "Withdrawn: {$number} {$title}",
+		"description": "The subject of a mail."
+	},
+	"mail_withdrawn": "This resolution was withdrawn, and nobody has to vote on it any more ({$kind}).",
+	"mail_deadline": "You can vote until {$deadline :datetime dateStyle=full timeStyle=short} ({$zone}).",
+	"mail_personal": "This link is yours alone: whoever has it can vote in your name. Do not pass this mail on."
+}

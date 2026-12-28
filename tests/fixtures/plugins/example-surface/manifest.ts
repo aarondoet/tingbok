@@ -25,7 +25,7 @@ export default definePlugin({
 			"builtin:calendar": "^0.11.0",
 			"builtin:mail": "^0.7.0",
 			"builtin:meetings": "^0.12.0",
-			"builtin:motions": "^0.10.0",
+			"builtin:motions": "^0.11.0",
 			"builtin:people": "^0.7.0",
 			"builtin:printer": "^0.4.0",
 			"builtin:retention": "^0.4.0",
