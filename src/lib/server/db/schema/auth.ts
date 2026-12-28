@@ -63,6 +63,11 @@ export const session = pgTable(
 		}).notNull(),
 		ipAddress: text("ip_address"),
 		userAgent: text("user_agent"),
+		/** When the user last signed in again at the provider in this session to confirm a step (auth/confirm.ts). */
+		confirmedAt: timestamp("confirmed_at", {
+			withTimezone: true,
+			mode: "date",
+		}),
 		createdAt: createdAt(),
 		updatedAt: updatedAt(),
 	},

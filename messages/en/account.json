@@ -47,6 +47,50 @@
 		"message": "Your session has ended. Sign in again to continue.",
 		"description": "Shown on the sign-in page when the browser still had a session that was ended earlier, for example by signing out everywhere else or by the identity provider"
 	},
+	"confirm_title": {
+		"message": "Confirm that it is you",
+		"description": "Heading and browser tab title of the page where somebody who is signed in signs in once more before a sensitive step, such as a signature"
+	},
+	"confirm_intro": {
+		"message": "The next step needs proof that it is really you at this computer. Sign in again with your organisation's account. You will be taken to its sign-in page and brought back here.",
+		"description": "Text on that page: signing in happens at the organisation's single sign-on (identity provider)"
+	},
+	"confirm_duration": {
+		"message": "This counts for {$minutes :integer} minutes in this browser.",
+		"description": "Text on that page: how long the confirmation is valid"
+	},
+	"confirm_button": {
+		"message": "Sign in again",
+		"description": "Button on that page that starts signing in at the organisation's single sign-on"
+	},
+	"confirm_back": {
+		"message": "Go back without confirming",
+		"description": "Link on that page to the page the user came from"
+	},
+	"confirm_failed": {
+		"message": "Signing in again did not work. Try once more, or ask an administrator if it keeps failing.",
+		"description": "Shown on that page after signing in again at the identity provider failed or was cancelled"
+	},
+	"confirm_ended": {
+		"message": "That took too long, or your session has changed. Try again.",
+		"description": "Shown on that page when the attempt is too old or belongs to another session"
+	},
+	"confirm_other_user": {
+		"message": "You signed in with another account. Use the one you are signed in with here.",
+		"description": "Shown on that page when somebody else signed in at the identity provider"
+	},
+	"confirm_not_fresh": {
+		"message": "Your organisation's sign-in did not ask you to sign in again, so this step is not possible. Tell an administrator: the sign-in service has to support a fresh sign-in (prompt=login and max_age).",
+		"description": "Shown on that page when the identity provider let the user pass with an older sign-in"
+	},
+	"confirm_time_missing": {
+		"message": "Your organisation's sign-in does not say when you signed in, so this step is not possible. Tell an administrator: the sign-in service has to send the time in the ID token (auth_time).",
+		"description": "Shown on that page when the ID token has no auth_time"
+	},
+	"confirm_rate_limited": {
+		"message": "Too many attempts. Wait a few minutes and try again.",
+		"description": "Shown on that page when somebody tried too often"
+	},
 	"no_groups_title": {
 		"message": "No groups received",
 		"description": "Heading and browser tab title of the page shown after signing in when the identity provider sent no groups for the user"

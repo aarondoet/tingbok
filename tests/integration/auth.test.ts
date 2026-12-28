@@ -388,6 +388,7 @@ describe("the groups at sign-in", () => {
 					verify: () => Promise.reject(new Error("keys unreachable")),
 					userinfo: () => Promise.reject(new Error("unused")),
 					tokenEndpoint: () => Promise.reject(new Error("unused")),
+					authorizationEndpoint: () => Promise.reject(new Error("unused")),
 				},
 			},
 		});

@@ -378,6 +378,11 @@ export interface TestHost {
 	action(id: PluginId, name: string): RegisteredAction | undefined;
 	/** Runs `fn` for an actor, as the host does for the caller of an action: for a test of a plugin's exports. */
 	as<T>(actor: ActorRef, fn: () => T): T;
+	/**
+	 * Lets a user confirm that it is them (`ctx.auth.confirmedUntil`), as if they signed in again now. It counts for 5
+	 * minutes of `clock`, in every action of that user.
+	 */
+	confirmIdentity(userId: string): void;
 	/** The server identity handler a running plugin registered, which answers the ID pass of its namespace. */
 	identityAssign(id: PluginId): IdentityAssign | undefined;
 	/** The availability predicates of the running plugins, keyed `<plugin>/<name>` (the root layout asks them). */
@@ -1658,6 +1663,7 @@ export async function createTestHost(
 	});
 	const purges: RecordedPurge[] = [];
 	const ruleStarts: RecordedRuleStart[] = [];
+	const confirmed = new Map<string, Temporal.Instant>();
 	const protocolState: FakeProtocolState = {
 		changed: new Map(),
 		created: new Map(),
@@ -1705,6 +1711,12 @@ export async function createTestHost(
 				registrations: registered,
 				plugins: access,
 				localeOf: async () => "en",
+				confirmedUntil: async () => {
+					const until = confirmed.get(acting.current().id!);
+					return until && Temporal.Instant.compare(clock.now(), until) < 0
+						? until
+						: undefined;
+				},
 				users: fakeUsers(options.users ?? [], options.userGroups ?? {}),
 				permissionsAllows: fakePermissionsAllows(
 					options.userGroups ?? {},
@@ -1833,6 +1845,9 @@ export async function createTestHost(
 		db: pluginDatabase,
 		admin,
 		reprovision: provision,
+		confirmIdentity(userId) {
+			confirmed.set(userId, clock.now().add({ minutes: 5 }));
+		},
 		async runJob(id, name, payload = {}) {
 			const full = `${id}/${name}`;
 			const definition = registrations

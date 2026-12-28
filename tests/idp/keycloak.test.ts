@@ -5,6 +5,7 @@ import {
 	type StartedTestContainer,
 	Wait,
 } from "testcontainers";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { FakeClock } from "../helpers/clock.ts";
 import { configFor } from "../helpers/db.ts";
@@ -18,6 +19,7 @@ import type { GroupsSource } from "#lib/server/config.ts";
 import { createGroups, type TokenCipher } from "#lib/server/auth/groups.ts";
 import type { UserEvents } from "#lib/server/auth/events.ts";
 import { sweep } from "#lib/server/auth/background-refresh.ts";
+import { createConfirmation } from "#lib/server/auth/confirm.ts";
 import { createProvider } from "#lib/server/auth/provider.ts";
 import { dateFromInstant } from "#lib/time/interop.ts";
 import { Temporal } from "#lib/time/temporal.ts";
@@ -183,7 +185,7 @@ async function signedIn(groups: string[]) {
 		token: `token-${username}`,
 		expiresAt: dateFromInstant(clock.now().add({ hours: 24 })),
 	});
-	return { keycloakId: claims.sub, userId: row!.id };
+	return { keycloakId: claims.sub, userId: row!.id, username, password };
 }
 
 const CONFIG: GroupsConfig = {
@@ -326,5 +328,79 @@ describe("the groups from Keycloak", () => {
 			"admin",
 			"member",
 		]);
+	});
+});
+
+describe("signing in again to confirm a step", () => {
+	/** A browser at Keycloak: its cookies, and the sign-in form it was shown last. */
+	function browser() {
+		const cookies = new Map<string, string>();
+		const visit = async (url: string, form?: Record<string, string>) => {
+			const response = await serverFetch(url, {
+				method: form ? "POST" : "GET",
+				headers: {
+					cookie: [...cookies].map((pair) => pair.join("=")).join("; "),
+				},
+				...(form ? { body: new URLSearchParams(form) } : {}),
+			});
+			for (const line of response.headers.getSetCookie()) {
+				const [, name, value] = /^([^=]+)=([^;]*)/.exec(line)!;
+				if (value === "" || /max-age=0/i.test(line)) cookies.delete(name!);
+				else cookies.set(name!, value!);
+			}
+			return response;
+		};
+		return {
+			/** Opens the page for signing in, enters the password there, and comes back with the answer. */
+			async signIn(url: string, credentials: Record<string, string>) {
+				const page = await visit(url);
+				expect(page.status).toBe(200);
+				const [, action] = /<form[^>]* action="([^"]+)"/.exec(
+					await page.text(),
+				)!;
+				const done = await visit(action!.replaceAll("&amp;", "&"), credentials);
+				expect(done.status).toBe(302);
+				return new URL(done.headers.get("location")!).searchParams;
+			},
+			/** Whether opening the page leads straight back, without asking for the password. */
+			async passes(url: string) {
+				return (await visit(url)).status === 302;
+			},
+		};
+	}
+
+	it("asks for the password although the user is signed in, and says when they entered it", async () => {
+		const { userId, username, password } = await signedIn(["member"]);
+		const [found] = await a.db
+			.select()
+			.from(session)
+			.where(eq(session.userId, userId));
+		const who = {
+			userId,
+			email: `${username}@example.org`,
+			sessionId: found!.id,
+		};
+		// Keycloak's clock is the real one.
+		const confirmation = createConfirmation({
+			db: a.db,
+			provider: createProvider({ issuer, clientId: CLIENT.clientId }),
+			client: CLIENT,
+			redirectUri: "http://localhost:4173/api/auth/callback/oidc",
+			key: new Uint8Array(32).fill(7),
+		});
+		const at = browser();
+		for (let round = 0; round < 2; round++) {
+			const { url, cookie } = await confirmation.start(who, "/x");
+			// Without `prompt=login` and `max_age=0`, Keycloak lets a user who has signed in pass.
+			const ordinary = new URL(url);
+			ordinary.searchParams.delete("prompt");
+			ordinary.searchParams.delete("max_age");
+			expect(await at.passes(ordinary.href)).toBe(round > 0);
+			const answer = await at.signIn(url, { username, password });
+			expect(await confirmation.finish(answer, cookie, who)).toEqual({
+				to: "/x",
+			});
+			expect(await confirmation.confirmedUntil(who)).toBeDefined();
+		}
 	});
 });

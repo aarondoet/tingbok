@@ -58,6 +58,41 @@ export function auditLoginFailed(
 }
 
 /**
+ * `core:auth.confirmed`: the user signed in again at the provider to confirm a step. `core:auth.confirm-failed`: that
+ * did not work, for the `reason` the user was shown.
+ */
+export function auditConfirmation(
+	writer: AuditWriter,
+	{
+		userId,
+		sessionId,
+		reason,
+		request,
+	}: {
+		userId: string;
+		sessionId: string;
+		reason?: string | undefined;
+		request: AuditRequest;
+	},
+	clock?: Clock,
+) {
+	return appendAudit(
+		writer,
+		{
+			action:
+				reason === undefined
+					? "core:auth.confirmed"
+					: "core:auth.confirm-failed",
+			actor: { kind: "user", id: userId },
+			target: { kind: "session", id: sessionId },
+			...(reason === undefined ? {} : { metadata: { reason } }),
+			request,
+		},
+		clock,
+	);
+}
+
+/**
  * `core:user.groups-changed`: the provider reported a different group set for the user (at a
  * sign-in or a refresh). Names only, before and after.
  */

@@ -1,12 +1,13 @@
 import { redirect, type RequestEvent } from "@sveltejs/kit";
 import type { Handle } from "@sveltejs/kit/hooks";
 import { AUTH_BASE_PATH, isHttpEndpoint } from "./auth.ts";
-import { auditLoginFailed } from "../audit/core.ts";
+import { auditConfirmation, auditLoginFailed } from "../audit/core.ts";
 import { auditRequestOf } from "../audit/log.ts";
 import { db } from "../db/index.ts";
 import { type Logger, logger } from "../log.ts";
+import { CONFIRM_COOKIE } from "./confirm.ts";
 import { auth } from "./index.ts";
-import { loginPath } from "./redirect.ts";
+import { confirmPath, loginPath } from "./redirect.ts";
 
 /**
  * A copy of `request` whose `X-Forwarded-For` is exactly the client's address as adapter-node
@@ -30,7 +31,8 @@ export function authHeaders(
 }
 
 /**
- * Serves the better-auth endpoints listed in `HTTP_ENDPOINTS` under `/api/auth/` and puts the
+ * Serves the better-auth endpoints listed in `HTTP_ENDPOINTS` under `/api/auth/` (the provider's callback also ends
+ * the attempt of somebody who signed in again to confirm a step) and puts the
  * signed-in user (with their current groups) and session into `event.locals` for everything else,
  * including the other paths under `/api/auth/`, which the app answers with its 404 page. Runs before
  * the locale strategy, which reads the user's language. A session whose expiry better-auth extended
@@ -48,6 +50,14 @@ export const handleAuth: Handle = async ({ event, resolve }) => {
 		pathname.startsWith(`${AUTH_BASE_PATH}/`) &&
 		isHttpEndpoint(pathname.slice(AUTH_BASE_PATH.length))
 	) {
+		if (
+			auth().confirmation.isAnswerTo(
+				event.url.searchParams,
+				event.cookies.get(CONFIRM_COOKIE),
+			)
+		) {
+			await finishConfirmation(event);
+		}
 		const response = await auth().handler(
 			withClientAddress(event.request, event.getClientAddress()),
 		);
@@ -102,6 +112,37 @@ export const handleAuth: Handle = async ({ event, resolve }) => {
 	}
 	return response;
 };
+
+/** Ends the attempt of somebody who signed in again at the provider, and sends them to where they came from. */
+async function finishConfirmation(
+	event: Pick<RequestEvent, "cookies" | "getClientAddress" | "request" | "url">,
+): Promise<never> {
+	const found = await auth().api.getSession({
+		headers: event.request.headers,
+		// The next request extends the session, where the answer can carry the renewed cookie.
+		query: { disableRefresh: true },
+	});
+	const who = found
+		? { userId: found.user.id, sessionId: found.session.id }
+		: undefined;
+	const { to, problem, detail } = await auth().confirmation.finish(
+		event.url.searchParams,
+		event.cookies.get(CONFIRM_COOKIE),
+		who,
+	);
+	event.cookies.delete(CONFIRM_COOKIE, { path: AUTH_BASE_PATH });
+	if (problem !== undefined) {
+		logger.warn({ problem, detail }, "A user could not confirm a step");
+	}
+	if (who !== undefined) {
+		await auditConfirmation(db(), {
+			...who,
+			reason: problem,
+			request: auditRequestOf(event),
+		});
+	}
+	redirect(303, problem === undefined ? to : confirmPath(to, problem));
+}
 
 async function hasSessionCookie(
 	event: Pick<RequestEvent, "cookies">,

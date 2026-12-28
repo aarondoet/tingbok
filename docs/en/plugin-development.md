@@ -306,6 +306,26 @@ A hook runs at system level even when a user caused it. When its payload names a
 
 **Your own exports** run for whoever the calling plugin's code acts for, so check with the same services: answer `undefined` or an empty list for what the caller may not read. An export that only its caller can judge, such as sending a mail, starts with `requireSystem(ctx, "Sending a mail")`; the other plugin then checks its user and calls it in `asSystem`.
 
+## Asking for a fresh sign-in
+
+Some steps need proof of who is at the computer, such as a signature. Being signed in is not enough: somebody may have left their browser open. Ask the user to sign in again at the identity provider:
+
+1. In your action, check `await ctx.auth.confirmedUntil()`. It is `undefined` while the user has not confirmed that it is them. Answer with a code of yours, so that your page can tell them.
+2. On your page, link to `confirmPath(path)` from `@tingbok/plugin-sdk/auth`, where `path` is the page to come back to.
+3. The user signs in again and comes back. For 5 minutes, `confirmedUntil` says until when that counts.
+
+```ts
+import { confirmPath } from "@tingbok/plugin-sdk/auth";
+
+handler: async ({ id }, { db }) => {
+	if ((await ctx.auth.confirmedUntil()) === undefined) return { problem: "confirm" };
+	await sign(db, id);
+	return {};
+},
+```
+
+The confirmation belongs to one browser. Jobs, hooks, API keys and code inside `ctx.asSystem` never have one, so check it before you go beyond the rights of the user. If the identity provider does not say when the user signed in, nobody can confirm, and the page tells them why. In tests, `host.confirmIdentity(userId)` stands for signing in again.
+
 ## Changing protocols
 
 Every write runs for whoever your code acts for (see [Whose rights your code has](#whose-rights-your-code-has)). A user needs the permission in the table, and an open editor shows the change at once. The audit log names your plugin with every write.
@@ -1117,6 +1137,7 @@ An overview to find things by; the declarations in the SDK describe each call ex
 | `ctx.plugins.get`, `ctx.plugins.version`, `ctx.plugins.satisfies`, `ctx.plugins.extend` | [other plugins](#protocols-access-and-other-plugins): their exports, their version, and registering with them |
 | `ctx.users.get`, `ctx.users.list`, `ctx.users.search`, `ctx.users.withGroups` | the accounts: one, all page by page, by a part of the name, and those in SSO groups |
 | `ctx.auth.localeOf` | the language a user has saved |
+| `ctx.auth.confirmedUntil` | until when the user has [confirmed that it is them](#asking-for-a-fresh-sign-in), by signing in again |
 | `ctx.types.readable`, `ctx.types.readers` | the meeting types they may read, and at system level who may read one |
 | `ctx.protocols.get`, `ctx.protocols.getBySlug`, `ctx.protocols.getType` | a protocol without its text, by its ID or by the last part of its address, and a meeting type |
 | `ctx.protocols.find`, `ctx.protocols.listIds` | protocols by type, status and date, and the IDs of all, page by page |

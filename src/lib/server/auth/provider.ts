@@ -31,6 +31,7 @@ export class TokenError extends Error {
 type Discovery = {
 	issuer: string;
 	jwksUri: string;
+	authorizationEndpoint: string | undefined;
 	tokenEndpoint: string | undefined;
 	userinfoEndpoint: string | undefined;
 };
@@ -80,6 +81,10 @@ export function createProvider({
 		const meta: Discovery = {
 			issuer: body.issuer,
 			jwksUri: body.jwks_uri,
+			authorizationEndpoint:
+				typeof body.authorization_endpoint === "string"
+					? body.authorization_endpoint
+					: undefined,
 			tokenEndpoint:
 				typeof body.token_endpoint === "string"
 					? body.token_endpoint
@@ -138,12 +143,12 @@ export function createProvider({
 
 	/**
 	 * The claims of a token, after checking that it is a JWT signed with the provider's keys, issued
-	 * by it, not expired, about `subject`, and (an ID token) meant for this client.
+	 * by it, not expired, about `subject` when one is given, and (an ID token) meant for this client.
 	 */
 	async function verify(
 		token: string,
 		kind: Exclude<GroupsSource, "userinfo">,
-		subject: string,
+		subject?: string,
 	): Promise<Claims> {
 		const name = NAMES[kind];
 		if (token.split(".").length !== 3) {
@@ -166,7 +171,7 @@ export function createProvider({
 				{ cause: error },
 			);
 		}
-		if (claims.sub !== subject) {
+		if (subject !== undefined && claims.sub !== subject) {
 			throw new TokenError(
 				`The provider's ${name} is about another subject than the account`,
 			);
@@ -208,7 +213,18 @@ export function createProvider({
 		return meta.tokenEndpoint;
 	}
 
-	return { verify, userinfo, tokenEndpoint };
+	/** The provider's page for signing in. */
+	async function authorizationEndpoint(): Promise<string> {
+		const { meta } = await metadata();
+		if (!meta.authorizationEndpoint) {
+			throw new ProviderUnavailableError(
+				"The provider's discovery document names no authorization_endpoint",
+			);
+		}
+		return meta.authorizationEndpoint;
+	}
+
+	return { verify, userinfo, tokenEndpoint, authorizationEndpoint };
 }
 
 /**

@@ -237,6 +237,8 @@ Tokens are checked against the provider's published keys, issuer and expiry befo
 
 Name, email address and username follow the provider: changes there apply at the next sign-in or refresh.
 
+**Signing in again.** Some plugins ask for proof of who is at the computer before a step such as a signature. Tingbok then sends the user to the provider once more (`prompt=login`, `max_age=0`) and accepts the step for 5 minutes. No further redirect URI is needed, but the provider must really ask for a new sign-in and say in the ID token when it happened (`auth_time`). If it does not, such steps are refused: the user sees why, and the log has a warning "A user could not confirm a step" with the reason. Keycloak does both without any setting.
+
 **Keycloak.** In the realm:
 
 1. Create a client (Client authentication on, Standard flow on) with the redirect URI above. Its secret goes into `OIDC_CLIENT_SECRET`, the issuer `https://<keycloak>/realms/<realm>` into `OIDC_ISSUER`.
@@ -244,7 +246,7 @@ Name, email address and username follow the provider: changes there apply at the
 3. Decide on "Full group path": on, groups are sent as `/parent/child`; off, only the group's own name is sent. Use the same form in `OIDC_ADMIN_GROUP` and in the access settings of your meeting types. Changing it later changes every group name Tingbok receives, so update those settings at the same time.
 4. Leave the `offline_access` client scope assigned (it is by default). Refresh-token rotation ("Revoke Refresh Token" in the realm's token settings) works.
 
-A nightly check runs Tingbok's groups handling against a current Keycloak release with this setup.
+A nightly check runs Tingbok's groups handling and signing in again against a current Keycloak release with this setup.
 
 ### Reverse proxy
 

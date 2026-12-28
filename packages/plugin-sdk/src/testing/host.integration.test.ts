@@ -620,6 +620,40 @@ describe("the testkit's permission check", () => {
 	});
 });
 
+describe("the testkit's confirmation of who is at the computer", () => {
+	const database = useTestDatabase();
+
+	it("counts for five minutes of the test's clock, for the user who confirmed", async () => {
+		const hello = await load("example-hello");
+		let captured: ServerContext | undefined;
+		const server = defineServer({
+			manifest: {},
+			actions: {},
+			setup: (ctx) => {
+				captured = ctx;
+			},
+		}) as never;
+		const host = await createTestHost({
+			plugins: [{ ...hello, server }],
+			database: databaseFromEnv((await database).env),
+		});
+		try {
+			const until = (actor: ActorRef) =>
+				host.as(actor, () => captured!.auth.confirmedUntil());
+			const ana = { kind: "user", id: "ana" } as const;
+			expect(await until(ana)).toBeUndefined();
+			host.confirmIdentity("ana");
+			expect(await until(ana)).toEqual(host.clock.now().add({ minutes: 5 }));
+			expect(await until({ kind: "user", id: "bo" })).toBeUndefined();
+			expect(await until({ kind: "system" })).toBeUndefined();
+			host.clock.advance({ minutes: 5 });
+			expect(await until(ana)).toBeUndefined();
+		} finally {
+			await host.close();
+		}
+	});
+});
+
 describe("the testkit's user directory", () => {
 	const database = useTestDatabase();
 
