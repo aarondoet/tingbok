@@ -40,6 +40,27 @@
 	"page_of": "Page {$page} of {$pages}",
 	"no_results": "Nothing matched. Try other words or a filter.",
 	"filter_any": "Any",
+	"filter_yes": "Yes",
+	"filter_no": "No",
+	"field_type": "Meeting type",
+	"kind_count": {
+		"message": "{$kind} ({$count})",
+		"description": "A kind of results in the filters, such as Todo, with the number of results it has for the current search."
+	},
+	"facets_label": {
+		"message": "More filters: {$kind}",
+		"description": "The heading of the filters that one kind of results has, such as Todo."
+	},
+	"facet_from": {
+		"message": "{$label}, from",
+		"description": "The first day of a date filter; {$label} is its name, such as Due date."
+	},
+	"facet_to": {
+		"message": "{$label}, to",
+		"description": "The last day of a date filter; {$label} is its name, such as Due date."
+	},
+	"tags_placeholder": "budget, garden",
+	"handles_placeholder": "anna, board",
 	"date_placeholder": "YYYY-MM-DD",
 	"error_search_anonymous_off": "Search is not available without signing in.",
 	"admin_heading": "Search index",

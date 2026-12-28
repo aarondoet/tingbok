@@ -11,6 +11,8 @@ import GroupPicker from "./GroupPicker.svelte";
 import GroupSettingWidget from "./GroupSettingWidget.svelte";
 import PersonChip from "./PersonChip.svelte";
 import PersonPicker from "./PersonPicker.svelte";
+import SearchHandleField from "./SearchHandleField.svelte";
+import HandleField from "../search/HandleField.svelte";
 
 vi.mock("./i18n.gen.js", async () => {
 	const { englishMessages } =
@@ -260,5 +262,80 @@ describe("GroupSettingWidget", () => {
 		await expect
 			.element(blank.screen.getByRole("combobox", { name: /Blank/ }))
 			.toHaveValue("");
+	});
+});
+
+describe("SearchHandleField", () => {
+	const sent = (screen: { container: Element }) =>
+		[
+			...screen.container.querySelectorAll<HTMLInputElement>(
+				'input[name="facet.assignees"]',
+			),
+		].map((input) => input.value);
+	const field = (value: string) => ({
+		name: "facet.assignees",
+		value,
+		Original: HandleField,
+	});
+
+	it("shows the people and groups behind the handles, and sends the chosen handles", async () => {
+		const { fake, screen } = await show(
+			SearchHandleField as never,
+			field("@Jane, gone"),
+		);
+		await expect
+			.element(screen.getByRole("button", { name: /Jane Doe/ }))
+			.toBeVisible();
+		await expect
+			.element(screen.getByRole("button", { name: /@gone/ }))
+			.toBeVisible();
+		await screen.getByRole("combobox").fill("exec");
+		await screen
+			.getByRole("option", { name: "Executive (@executive)" })
+			.click();
+		expect(sent(screen)).toEqual(["jane", "gone", "executive"]);
+		expect(fake.named("pickPeople").at(-1)!.input).toMatchObject({
+			includeGroups: true,
+			includeArchived: true,
+		});
+	});
+
+	it("shows an empty picker without handles, and only the answer for its latest handles", async () => {
+		const answers: ((value: unknown) => void)[] = [];
+		const call = vi.fn(() => new Promise((resolve) => answers.push(resolve)));
+		const nobody = { people: [], groups: [] };
+		const screen = await render(Provide, {
+			props: {
+				runtime: new ClientRuntime([], call as never),
+				scope: "builtin:people",
+				target: SearchHandleField as never,
+				props: field("jane"),
+			},
+		});
+		await vi.waitFor(() => expect(answers).toHaveLength(1));
+		await screen.rerender({ props: { props: field("") } } as never);
+		await vi.waitFor(() => expect(answers).toHaveLength(2));
+		answers[1]!(nobody);
+		await expect.element(screen.getByRole("combobox")).toBeVisible();
+		answers[0]!(nobody);
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		expect(sent(screen)).toEqual([]);
+	});
+
+	it("leaves the text field to a reader who may not look people up", async () => {
+		const call = vi.fn(async () => {
+			throw new Error("forbidden");
+		});
+		const screen = await render(Provide, {
+			props: {
+				runtime: new ClientRuntime([], call as never),
+				scope: "builtin:people",
+				target: SearchHandleField as never,
+				props: field("jane"),
+			},
+		});
+		await vi.waitFor(() => expect(call).toHaveBeenCalled());
+		await expect.element(screen.getByRole("textbox")).toHaveValue("jane");
+		expect(screen.getByRole("combobox").query()).toBeNull();
 	});
 });

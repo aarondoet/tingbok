@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pageHref } from "./page.ts";
+import { listOf, pageHref } from "./page.ts";
 import { queryParams } from "./actions.ts";
 import { partsOf } from "./query.ts";
 import * as v from "valibot";
@@ -13,6 +13,13 @@ describe("pageHref", () => {
 
 	it("encodes the values", () => {
 		expect(pageHref("/p", { q: "a b&c" }, 1)).toBe("/p?q=a+b%26c&page=1");
+	});
+});
+
+describe("listOf", () => {
+	it("splits at commas, without spaces and empty values", () => {
+		expect(listOf(" a, b,,c ")).toEqual(["a", "b", "c"]);
+		expect(listOf("")).toEqual([]);
 	});
 });
 

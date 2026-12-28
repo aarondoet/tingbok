@@ -99,7 +99,7 @@ beforeAll(async () => {
 					apiVersion: "^0.0.0",
 					title: message,
 					description: message,
-					dependencies: { required: { [SEARCH]: "^0.3.0" } },
+					dependencies: { required: { [SEARCH]: "^0.4.0" } },
 				}),
 				server: defineServer({
 					manifest: {},

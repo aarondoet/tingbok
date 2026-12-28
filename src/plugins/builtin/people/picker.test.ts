@@ -8,7 +8,7 @@ vi.mock("./i18n.gen.js", async () => {
 });
 
 import { errorText, refusalReason } from "./errors.ts";
-import { pickerOptions } from "./picker.ts";
+import { handleOptions, pickerOptions } from "./picker.ts";
 
 describe("pickerOptions", () => {
 	it("lists people before groups, with handles in the labels and the kind in the value", () => {
@@ -24,6 +24,23 @@ describe("pickerOptions", () => {
 			{ value: "person:P-1", label: "Jane (@jane)" },
 			{ value: "person:P-2", label: "Gerda" },
 			{ value: "group:g", label: "Board (@board)" },
+		]);
+	});
+});
+
+describe("handleOptions", () => {
+	it("has the handles as values, and leaves out whoever has none", () => {
+		expect(
+			handleOptions({
+				people: [
+					{ displayName: "Jane", handle: "jane" },
+					{ displayName: "Gerda" },
+				],
+				groups: [{ displayName: "Board", handle: "board" }],
+			}),
+		).toEqual([
+			{ value: "jane", label: "Jane (@jane)" },
+			{ value: "board", label: "Board (@board)" },
 		]);
 	});
 });

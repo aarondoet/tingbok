@@ -163,7 +163,7 @@ export default definePlugin({
 			"builtin:people": "^0.7.0",
 			"builtin:calendar": ">=0.9.0 <0.12.0",
 			"builtin:mail": ">=0.5.0 <0.8.0",
-			"builtin:search": ">=0.1.0 <0.4.0",
+			"builtin:search": ">=0.1.0 <0.5.0",
 		},
 	},
 	// `create` writes a todo into a protocol, for a plugin that acts on its own too.
