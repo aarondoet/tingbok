@@ -20,10 +20,18 @@ async function openGallery(page: Page) {
 const example = (page: Page, name: string) =>
 	page.locator(`[data-example="${name}"]`);
 
+/**
+ * Pixels that may differ, for a picture that machines draw differently with the same browser: the edges of the
+ * TimePicker's clock icon are one of two pictures, depending on the machine, also among CI's runners.
+ */
+const DIFFERENT_PIXELS: Record<string, number> = { TimePicker: 1 };
+
 for (const name of GALLERY_EXAMPLES) {
 	test(`the ${name} example looks as before`, async ({ page }) => {
 		await openGallery(page);
-		await expect(example(page, name)).toHaveScreenshot(`${name}.png`);
+		await expect(example(page, name)).toHaveScreenshot(`${name}.png`, {
+			maxDiffPixels: DIFFERENT_PIXELS[name] ?? 0,
+		});
 	});
 }
 
