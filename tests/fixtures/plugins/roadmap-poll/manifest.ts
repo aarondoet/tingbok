@@ -8,7 +8,7 @@ import { m } from "./i18n.gen.js";
 export default definePlugin({
 	id: "roadmap:poll",
 	version: "0.1.0",
-	apiVersion: "^1.0.0",
+	apiVersion: ">=0.0.0",
 	title: m.title,
 	description: m.description,
 	dependencies: {
