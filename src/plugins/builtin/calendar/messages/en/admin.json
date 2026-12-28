@@ -39,10 +39,6 @@
 		"message": "Add a shared account",
 		"description": "Heading of the form that adds a shared CalDAV account."
 	},
-	"admin_shared_calendar_push": {
-		"message": "Send events here",
-		"description": "Checkbox label for a shared calendar: the app writes events to it."
-	},
 	"admin_shared_saved": {
 		"message": "The shared account was saved.",
 		"description": "Announced after a shared account was saved."

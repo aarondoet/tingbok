@@ -6,14 +6,18 @@ audience: user
 
 # Kalender
 
-Das Plugin **Kalender** verbindet CalDAV-Kalenderkonten, sendet die Termine der App (etwa Sitzungstermine und Fristen von Aufgaben) an sie und lässt jede Person wählen, welche Termine sie erhält. Andere Plugins nutzen es, um Termine zu senden; sonst spricht nichts in der App mit Kalenderservern.
+Das Plugin **Kalender** verbindet Kalenderkonten, sendet die Termine der App (etwa Sitzungstermine und Fristen von Aufgaben) an sie und lässt jede Person wählen, welche Termine sie erhält. Andere Plugins nutzen es, um Termine zu senden; sonst spricht nichts in der App mit Kalenderservern.
 
 ## Deine Kalenderkonten
 
 Öffne **Einstellungen → Kalender**, um ein Konto hinzuzufügen:
 
-- **Name**, **Serveradresse** (eine `https://`-Adresse eines CalDAV-Servers), **Benutzername** und **Passwort**. Das Passwort wird verschlüsselt gespeichert und nie wieder angezeigt; lass das Feld beim Bearbeiten leer, um das gespeicherte Passwort zu behalten.
-- **Verbindung testen** meldet dich an und listet die Kalender, die das Konto erreicht, damit du die Einstellungen vor dem Speichern prüfen kannst.
+- **Dienst** erscheint, wenn ein Plugin weitere Kalenderdienste mitbringt. **CalDAV** gibt es immer; die meisten Kalenderserver verstehen es.
+- Bei CalDAV trägst du **Name**, **Serveradresse** (eine `https://`-Adresse), **Benutzername** und **Passwort** ein. Das Passwort wird verschlüsselt gespeichert und nie wieder angezeigt; lass das Feld beim Bearbeiten leer, um das gespeicherte Passwort zu behalten.
+- Andere Dienste fragen nach dem, was sie brauchen, oder schicken dich zur Anmeldung auf ihre eigene Seite. Dein Passwort gibst du dann dort ein, nicht in der App, und kommst danach zu deinen Einstellungen zurück. Der Rückweg gilt einmal und eine Stunde lang.
+- **Verbindung testen** meldet dich an und zählt die Kalender, die das Konto erreicht, damit du die Einstellungen vor dem Speichern prüfen kannst.
+
+Schaltet die Administration das Plugin eines Dienstes aus, bleiben seine Konten bestehen, aber bis zum Wiedereinschalten wird nichts gelesen oder gesendet.
 
 Jeder Kalender eines Kontos hat zwei Schalter:
 
@@ -78,7 +82,7 @@ Hat jemand einen Eintrag in einer Kalender-App geändert, ersetzt die Fassung de
 
 ## Serveradressen
 
-Eine Serveradresse des Kalenders muss eine `https://`-Adresse ohne Benutzernamen sein, und ihr Host darf nur auf öffentliche Adressen auflösen. So kann die Instanz nicht genutzt werden, um ihr eigenes internes Netz zu erreichen. Eine Administrierung kann private Adressen erlauben, etwa einen Kalenderserver im lokalen Netz, indem sie den Host in `CALDAV_ALLOW_PRIVATE` nennt, etwa `CALDAV_ALLOW_PRIVATE=kalender.lan`, oder jede private Adresse mit `CALDAV_ALLOW_PRIVATE=*` erlaubt. Eine einfache `http://`-Adresse wird nur für einen Host angenommen, den die Administrierung mit einem `http://`-Eintrag nennt, etwa `CALDAV_ALLOW_PRIVATE=http://kalender.lan`, denn das Passwort geht dann unverschlüsselt hinaus.
+Das gilt für CalDAV; bei einem anderen Dienst legt dessen Plugin fest, mit welchen Hosts es spricht. Eine Serveradresse des Kalenders muss eine `https://`-Adresse ohne Benutzernamen sein, und ihr Host darf nur auf öffentliche Adressen auflösen. So kann die Instanz nicht genutzt werden, um ihr eigenes internes Netz zu erreichen. Eine Administrierung kann private Adressen erlauben, etwa einen Kalenderserver im lokalen Netz, indem sie den Host in `CALDAV_ALLOW_PRIVATE` nennt, etwa `CALDAV_ALLOW_PRIVATE=kalender.lan`, oder jede private Adresse mit `CALDAV_ALLOW_PRIVATE=*` erlaubt. Eine einfache `http://`-Adresse wird nur für einen Host angenommen, den die Administrierung mit einem `http://`-Eintrag nennt, etwa `CALDAV_ALLOW_PRIVATE=http://kalender.lan`, denn das Passwort geht dann unverschlüsselt hinaus.
 
 ## Für andere Plugins
 
@@ -87,6 +91,7 @@ Plugins schreiben Termine über die Exporte von `builtin:calendar`:
 - `registerSourceKind` meldet eine Art von Terminen (mit Bezeichnung und der Angabe, ob sie standardmäßig eingeschaltet ist), damit Personen sie wählen können. Rufe es in `ctx.plugins.extend` auf, damit jede Instanz die Art kennt.
 - `upsertEvent` schreibt einen Termin mit einem stabilen Quellschlüssel, seinem Titel, Beginn und Ende als Wanduhr-Datum und -Uhrzeit, Ort, Beschreibung, Status, Erinnerungen und seiner Zielgruppe: Benutzende, Gruppen, alle oder der gemeinsame Kalender. Der gemeinsame Kalender ist der der Sitzungsart, die der Kontext des Termins nennt, oder der Sitzungsart des Protokolls, das er nennt. Erneutes Schreiben desselben Termins aktualisiert ihn. Lehnt ein anderes Plugin den Termin ab, wird er entfernt, und `refused` enthält den Grund.
 - `removeEvent` entfernt einen Termin über seinen Quellschlüssel.
+- `registerProvider` ergänzt einen Kalenderdienst neben CalDAV. Die Plugin-Anleitung beschreibt es unter „Ein Kalenderdienst“.
 - `createEvent` legt einen einzelnen Termin in einem Kalender an, für denjenigen, für den dein Code handelt: Eine Person braucht das Recht, Termine anzulegen, und einen Kalender, in den sie schreiben darf; auf Systemebene ist es jeder Kalender, der Termine empfängt. Die App ändert oder entfernt den Termin danach nicht.
 
 Eine Erinnerung ist eine Anzahl von Minuten vor dem Beginn (`reminders: [{ minutesBefore: 30 }]`, höchstens vier Wochen). Die Kalender-App derjenigen, die den Termin erhalten, zeigt sie an; ein ganztägiger Termin beginnt um Mitternacht. Viele Kalender-Apps ignorieren die Erinnerungen eines abonnierten Feeds.

@@ -6,14 +6,18 @@ audience: user
 
 # Calendar
 
-The **Calendar** plugin connects CalDAV calendar accounts, sends the app's events (such as meeting dates and todo deadlines) to them, and lets each person choose which events they receive. Other plugins use it to send events; nothing else in the app talks to calendar servers.
+The **Calendar** plugin connects calendar accounts, sends the app's events (such as meeting dates and todo deadlines) to them, and lets each person choose which events they receive. Other plugins use it to send events; nothing else in the app talks to calendar servers.
 
 ## Your calendar accounts
 
 Open **Settings → Calendars** to add an account:
 
-- **Name**, **Server address** (an `https://` address of a CalDAV server), **User name** and **Password**. The password is stored encrypted and is never shown again; leave it empty when you edit an account to keep the stored one.
-- **Test connection** signs in and lists the calendars the account can reach, so you can check the settings before you save.
+- **Service** appears when a plugin adds other calendar services. **CalDAV** is always there; most calendar servers understand it.
+- For CalDAV, fill in **Name**, **Server address** (an `https://` address), **User name** and **Password**. The password is stored encrypted and is never shown again; leave it empty when you edit an account to keep the stored one.
+- Other services ask for what they need, or send you to their own page to sign in. You then enter your password there, not in the app, and come back to your settings. The way back works once and for an hour.
+- **Test connection** signs in and counts the calendars the account can reach, so you can check the settings before you save.
+
+If an administrator switches the plugin of a service off, its accounts stay, but nothing is read or sent until it is on again.
 
 Each calendar of an account has two switches:
 
@@ -78,7 +82,7 @@ Use **Resync all** (administrators) to send every event again, for example after
 
 ## Server addresses
 
-A calendar server address must be an `https://` address without a user name in it, and its host must resolve to public addresses only. This protects the instance from being used to reach its own internal network. An instance administrator can allow private addresses, for example a calendar server on the local network, by naming its host in `CALDAV_ALLOW_PRIVATE`, such as `CALDAV_ALLOW_PRIVATE=calendar.lan`, or every private address with `CALDAV_ALLOW_PRIVATE=*`. A plain `http://` address is accepted only for a host the administrator names with an `http://` entry, such as `CALDAV_ALLOW_PRIVATE=http://calendar.lan`, because the password is then sent unencrypted.
+This applies to CalDAV; the plugin of another service says itself which hosts it talks to. A calendar server address must be an `https://` address without a user name in it, and its host must resolve to public addresses only. This protects the instance from being used to reach its own internal network. An instance administrator can allow private addresses, for example a calendar server on the local network, by naming its host in `CALDAV_ALLOW_PRIVATE`, such as `CALDAV_ALLOW_PRIVATE=calendar.lan`, or every private address with `CALDAV_ALLOW_PRIVATE=*`. A plain `http://` address is accepted only for a host the administrator names with an `http://` entry, such as `CALDAV_ALLOW_PRIVATE=http://calendar.lan`, because the password is then sent unencrypted.
 
 ## For other plugins
 
@@ -87,6 +91,7 @@ Plugins write events through the exports of `builtin:calendar`:
 - `registerSourceKind` declares a kind of event (with its label and whether it is on by default) for people to choose. Call it in `ctx.plugins.extend`, so that every instance knows the kind.
 - `upsertEvent` writes an event with a stable source key, its title, its start and end as wall-clock dates and times, a location, a description, a status, reminders, and its audience: users, groups, everyone, or the shared calendar. The shared calendar is that of the meeting type the event's context names, or of the type of the protocol it names. Writing the same event again updates it. When another plugin refuses the event, it is removed, and `refused` holds the reason.
 - `removeEvent` removes an event by its source key.
+- `registerProvider` adds a calendar service beside CalDAV. The plugin guide describes it under "A calendar service".
 - `createEvent` creates a single event in one calendar, for whoever your code acts for: a user needs the right to create events and a calendar they may write to; at system level it is any calendar that receives events. The app does not change or remove the event afterwards.
 
 A reminder is a number of minutes before the start (`reminders: [{ minutesBefore: 30 }]`, up to four weeks). The calendar app of whoever receives the event shows it; an all-day event starts at midnight. Many calendar apps ignore the reminders of a subscribed feed.

@@ -1,8 +1,19 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type FakeCaldav, startFakeCaldav } from "@tingbok/plugin-sdk/testing";
+import { Temporal } from "@tingbok/plugin-sdk/time";
 import type { DavConnection } from "./dav.ts";
 import { createObject, updateObject } from "./dav.ts";
-import { filenameFor, PushError, putEvent, removeObject } from "./push.ts";
+import {
+	caldavProvider,
+	download,
+	fetchChanges,
+	filenameFor,
+	PushError,
+	putEvent,
+	removeObject,
+	textOf,
+	tokenOf,
+} from "./caldav.ts";
 
 let server: FakeCaldav;
 const ICS = "BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n";
@@ -300,5 +311,237 @@ describe("removing an object", () => {
 				'"stale"',
 			),
 		).rejects.toMatchObject({ status: 500 });
+	});
+});
+
+describe("textOf and tokenOf", () => {
+	it("reads a property's text and ignores anything else", () => {
+		expect(textOf('"etag-1"')).toBe('"etag-1"');
+		expect(textOf({ value: "x" })).toBeUndefined();
+		expect(textOf(undefined)).toBeUndefined();
+	});
+
+	it("takes the sync token of the first answer that carries one", () => {
+		expect(tokenOf([])).toBeUndefined();
+		expect(tokenOf([{ raw: undefined }])).toBeUndefined();
+		expect(tokenOf([{ raw: { multistatus: {} } }])).toBeUndefined();
+		expect(
+			tokenOf([{ raw: { multistatus: { syncToken: "" } } }]),
+		).toBeUndefined();
+		expect(
+			tokenOf([{}, { raw: { multistatus: { syncToken: "sync-4" } } }]),
+		).toBe("sync-4");
+	});
+});
+
+describe("download", () => {
+	const connection = (answer: (url: string) => Response): DavConnection => ({
+		serverUrl: "https://dav.example",
+		username: "ana",
+		password: "pw",
+		fetch: async (url) => answer(url),
+	});
+
+	it("keeps the objects that still exist and leaves out one that vanished", async () => {
+		const found = await download(
+			connection((url) =>
+				url.endsWith("gone.ics")
+					? new Response(null, { status: 404 })
+					: new Response("BEGIN:VCALENDAR", { status: 200 }),
+			),
+			["https://dav.example/a/here.ics", "https://dav.example/a/gone.ics"],
+			new Map([["https://dav.example/a/here.ics", '"e1"']]),
+		);
+		expect(found).toEqual([
+			{
+				href: "https://dav.example/a/here.ics",
+				etag: '"e1"',
+				data: "BEGIN:VCALENDAR",
+			},
+		]);
+	});
+});
+
+describe("fetchChanges", () => {
+	const xml = (body: string) =>
+		new Response(
+			`<?xml version="1.0" encoding="utf-8"?><d:multistatus xmlns:d="DAV:">${body}</d:multistatus>`,
+			{ status: 207, headers: { "content-type": "application/xml" } },
+		);
+	const member = (href: string, etag: string) =>
+		`<d:response><d:href>${href}</d:href><d:propstat><d:prop><d:getetag>${etag}</d:getetag></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>`;
+	const bare = (href: string, status: string) =>
+		`<d:response><d:href>${href}</d:href><d:status>HTTP/1.1 ${status}</d:status></d:response>`;
+	const CALENDAR = "https://dav.example/dav/calendars/ana/work/";
+	const connectionWith = (
+		answer: (method: string, body: string) => Response,
+	): DavConnection => ({
+		serverUrl: "https://dav.example",
+		username: "ana",
+		password: "pw",
+		fetch: async (_url, init) =>
+			answer(String(init?.method ?? "GET"), String(init?.body ?? "")),
+	});
+
+	it("reads a full answer: the changed members with their ETags, the removed ones, and no token", async () => {
+		const answer = await fetchChanges(
+			connectionWith((method) =>
+				method === "GET"
+					? new Response("BEGIN:VCALENDAR", { status: 200 })
+					: xml(
+							[
+								bare("/dav/calendars/ana/work/", "200 OK"),
+								member("/dav/calendars/ana/work/b.ics", '"e-b"'),
+								bare("/dav/calendars/ana/work/c.ics", "404 Not Found"),
+								bare("/dav/calendars/ana/work/d.ics", "200 OK"),
+							].join(""),
+						),
+			),
+			CALENDAR,
+			null,
+			new Map(),
+		);
+		expect(answer.removed).toEqual([
+			"https://dav.example/dav/calendars/ana/work/c.ics",
+		]);
+		expect(answer.listed).toEqual([
+			"https://dav.example/dav/calendars/ana/work/b.ics",
+			"https://dav.example/dav/calendars/ana/work/d.ics",
+		]);
+		expect(answer.changed.map((item) => [item.href, item.etag])).toEqual([
+			["https://dav.example/dav/calendars/ana/work/b.ics", '"e-b"'],
+			["https://dav.example/dav/calendars/ana/work/d.ics", null],
+		]);
+		expect(answer.syncToken).toBeUndefined();
+	});
+
+	it("tries again without the stored token when the server fails the report", async () => {
+		const bodies: string[] = [];
+		const answer = await fetchChanges(
+			connectionWith((_method, body) => {
+				bodies.push(body);
+				return body.includes("t1")
+					? new Response("", { status: 500 })
+					: xml("<d:sync-token>t3</d:sync-token>");
+			}),
+			CALENDAR,
+			"t1",
+			new Map(),
+		);
+		expect(bodies).toHaveLength(2);
+		expect(bodies[0]).toContain("t1");
+		expect(answer.syncToken).toBe("t3");
+	});
+
+	it("falls back to listing the ETags when the report cannot reach the server", async () => {
+		const answer = await fetchChanges(
+			connectionWith((method) => {
+				if (method === "REPORT") throw new TypeError("fetch failed");
+				return xml(
+					bare("/dav/calendars/ana/work/only.ics", "200 OK")
+						.replace(
+							"<d:status>",
+							'<d:propstat><d:prop><d:getetag>"e-only"</d:getetag></d:prop><d:status>',
+						)
+						.replace(
+							"</d:status></d:response>",
+							"</d:status></d:propstat></d:response>",
+						),
+				);
+			}),
+			CALENDAR,
+			"t1",
+			new Map(),
+		);
+		expect(answer.listed).toEqual([
+			"https://dav.example/dav/calendars/ana/work/only.ics",
+		]);
+	});
+
+	it("falls back to listing the ETags when the server refuses sync-collection", async () => {
+		const known = new Map<string, string | null>([
+			["https://dav.example/dav/calendars/ana/work/f.ics", '"e-old"'],
+			["https://dav.example/dav/calendars/ana/work/h.ics", '"e-h"'],
+			["https://dav.example/dav/calendars/ana/work/gone.ics", '"e-g"'],
+		]);
+		const answer = await fetchChanges(
+			connectionWith((method) => {
+				if (method === "GET")
+					return new Response("BEGIN:VCALENDAR", { status: 200 });
+				if (method === "PROPFIND")
+					return xml(
+						[
+							bare("/dav/calendars/ana/work/", "200 OK"),
+							member("/dav/calendars/ana/work/f.ics", '"e-new"'),
+							member("/dav/calendars/ana/work/n.ics", '"e-n"'),
+							member("/dav/calendars/ana/work/h.ics", '"e-h"'),
+							bare("/dav/calendars/ana/work/m.ics", "200 OK"),
+							"<d:response><d:status>HTTP/1.1 200 OK</d:status></d:response>",
+						].join(""),
+					);
+				return new Response("", { status: 501 });
+			}),
+			CALENDAR,
+			"t1",
+			known,
+		);
+		expect(answer.removed).toEqual([
+			"https://dav.example/dav/calendars/ana/work/gone.ics",
+		]);
+		expect(answer.changed.map((item) => item.href)).toEqual([
+			"https://dav.example/dav/calendars/ana/work/f.ics",
+			"https://dav.example/dav/calendars/ana/work/n.ics",
+			"https://dav.example/dav/calendars/ana/work/m.ics",
+		]);
+		expect(answer.listed).toHaveLength(4);
+	});
+});
+
+describe("the CalDAV service on a server that gives no versions", () => {
+	it("writes, reads and removes events without them", async () => {
+		const requests: [string, string | null][] = [];
+		const provider = caldavProvider(async (url, init) => {
+			const method = String(init?.method ?? "GET");
+			const headers = new Headers(init?.headers);
+			requests.push([method, headers.get("if-match")]);
+			if (method === "REPORT") return new Response("", { status: 501 });
+			if (method === "PROPFIND") {
+				return new Response(
+					`<?xml version="1.0"?><d:multistatus xmlns:d="DAV:"><d:response><d:href>/work/a.ics</d:href><d:status>HTTP/1.1 200 OK</d:status></d:response></d:multistatus>`,
+					{ status: 207, headers: { "content-type": "application/xml" } },
+				);
+			}
+			return new Response(method === "GET" ? ICS : null, {
+				status: method === "GET" ? 200 : 204,
+			});
+		});
+		const account = {
+			values: { serverUrl: "https://dav.example/", username: "ana" },
+			secrets: { password: "pw" },
+			renew: async () => ({}),
+		};
+		const calendarId = "https://dav.example/work/";
+		const changes = await provider.changes(account, {
+			calendarId,
+			known: new Map([["https://dav.example/work/b.ics", undefined]]),
+		});
+		expect(changes).toEqual({
+			changed: [{ id: "https://dav.example/work/a.ics", ics: ICS }],
+			removed: ["https://dav.example/work/b.ics"],
+			all: ["https://dav.example/work/a.ics"],
+		});
+		const written = await provider.write(account, {
+			calendarId,
+			uid: "u-1",
+			event: { title: "One", start: Temporal.PlainDate.from("2027-01-01") },
+			timeZone: "UTC",
+			ics: ICS,
+		});
+		expect(written).toEqual({
+			id: calendarId + filenameFor("u-1"),
+			overwritten: false,
+		});
+		await provider.remove(account, { calendarId, id: written.id });
+		expect(requests.at(-1)).toEqual(["DELETE", null]);
 	});
 });

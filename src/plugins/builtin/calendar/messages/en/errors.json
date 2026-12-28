@@ -15,10 +15,6 @@
 		"message": "This server address is not allowed. Use an https:// address of a public server.",
 		"description": "Error: the account address is refused by the address rules."
 	},
-	"error_password_required": {
-		"message": "Enter the password.",
-		"description": "Error: a password is needed and none is stored."
-	},
 	"error_calendar_not_found": {
 		"message": "That calendar is not available to you.",
 		"description": "Error: the calendar does not exist or the user may not use it."
@@ -50,5 +46,21 @@
 	"error_forbidden": {
 		"message": "The live events of this draft are not available to you.",
 		"description": "Shown when the reader may not read the internal text that a draft block needs for its live events."
+	},
+	"error_fields_required": {
+		"message": "Fill in all required fields.",
+		"description": "Error: the account form misses something its service needs."
+	},
+	"error_service_off": {
+		"message": "This calendar service is switched off.",
+		"description": "Error: the plugin that brings the calendar service is off."
+	},
+	"error_sign_in_needed": {
+		"message": "Connect this account by signing in at the service.",
+		"description": "Error: a new account of this service needs its sign-in page."
+	},
+	"error_no_sign_in": {
+		"message": "This calendar service has no sign-in page.",
+		"description": "Error: a sign-in was started for a service that does not have one."
 	}
 }

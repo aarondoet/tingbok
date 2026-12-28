@@ -76,7 +76,7 @@ export default definePlugin({
 	protocolAccess: ["edit", "create"],
 	dependencies: {
 		optional: {
-			"builtin:calendar": "^0.8.0",
+			"builtin:calendar": "^0.9.0",
 			"builtin:motions": ">=0.7.0 <0.11.0",
 		},
 	},

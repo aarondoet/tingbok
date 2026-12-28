@@ -1,6 +1,6 @@
 /*
- * The plugin's dataset (`ctx.datasets`): `accounts`, the CalDAV accounts of the users with their calendars, for
- * the export of a person's data. It never holds a password. It stays out of the instance export and cannot be
+ * The plugin's dataset (`ctx.datasets`): `accounts`, the calendar accounts of the users with their calendars, for
+ * the export of a person's data. It never holds a secret. It stays out of the instance export and cannot be
  * purged: an account is its user's own setting. The accounts the instance shares belong to nobody and are left out.
  */
 import {
@@ -12,12 +12,14 @@ import { Temporal } from "@tingbok/plugin-sdk/time";
 import { and, asc, eq, gt, inArray, lt } from "drizzle-orm";
 import * as v from "valibot";
 import { m } from "./i18n.gen.js";
+import type { ProviderEnv } from "./providers.ts";
 import { account, calendar } from "./schema.ts";
 
 const AccountData = v.object({
 	label: v.string(),
-	serverUrl: v.string(),
-	username: v.string(),
+	/** The calendar service, and what it knows of the account by field; its secrets are left out. */
+	provider: v.string(),
+	values: v.record(v.string(), v.string()),
 	calendars: v.array(
 		v.object({
 			displayName: v.string(),
@@ -37,12 +39,15 @@ const refOf = (row: typeof account.$inferSelect): DatasetRef => ({
 	owners: { user: [row.ownerId!] },
 });
 
-export function registerDatasets(datasets: Datasets): void {
+export function registerDatasets(
+	datasets: Datasets,
+	{ providerOf }: Pick<ProviderEnv, "providerOf">,
+): void {
 	datasets.register({
 		name: "accounts",
 		label: m.accounts_heading,
 		owners: ["user"],
-		schemaVersion: 1,
+		schemaVersion: 2,
 		schema: AccountData,
 		bulkExport: false,
 		async list({ cursor, limit, owner, olderThan }, { db }) {
@@ -85,8 +90,8 @@ export function registerDatasets(datasets: Datasets): void {
 				updatedAt: Temporal.Instant.from(row.updatedAt),
 				data: {
 					label: row.label,
-					serverUrl: row.serverUrl,
-					username: row.username,
+					provider: row.provider,
+					values: row.values,
 					calendars: calendars
 						.filter((entry) => entry.accountId === row.id)
 						.map(({ displayName, href, pull, push, isDefault }) => ({
@@ -101,9 +106,18 @@ export function registerDatasets(datasets: Datasets): void {
 		},
 		disclose: async ({ data }) => ({ data, others: 0, internal: 0 }),
 		summarize({ data }, options) {
+			const provider = providerOf(data.provider);
 			return summarySection(m.export_account({ label: data.label }, options), [
-				[m.account_server({}, options), data.serverUrl],
-				[m.account_username({}, options), data.username],
+				[
+					m.account_service({}, options),
+					provider?.label({}, options) ?? data.provider,
+				],
+				...Object.entries(data.values).map(([id, value]): [string, string] => [
+					provider?.fields
+						?.find((field) => field.id === id)
+						?.label({}, options) ?? id,
+					value,
+				]),
 				[
 					m.export_calendars({}, options),
 					data.calendars.map((entry) => entry.displayName).join(", "),

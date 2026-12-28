@@ -103,6 +103,163 @@ export interface CalendarSourceKind {
 	defaultEnabled: boolean;
 }
 
+/**
+ * What the account form of a calendar service asks for, such as its address or a key.
+ */
+export interface CalendarAccountField {
+	/** A word of letters and digits, unique in the provider: `address`. */
+	id: string;
+	/** A message of the plugin. */
+	label: I18nKey;
+	hint?: I18nKey;
+	/** `secret` is stored encrypted and never shown again; the others are shown in the list of accounts. */
+	type?: "text" | "url" | "secret";
+	/** Whether the account needs it; by default it does. */
+	required?: boolean;
+}
+
+/** What is known of an account at a calendar service, by field. */
+export interface CalendarAccountData {
+	/** Shown to whoever owns the account, and part of the export of a person's data. */
+	values: Readonly<Record<string, string>>;
+	/** Stored encrypted and never shown: passwords, keys and the tokens of a sign-in. */
+	secrets: Readonly<Record<string, string>>;
+}
+
+/** An account as a provider gets it with each call. */
+export interface CalendarAccount extends CalendarAccountData {
+	/**
+	 * Replaces secrets that ran out, such as an access token. `fetch` gets the secrets stored now and answers the ones
+	 * that changed. Calls for one account wait for each other on all instances, and when another call was faster, its
+	 * secrets are answered without a second `fetch`. Answers all secrets; use them from then on. When a user's action is
+	 * refused after the renewal, the renewed secrets are forgotten with it.
+	 */
+	renew(
+		fetch: (
+			secrets: Readonly<Record<string, string>>,
+		) => Promise<Record<string, string>>,
+	): Promise<Readonly<Record<string, string>>>;
+}
+
+/**
+ * The sign-in at the service's own page, as OAuth has it. The service sends people back to `redirectUrl`, which is
+ * the same for every provider of the instance: `<address of the app>/api/v1/plugins/builtin/calendar/sign-in`.
+ */
+export interface CalendarSignIn {
+	/**
+	 * The address of the page to send the person to. It must carry `state`, which the service gives back. `keep` is
+	 * stored encrypted until then, for example the verifier of a code challenge.
+	 */
+	start(input: {
+		state: string;
+		redirectUrl: string;
+		account: CalendarAccountData;
+	}): Promise<{ url: string; keep?: Record<string, string> }>;
+	/**
+	 * Called once when the person is back, with the parameters of the address the service sent them to. Answers what
+	 * the account holds from now on, in addition to its fields. When it throws, the account is not saved.
+	 */
+	finish(input: {
+		query: Readonly<Record<string, string>>;
+		redirectUrl: string;
+		keep: Readonly<Record<string, string>>;
+		account: CalendarAccountData;
+	}): Promise<{
+		values?: Record<string, string>;
+		secrets?: Record<string, string>;
+	}>;
+}
+
+/** An event for a calendar service, in the two forms a service may want. */
+export interface CalendarWrite {
+	calendarId: string;
+	/** The id the event got when it was written first; absent for a new one. */
+	id?: string;
+	/** The version the event had after the last write, when the service gave one. */
+	version?: string;
+	/** The same for each write of the event: a retry after a lost answer must not create it twice. */
+	uid: string;
+	event: CalendarEventDetails;
+	/** The time zone of the start and the end, unless the event is all day. */
+	timeZone: string;
+	/** The complete iCalendar text of the event. */
+	ics: string;
+}
+
+/** An event a calendar service reports: as iCalendar text, or as what it says. */
+export type CalendarServiceEvent = {
+	id: string;
+	version?: string;
+} & (
+	| {
+			/** One event, with its changed occurrences if it recurs. */
+			ics: string;
+	  }
+	| {
+			uid: string;
+			event: CalendarEventDetails;
+			/** The time zone of the start and the end, unless the event is all day. */
+			timeZone: string;
+	  }
+);
+
+/** What changed in a calendar since the last time. */
+export interface CalendarChanges {
+	changed: CalendarServiceEvent[];
+	/** The ids of the events that are gone. */
+	removed: string[];
+	/** The ids of all events, when the answer is about the whole calendar: any other event the app knows is gone. */
+	all?: string[];
+	/** Where this answer ends; it is given back the next time. */
+	cursor?: string;
+}
+
+/**
+ * A calendar service other than CalDAV, such as the web API of a calendar provider. People choose it when they add an
+ * account. All calls run at system level. When one throws, the change is tried again later, or whoever saves the
+ * account is told that the service cannot be reached; an `ActionAbort` gives a reason of your own. The message of an
+ * error may be stored, so it must hold no secrets. Give up after a minute at most.
+ *
+ * While the plugin is switched off, its accounts stay, but nothing is read or written.
+ */
+export interface CalendarProvider {
+	/** Lower-case words; the key of the provider is `<pluginId>/<id>`. */
+	id: string;
+	/** Its name in the settings, a message of the plugin. */
+	label: I18nKey;
+	/** What the form asks for. */
+	fields?: readonly CalendarAccountField[];
+	/** For a service with a sign-in page of its own: accounts are then connected there, after the form. */
+	signIn?: CalendarSignIn;
+	/** The calendars of an account that hold events. Also called to check an account before it is saved. */
+	calendars(account: CalendarAccount): Promise<{ id: string; name: string }[]>;
+	/**
+	 * The changes of a calendar since `cursor`, or everything without one or when the service no longer knows it.
+	 * `known` has the events the app holds with their versions, for a service that cannot report changes.
+	 */
+	changes(
+		account: CalendarAccount,
+		query: {
+			calendarId: string;
+			cursor?: string;
+			known: ReadonlyMap<string, string | undefined>;
+		},
+	): Promise<CalendarChanges>;
+	/**
+	 * Creates or replaces an event. The app's version wins: `overwritten` says that somebody had changed the event at
+	 * the service since `version`. An event that is gone is created again.
+	 */
+	write(
+		account: CalendarAccount,
+		write: CalendarWrite,
+	): Promise<{ id: string; version?: string; overwritten?: boolean }>;
+	/** Removes an event. One that is already gone is no error. */
+	remove(
+		account: CalendarAccount,
+		event: { calendarId: string; id: string; version?: string },
+	): Promise<void>;
+}
+
 /** A calendar as the exports name it. */
 export interface CalendarRef {
 	id: string;
@@ -129,7 +286,7 @@ export interface CalendarExports {
 	): Promise<{ refused?: I18nKey }>;
 	/**
 	 * Creates a single event in a calendar the caller may write to (at system level: any calendar that receives
-	 * events) and answers its address on the calendar server. Its times are in the zone of `context`, by default the
+	 * events) and answers its id at the calendar service, for CalDAV its address. Its times are in the zone of `context`, by default the
 	 * caller's. Not idempotent: each call creates an event, which the app does not change or remove afterwards.
 	 */
 	createEvent(
@@ -144,6 +301,8 @@ export interface CalendarExports {
 	removeEvent(sourceKey: string): Promise<void>;
 	/** Registers a source kind of the calling plugin. Call it from the plugin's setup. */
 	registerSourceKind(kind: CalendarSourceKind): void;
+	/** Adds a calendar service. Call it with `ctx.plugins.extend` in your setup. */
+	registerProvider(provider: CalendarProvider): void;
 	/** The calendars a user may write to (with `writable`), their own and the shared ones they may read. */
 	listCalendars(
 		userId: string,

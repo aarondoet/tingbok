@@ -15,13 +15,15 @@ import type { TimezoneContext } from "@tingbok/plugin-sdk";
 /*
  * The tables of `builtin:calendar`, in the plugin's own schema.
  *
- * - `account` is a CalDAV account: one per user (`scope` user, with an owner) or one shared by the instance
- *   (`scope` shared). Its password is sealed with `ctx.secrets`; the column never holds the plain text.
- * - `calendar` is a collection the server reported for an account. `pull` and `push` say what the app may
+ * - `account` is an account at a calendar service (CalDAV, or one of another plugin): one per user (`scope` user,
+ *   with an owner) or one shared by the instance (`scope` shared). Its secrets are sealed with `ctx.secrets`; the
+ *   column never holds the plain text.
+ * - `sign_in` is a sign-in at a service that has not come back yet.
+ * - `calendar` is a calendar the service reported for an account; `href` is its id there (a URL for CalDAV). `pull` and `push` say what the app may
  *   do with it; the default calendar of a user is the one with `is_default` (owner set, push on).
  * - `source_event` holds what other plugins registered through `upsertEvent`, with the audience and the
  *   time zone context the caller gave. It is a tombstone (`removed`) once `removeEvent` ran.
- * - `link` is one event in one calendar: the object's href and ETag, and the hash of what was last pushed.
+ * - `link` is one event in one calendar: the object's id at the service and its version, and the hash of what was last pushed.
  * - `task` is the outbox of the pushes: one row per link that must change, written in the transaction of
  *   the change and removed by the push job once it converged. `version` counts the changes, so a newer
  *   change is never removed by an older job.
@@ -57,11 +59,13 @@ export const account = calendarSchema.table(
 		scope: text("scope").notNull(),
 		/** The user an account belongs to; absent for a shared account. */
 		ownerId: text("owner_id"),
+		/** The key of the provider (see `providers.ts`), such as `builtin:calendar/caldav`. */
+		provider: text("provider").notNull(),
 		label: text("label").notNull(),
-		serverUrl: text("server_url").notNull(),
-		username: text("username").notNull(),
-		/** The password sealed with `ctx.secrets` (scope `account:<id>`). */
-		sealedPassword: text("sealed_password").notNull(),
+		/** What the service knows of the account and people may see, such as its address, by field. */
+		values: jsonb("values").$type<Record<string, string>>().notNull(),
+		/** Its secrets by field, each sealed with `ctx.secrets` (scope `account:<id>`). */
+		secrets: jsonb("secrets").$type<Record<string, string>>().notNull(),
 		createdAt: text("created_at").notNull(),
 		updatedAt: text("updated_at").notNull(),
 	},
@@ -80,6 +84,29 @@ export const account = calendarSchema.table(
 	],
 );
 
+/**
+ * A sign-in at the page of a service that has not come back yet: who started it, and what the account will hold. The
+ * key is the SHA-256 of the value the service sends back. A row is used once, and only before `expires_at`.
+ */
+export const signIn = calendarSchema.table(
+	"sign_in",
+	{
+		stateHash: text("state_hash").primaryKey(),
+		userId: text("user_id").notNull(),
+		scope: text("scope").notNull(),
+		provider: text("provider").notNull(),
+		/** The account that signs in again; absent for a new one. */
+		accountId: text("account_id").references(() => account.id, {
+			onDelete: "cascade",
+		}),
+		label: text("label").notNull(),
+		/** The values, the secrets and what the service keeps until the return, sealed (scope `sign-in:<hash>`). */
+		sealed: text("sealed").notNull(),
+		expiresAt: text("expires_at").notNull(),
+	},
+	(table) => [index("calendar_sign_in_expires_idx").on(table.expiresAt)],
+);
+
 export const calendar = calendarSchema.table(
 	"calendar",
 	{
@@ -91,8 +118,7 @@ export const calendar = calendarSchema.table(
 		ownerId: text("owner_id"),
 		href: text("href").notNull(),
 		displayName: text("display_name").notNull(),
-		ctag: text("ctag"),
-		/** The WebDAV sync token of the last pull that was applied (null: the next pull is a full one). */
+		/** Where the last pull that was applied ended, as its service wrote it down (null: the next one is full). */
 		syncToken: text("sync_token"),
 		/** When the last pull was applied, as an ISO instant; older mirrors are refreshed on read. */
 		pulledAt: text("pulled_at"),

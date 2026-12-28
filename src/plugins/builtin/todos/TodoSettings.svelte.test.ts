@@ -38,8 +38,8 @@ async function mount(
 			{ id: "builtin:todos", version: "0.1.0", manifest, entry: client },
 			{
 				id: "builtin:calendar",
-				version: "0.8.0",
-				manifest: { id: "builtin:calendar", version: "0.8.0" },
+				version: "0.9.0",
+				manifest: { id: "builtin:calendar", version: "0.9.0" },
 				entry: calendarClient,
 			},
 		] as never,

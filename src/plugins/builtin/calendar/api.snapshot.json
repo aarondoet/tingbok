@@ -18,12 +18,16 @@
 			"saveSharedAccount": "builtin:calendar.manage",
 			"saveSourceKind": "builtin:calendar.read",
 			"saveTypeSettings": "core:meeting-type.manage",
+			"services": "builtin:calendar.read",
 			"setCalendar": "builtin:calendar.read",
 			"settings": "builtin:calendar.manage",
 			"sharedAccounts": "builtin:calendar.manage",
 			"sharedCalendarNames": "builtin:calendar.shared-names",
+			"signIn": "builtin:calendar.read",
+			"signInShared": "builtin:calendar.manage",
 			"sourceKinds": "builtin:calendar.read",
 			"testAccount": "builtin:calendar.read",
+			"testSharedAccount": "builtin:calendar.manage",
 			"turnOffFeed": "builtin:calendar.read",
 			"typeSettings": "core:meeting-type.manage"
 		},
@@ -44,6 +48,7 @@
 				"getDefaultCalendar": "(userId: string) => Promise<CalendarRef | undefined>",
 				"listCalendars": "(userId: string, options?: { writable?: boolean | undefined; } | undefined) => Promise<CalendarRef[]>",
 				"listEvents": "(query: { userId?: string | undefined; calendarIds: string[]; from: Instant; to: Instant; }) => Promise<EventOccurrence[]>",
+				"registerProvider": "(provider: CalendarProvider) => void",
 				"registerSourceKind": "(kind: CalendarSourceKind) => void",
 				"removeEvent": "(sourceKey: string) => Promise<void>",
 				"syncNow": "(userId: string) => Promise<void>",
@@ -181,5 +186,5 @@
 		}
 	},
 	"id": "builtin:calendar",
-	"version": "0.8.0"
+	"version": "0.9.0"
 }

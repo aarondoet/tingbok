@@ -22,30 +22,51 @@ beforeEach(() =>
 );
 afterEach(() => setContextProvider(() => undefined));
 
+/** The CalDAV service as the server describes it to the form. */
+const SERVICES = [
+	{
+		key: "builtin:calendar/caldav",
+		label: "CalDAV",
+		signIn: false,
+		fields: [
+			{
+				id: "serverUrl",
+				label: "Server address",
+				type: "url",
+				required: true,
+			},
+			{ id: "username", label: "User name", type: "text", required: true },
+			{ id: "password", label: "Password", type: "secret", required: true },
+		],
+	},
+];
+const calendarNamed = (id: string, displayName: string, push = true) => ({
+	id,
+	displayName,
+	href: `/${id}/`,
+	pull: false,
+	push,
+	isDefault: false,
+});
 const SHARED = [
 	{
 		id: "shared-1",
 		label: "Office",
-		serverUrl: "https://office.example.org/",
-		username: "office",
-		calendars: [{ id: "office", displayName: "Office", push: true }],
-	},
-];
-const CALENDARS = [
-	{
-		id: "office",
-		displayName: "Office",
 		scope: "shared",
-		push: true,
-		isDefault: false,
+		provider: "builtin:calendar/caldav",
+		available: true,
+		values: [
+			{ id: "serverUrl", value: "https://office.example.org/" },
+			{ id: "username", value: "office" },
+		],
+		calendars: [calendarNamed("office", "Office")],
 	},
 ];
-
 function answers(overrides: Record<string, (input: unknown) => unknown> = {}) {
 	return {
 		settings: () => ({ removeMode: "delete" }),
 		sharedAccounts: () => SHARED,
-		calendars: () => CALENDARS,
+		services: () => SERVICES,
 		saveSettings: () => ({}),
 		saveSharedAccount: () => SHARED[0],
 		deleteSharedAccount: () => ({}),
@@ -63,6 +84,15 @@ function mount(overrides: Record<string, (input: unknown) => unknown> = {}) {
 	});
 }
 
+/** The switch of a calendar that says whether it receives events. */
+const sendSwitch = (
+	screen: Awaited<ReturnType<typeof mount>>["screen"],
+	name: string,
+) =>
+	screen
+		.getByRole("group", { name: `Calendar ${name}` })
+		.getByRole("checkbox", { name: "Send events here" });
+
 describe("AdminCalendars", () => {
 	it("shows the settings, the shared accounts and the calendars that receive events", async () => {
 		const { screen } = await mount();
@@ -71,11 +101,7 @@ describe("AdminCalendars", () => {
 				screen.getByRole("combobox", { name: "When an event is removed" }),
 			)
 			.toHaveValue("delete");
-		await expect
-			.element(
-				screen.getByRole("checkbox", { name: "Office: Send events here" }),
-			)
-			.toBeChecked();
+		await expect.element(sendSwitch(screen, "Office")).toBeChecked();
 		await expectNoAxeViolations(screen.container);
 	});
 
@@ -99,9 +125,7 @@ describe("AdminCalendars", () => {
 	it("sends a shared calendar's flag when it is changed", async () => {
 		const { screen, call } = await mount();
 		await settle();
-		await screen
-			.getByRole("checkbox", { name: "Office: Send events here" })
-			.click();
+		await sendSwitch(screen, "Office").click();
 		await vi.waitFor(() =>
 			expect(call).toHaveBeenCalledWith("builtin:calendar", "setCalendar", {
 				calendarId: "office",
@@ -126,9 +150,12 @@ describe("AdminCalendars", () => {
 				"saveSharedAccount",
 				{
 					label: "Books",
-					serverUrl: "https://books.example.org/",
-					username: "books",
-					password: "pw",
+					provider: "builtin:calendar/caldav",
+					fields: {
+						serverUrl: "https://books.example.org/",
+						username: "books",
+						password: "pw",
+					},
 				},
 			),
 		);
@@ -213,8 +240,13 @@ describe("AdminCalendars", () => {
 				{
 					id: "shared-2",
 					label: "Books",
-					serverUrl: "https://books.example.org/",
-					username: "books",
+					scope: "shared",
+					provider: "builtin:calendar/caldav",
+					available: true,
+					values: [
+						{ id: "serverUrl", value: "https://books.example.org/" },
+						{ id: "username", value: "books" },
+					],
 					calendars: [],
 				},
 			],
@@ -252,39 +284,18 @@ describe("AdminCalendars", () => {
 
 	it("shows a shared calendar that does not receive events with its switch off", async () => {
 		const { screen } = await mount({
-			calendars: () => [
-				...CALENDARS,
-				{
-					id: "family",
-					displayName: "Family",
-					scope: "user",
-					push: true,
-					isDefault: true,
-				},
-				{
-					id: "quiet",
-					displayName: "Quiet",
-					scope: "shared",
-					push: false,
-					isDefault: false,
-				},
-			],
 			sharedAccounts: () => [
 				{
 					...SHARED[0]!,
 					calendars: [
-						{ id: "office", displayName: "Office", push: true },
-						{ id: "quiet", displayName: "Quiet", push: false },
+						calendarNamed("office", "Office"),
+						calendarNamed("quiet", "Quiet", false),
 					],
 				},
 			],
 		});
 		await settle();
-		await expect
-			.element(
-				screen.getByRole("checkbox", { name: "Quiet: Send events here" }),
-			)
-			.not.toBeChecked();
+		await expect.element(sendSwitch(screen, "Quiet")).not.toBeChecked();
 	});
 
 	it("saves an edited shared account under its id", async () => {

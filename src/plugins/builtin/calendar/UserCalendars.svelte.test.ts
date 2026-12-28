@@ -22,12 +22,35 @@ beforeEach(() =>
 );
 afterEach(() => setContextProvider(() => undefined));
 
+/** The CalDAV service as the server describes it to the form. */
+const SERVICES = [
+	{
+		key: "builtin:calendar/caldav",
+		label: "CalDAV",
+		signIn: false,
+		fields: [
+			{
+				id: "serverUrl",
+				label: "Server address",
+				type: "url",
+				required: true,
+			},
+			{ id: "username", label: "User name", type: "text", required: true },
+			{ id: "password", label: "Password", type: "secret", required: true },
+		],
+	},
+];
 const ACCOUNTS = [
 	{
 		id: "acc-1",
 		label: "Home",
-		serverUrl: "https://cal.example.org/",
-		username: "ana",
+		scope: "user",
+		provider: "builtin:calendar/caldav",
+		available: true,
+		values: [
+			{ id: "serverUrl", value: "https://cal.example.org/" },
+			{ id: "username", value: "ana" },
+		],
 		calendars: [
 			{
 				id: "work",
@@ -79,6 +102,7 @@ const FEED_LINKS = {
 function answers(overrides: Record<string, (input: unknown) => unknown> = {}) {
 	return {
 		accounts: () => ACCOUNTS,
+		services: () => SERVICES,
 		sourceKinds: () => KINDS,
 		calendars: () => CALENDARS,
 		testAccount: () => ({
@@ -136,9 +160,12 @@ describe("UserCalendars", () => {
 			.element(screen.getByRole("status"))
 			.toHaveTextContent("Connected. Found 2 calendars.");
 		expect(call).toHaveBeenCalledWith("builtin:calendar", "testAccount", {
-			serverUrl: "https://office.example.org/",
-			username: "office",
-			password: "",
+			provider: "builtin:calendar/caldav",
+			fields: {
+				serverUrl: "https://office.example.org/",
+				username: "office",
+				password: "",
+			},
 		});
 	});
 
@@ -151,8 +178,12 @@ describe("UserCalendars", () => {
 			expect(call).toHaveBeenCalledWith("builtin:calendar", "saveAccount", {
 				id: "acc-1",
 				label: "Home",
-				serverUrl: "https://cal.example.org/",
-				username: "ana",
+				provider: "builtin:calendar/caldav",
+				fields: {
+					serverUrl: "https://cal.example.org/",
+					username: "ana",
+					password: "",
+				},
 			}),
 		);
 		await expect
@@ -173,9 +204,12 @@ describe("UserCalendars", () => {
 		await vi.waitFor(() =>
 			expect(call).toHaveBeenCalledWith("builtin:calendar", "saveAccount", {
 				label: "Work",
-				serverUrl: "https://work.example.org/",
-				username: "ana",
-				password: "secret",
+				provider: "builtin:calendar/caldav",
+				fields: {
+					serverUrl: "https://work.example.org/",
+					username: "ana",
+					password: "secret",
+				},
 			}),
 		);
 	});
@@ -416,7 +450,10 @@ describe("UserCalendars", () => {
 			expect(call).toHaveBeenCalledWith(
 				"builtin:calendar",
 				"testAccount",
-				expect.objectContaining({ accountId: "acc-1", password: "" }),
+				expect.objectContaining({
+					id: "acc-1",
+					fields: expect.objectContaining({ password: "" }),
+				}),
 			),
 		);
 	});

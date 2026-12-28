@@ -35,10 +35,6 @@
 		"message": "Passwort",
 		"description": "Label of the CalDAV password field."
 	},
-	"account_password_keep": {
-		"message": "Leer lassen, um das gespeicherte Passwort zu behalten.",
-		"description": "Hint under the password field when editing an account."
-	},
 	"account_test": {
 		"message": "Verbindung testen",
 		"description": "Button that checks the account and lists its calendars."
@@ -130,5 +126,57 @@
 	"export_calendars": {
 		"message": "Kalender",
 		"description": "A label in the summary of a person export."
+	},
+	"account_service": {
+		"message": "Dienst",
+		"description": "Label of the choice of the calendar service of an account, and in the summary of a person export."
+	},
+	"service_caldav": {
+		"message": "CalDAV",
+		"description": "Name of the built-in calendar service."
+	},
+	"service_off": {
+		"message": "Der Dienst dieses Kontos ist ausgeschaltet. Seine Termine bleiben, wie sie sind, bis die Administration ihn wieder einschaltet.",
+		"description": "Shown at an account whose service comes from a plugin that is off."
+	},
+	"account_secret_keep": {
+		"message": "Leer lassen, um den gespeicherten Wert zu behalten.",
+		"description": "Hint under a password or key field when editing an account."
+	},
+	"account_optional": {
+		"message": "{$label} (optional)",
+		"description": "Label of a field that may stay empty; {$label} is its name."
+	},
+	"account_cancel": {
+		"message": "Abbrechen",
+		"description": "Button that leaves the form of an account that is being changed."
+	},
+	"account_sign_in": {
+		"message": "Bei {$service} anmelden",
+		"description": "Button that opens the sign-in page of a calendar service; {$service} is its name."
+	},
+	"account_sign_in_again": {
+		"message": "Erneut bei {$service} anmelden",
+		"description": "Button that opens the sign-in page of a calendar service for an account that is already connected; {$service} is its name."
+	},
+	"account_sign_in_hint": {
+		"message": "Du gibst dein Passwort bei {$service} ein, nicht hier. Danach kommst du auf diese Seite zurück.",
+		"description": "Explains the sign-in at a calendar service; {$service} is its name."
+	},
+	"account_connected": {
+		"message": "Das Konto ist verbunden. Wähle unten, welche Kalender benutzt werden.",
+		"description": "Shown after somebody came back from the sign-in page of a calendar service."
+	},
+	"account_connect_expired": {
+		"message": "Das hat zu lange gedauert, oder der Link wurde schon benutzt. Starte die Anmeldung neu.",
+		"description": "Shown when somebody came back from the sign-in page of a calendar service too late or twice."
+	},
+	"account_connect_failed": {
+		"message": "Das Konto konnte nicht verbunden werden. Versuche es erneut oder frage deine Administration.",
+		"description": "Shown when the sign-in at a calendar service did not work."
+	},
+	"calendar_flags": {
+		"message": "Kalender {$name}",
+		"description": "Name of the group of switches of one calendar, for screen readers; {$name} is the calendar."
 	}
 }

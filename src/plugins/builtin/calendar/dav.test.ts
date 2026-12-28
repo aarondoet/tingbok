@@ -107,7 +107,6 @@ describe("the CalDAV client", () => {
 				{
 					href: other.calendarUrl("plain"),
 					displayName: other.calendarUrl("plain"),
-					ctag: "ctag-plain",
 				},
 			]);
 		} finally {
@@ -174,25 +173,5 @@ describe("the CalDAV client", () => {
 		expect(connectionReason(new Error("down"))).toBe(
 			m.error_account_unreachable,
 		);
-	});
-
-	it("discovers a calendar whose server reports no change tag, without one", async () => {
-		const plain = await startFakeCaldav({
-			username: "ana",
-			password: "pw-ana",
-			calendars: [{ name: "old", displayName: "Old", ctag: false }],
-		});
-		try {
-			const [found] = await discoverCalendars({
-				...connection,
-				serverUrl: plain.url,
-			});
-			expect(found).toEqual({
-				href: plain.calendarUrl("old"),
-				displayName: "Old",
-			});
-		} finally {
-			await plain.close();
-		}
 	});
 });

@@ -18,6 +18,7 @@ import { type FakeCaldav, startFakeCaldav } from "@tingbok/plugin-sdk/testing";
 import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import en from "./messages/english.ts";
+import { CALDAV } from "./providers.ts";
 
 vi.mock("./i18n.gen.js", () =>
 	sampleMessages("plugin_builtin_calendar_", Object.keys(en)),
@@ -82,9 +83,12 @@ beforeAll(async () => {
 	// The shared office calendar is set up once, on the first instance; the second reads it from the database.
 	await act(first, "saveSharedAccount", {
 		label: "Office",
-		serverUrl: office.url,
-		username: "office",
-		password: "pw-office",
+		provider: CALDAV,
+		fields: {
+			serverUrl: office.url,
+			username: "office",
+			password: "pw-office",
+		},
 	});
 	const [shared] = await act<{ calendars: { id: string }[] }[]>(
 		first,

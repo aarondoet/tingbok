@@ -100,9 +100,9 @@ beforeAll(async () => {
 		scope: "shared",
 		ownerId: null,
 		label: "Shared",
-		serverUrl: "https://dav.example.org",
-		username: "shared",
-		sealedPassword: "sealed",
+		provider: "builtin:calendar/caldav",
+		values: { serverUrl: "https://dav.example.org", username: "shared" },
+		secrets: { password: "sealed" },
 		createdAt: now,
 		updatedAt: now,
 	});

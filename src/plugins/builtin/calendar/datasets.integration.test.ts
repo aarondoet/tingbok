@@ -12,6 +12,7 @@ import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import en from "./messages/english.ts";
 import manifest from "./manifest.ts";
+import { CALDAV } from "./providers.ts";
 import { account, calendar } from "./schema.ts";
 import server from "./server.ts";
 
@@ -43,9 +44,12 @@ async function setup(): Promise<DatasetSeed> {
 		scope: ownerId === null ? "shared" : "user",
 		ownerId,
 		label: `Account ${id}`,
-		serverUrl: "https://dav.example.org/",
-		username: `user-${id}`,
-		sealedPassword: "SECRET-sealed",
+		provider: CALDAV,
+		values: {
+			serverUrl: "https://dav.example.org/",
+			username: `user-${id}`,
+		},
+		secrets: { password: "SECRET-sealed" },
 		createdAt: day(on),
 		updatedAt: day(on),
 	});
@@ -107,11 +111,34 @@ it("gives a user their accounts with the calendars, never the password", async (
 			others: 0,
 			internal: 0,
 			data: {
-				username: "user-a-1",
+				values: { username: "user-a-1" },
 				calendars: [{ displayName: "Home" }, { displayName: "Work" }],
 			},
 		},
 	]);
 	expect(JSON.stringify(records)).not.toContain("SECRET");
 	expect(records[0]!.summary).toContain("Home, Work");
+});
+
+it("names the service by its key, and the fields by their ids, while its plugin is off", async () => {
+	const seeded = await setup();
+	try {
+		await seeded.host
+			.db(ID)
+			.update(account)
+			.set({ provider: "example:gone/cloud", values: { club: "rowing" } });
+		const [record] = await seeded.host.as({ kind: "user" }, () =>
+			seeded.host.datasets.disclose(KEY, {
+				ids: ["a-1"],
+				subject: { user: ["u-1"] },
+				locale: "en",
+				timeZone: "UTC",
+			}),
+		);
+		expect(record!.summary).toContain("example:gone/cloud");
+		expect(record!.summary).toContain("club");
+		expect(record!.summary).toContain("rowing");
+	} finally {
+		await seeded.host.close();
+	}
 });
