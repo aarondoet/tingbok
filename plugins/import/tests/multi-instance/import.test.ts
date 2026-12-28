@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -7,7 +7,6 @@ import {
 	type RunningMockOidc,
 	startMockOidc,
 } from "@tingbok/mock-oidc";
-import { parse, stringify } from "devalue";
 import { afterAll, expect, it } from "vitest";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import { readZip, zipText } from "../../../../tests/helpers/zip.ts";
@@ -17,6 +16,7 @@ import {
 	startInstances,
 	until,
 } from "../../../../tests/multi-instance/harness.ts";
+import { pluginActions } from "../../../../tests/multi-instance/plugin-action.ts";
 import {
 	mockUser,
 	PUBLIC_URL,
@@ -47,19 +47,6 @@ const [a, b] = (await startInstances(2, database, {
 	ADDRESS_HEADER: "X-Forwarded-For",
 })) as [Instance, Instance];
 
-/** The address of the remote function `callPluginAction`, as the built client names it. */
-function actionPath(): string {
-	const folder = "build/client/_app/immutable/chunks";
-	for (const name of readdirSync(folder)) {
-		if (!name.endsWith(".js")) continue;
-		const id = /[a-z0-9]+\/callPluginAction/.exec(
-			readFileSync(join(folder, name), "utf8"),
-		);
-		if (id) return `/_app/remote/${id[0]}`;
-	}
-	throw new Error("The build has no callPluginAction");
-}
-
 it("imports each protocol once, whichever instance does a step", async () => {
 	const enabled = await fetch(
 		`${a.url}/test/plugin-pages?active=${encodeURIComponent(PLUGINS)}`,
@@ -81,27 +68,10 @@ it("imports each protocol once, whichever instance does a step", async () => {
 		cookie: cookies.header(),
 		"x-forwarded-for": "198.51.100.60",
 	};
-	const act = async <T>(
-		instance: Instance,
-		name: string,
-		input: object,
-	): Promise<T> => {
-		const response = await fetch(`${instance.url}${actionPath()}`, {
-			method: "POST",
-			headers: { ...headers, "content-type": "application/json" },
-			body: JSON.stringify({
-				payload: Buffer.from(
-					stringify({ plugin: "tingbok:import", name, input }),
-				).toString("base64url"),
-				refreshes: [],
-			}),
-		});
-		const text = await response.text();
-		expect(response.status, text).toBe(200);
-		const answer = JSON.parse(text) as { type: string; data: string };
-		expect(answer.type, text).toBe("result");
-		return (parse(answer.data) as { _: T })._;
-	};
+	const act = pluginActions("tingbok:import", {
+		cookies,
+		address: "198.51.100.60",
+	});
 	/** Does a step on both instances at once. */
 	const both = <T>(name: string, input: object) =>
 		Promise.all([a, b].map((instance) => act<T>(instance, name, input)));
