@@ -445,6 +445,8 @@ describe("the testkit's protocol reader", () => {
 			).toBeUndefined();
 			expect((await ctx.protocols.get("a"))?.id).toBe("a");
 			expect(await ctx.protocols.get("zz")).toBeUndefined();
+			expect((await ctx.protocols.getBySlug("a"))?.id).toBe("a");
+			expect(await ctx.protocols.getBySlug("zz")).toBeUndefined();
 			expect(await ctx.protocols.getType("t")).toBeUndefined();
 			expect(await ctx.attachments.list("a")).toEqual([]);
 			expect(
@@ -489,6 +491,33 @@ describe("the testkit's protocol reader", () => {
 				pdf("a", { version: "internal" }, { kind: "anonymous" }),
 			).rejects.toThrow(AccessDenied);
 			expect(await pdf("zz", {}, { kind: "system" })).toBeUndefined();
+			const page = (
+				options: { version?: "public" | "internal"; blockRef?: string },
+				actor: ActorRef = { kind: "system" },
+				id = "b",
+			) =>
+				host.as(actor, () =>
+					ctx.protocols.exportHtml({ protocolId: id, ...options }),
+				);
+			expect(await page({})).toEqual({
+				html: expect.stringContaining(
+					"<title>b</title></head><body><p>open</p>",
+				),
+				filename: "b.html",
+			});
+			expect((await page({ version: "internal" }))?.html).toContain(
+				"open+secret",
+			);
+			expect(await page({ blockRef: "b1" })).toEqual({
+				html: expect.stringContaining("<p>b1</p>"),
+				filename: "b-b1.html",
+			});
+			for (const version of ["public", "internal"] as const) {
+				await expect(page({ version }, { kind: "anonymous" })).rejects.toThrow(
+					AccessDenied,
+				);
+			}
+			expect(await page({}, undefined, "zz")).toBeUndefined();
 			const stored = async (protocolId: string, kind: string) => {
 				const found = await ctx.protocols.readStoredExport({
 					protocolId,

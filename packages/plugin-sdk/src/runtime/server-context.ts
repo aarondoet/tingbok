@@ -93,6 +93,7 @@ export class PluginServiceUnavailable extends Error {
 /** Every method of `ctx.protocols`; the type makes a new one show up here. */
 const PROTOCOL_METHODS: Record<keyof ProtocolReader, true> = {
 	get: true,
+	getBySlug: true,
 	readText: true,
 	readTree: true,
 	readAgenda: true,
@@ -109,6 +110,7 @@ const PROTOCOL_METHODS: Record<keyof ProtocolReader, true> = {
 	listIds: true,
 	find: true,
 	exportPdf: true,
+	exportHtml: true,
 	readStoredExport: true,
 };
 

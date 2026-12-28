@@ -1,12 +1,18 @@
 /*
- * The PDF of a protocol for a plugin (`ctx.protocols.exportPdf`): the download route's resolution,
+ * The PDF of a protocol for a plugin (`ctx.protocols.exportPdf`), and its page as HTML (`exportHtml`): the download route's resolution,
  * permissions and rendering, for whoever the plugin's code acts for. The system (a job) is not subject to
  * groups, and a visitor gets what an anonymous download gets.
  */
 import { raise } from "../errors.ts";
 import type { Policy } from "../permissions/policy.ts";
 import type { Actor } from "../permissions/types.ts";
-import { exportProtocolPdf, type ExportDeps, storedExport } from "./export.ts";
+import {
+	exportProtocolHtml,
+	exportProtocolPdf,
+	type ExportDeps,
+	type ExportRequest,
+	storedExport,
+} from "./export.ts";
 import type { ExportVersion } from "./render.ts";
 
 /** What the export needs, without the policy (the policy is loaded per call). */
@@ -26,6 +32,33 @@ export type PluginPdfOptions = {
 /** The default locale of a user without a saved one, the same as the host's negotiation. */
 export const DEFAULT_LOCALE = "en";
 
+/** Runs an export of the download route for a plugin: the same request, for `actor` in the language of the user. */
+async function exportFor<T>(
+	deps: PluginPdfDeps,
+	protocolId: string,
+	{ version, blockRef }: PluginPdfOptions,
+	actor: Actor,
+	run: (deps: ExportDeps, request: ExportRequest) => Promise<T | undefined>,
+): Promise<T | undefined> {
+	const row = await deps.database.query.protocol.findFirst({
+		columns: { slug: true },
+		where: { id: protocolId },
+	});
+	if (row === undefined) return undefined;
+	const locale =
+		actor.kind === "user" ? await deps.userLocale(actor.id) : undefined;
+	return run(
+		{ ...deps, policy: await deps.loadPolicy() },
+		{
+			slug: row.slug,
+			actor,
+			version: version ?? null,
+			blockRef,
+			locale: locale ?? DEFAULT_LOCALE,
+		},
+	);
+}
+
 /**
  * The PDF the options name, or `undefined` when the protocol (or the block) does not exist. A reader
  * without the permission gets the export's own error (403, or 401 for an anonymous actor).
@@ -36,26 +69,24 @@ export async function pluginPdf(
 	options: PluginPdfOptions,
 	actor: Actor,
 ): Promise<{ bytes: Uint8Array; filename: string } | undefined> {
-	const row = await deps.database.query.protocol.findFirst({
-		columns: { slug: true },
-		where: { id: protocolId },
-	});
-	if (row === undefined) return undefined;
-	const locale =
-		actor.kind === "user" ? await deps.userLocale(actor.id) : undefined;
-	const file = await exportProtocolPdf(
-		{ ...deps, policy: await deps.loadPolicy() },
-		{
-			slug: row.slug,
-			actor,
-			version: options.version ?? null,
-			blockRef: options.blockRef,
-			locale: locale ?? DEFAULT_LOCALE,
-		},
+	const file = await exportFor(
+		deps,
+		protocolId,
+		options,
+		actor,
+		exportProtocolPdf,
 	);
-	return file === undefined
-		? undefined
-		: { bytes: file.bytes, filename: file.filename };
+	return file && { bytes: file.bytes, filename: file.filename };
+}
+
+/** The page of that PDF as HTML (`ctx.protocols.exportHtml`), under the same rules. */
+export function pluginHtml(
+	deps: PluginPdfDeps,
+	protocolId: string,
+	options: PluginPdfOptions,
+	actor: Actor,
+): Promise<{ html: string; filename: string } | undefined> {
+	return exportFor(deps, protocolId, options, actor, exportProtocolHtml);
 }
 
 /**

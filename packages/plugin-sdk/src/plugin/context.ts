@@ -578,6 +578,8 @@ export interface ProtocolBlockUpdate {
  */
 export interface ProtocolReader {
 	get(protocolId: string): Promise<ProtocolSummary | undefined>;
+	/** The protocol with this slug, the last part of its page's address. */
+	getBySlug(slug: string): Promise<ProtocolSummary | undefined>;
 	readText(
 		protocolId: string,
 		options: { version: "public" | "internal" },
@@ -668,6 +670,18 @@ export interface ProtocolReader {
 		version?: "public" | "internal";
 		blockRef?: string;
 	}): Promise<{ bytes: Uint8Array; filename: string } | undefined>;
+	/**
+	 * The page that `exportPdf` prints, as an HTML document of its own: the meeting type's PDF template with the
+	 * text of the version, images as `data:` URLs, no scripts and nothing to load. For converting it to another format.
+	 * Header and footer are not in it. The same rules as `exportPdf`; a published protocol is rendered from its
+	 * published text.
+	 */
+	exportHtml(input: {
+		protocolId: string;
+		/** The version to show; the public one by default. */
+		version?: "public" | "internal";
+		blockRef?: string;
+	}): Promise<{ html: string; filename: string } | undefined>;
 	/**
 	 * A file this plugin added at publish (`export.publish.extra`), by its `kind`, of a published protocol.
 	 * The kind must be the plugin's own (`<plugin id>/…`). Stored extras are public: the reader needs

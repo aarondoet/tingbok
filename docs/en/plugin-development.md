@@ -1111,11 +1111,11 @@ An overview to find things by; the declarations in the SDK describe each call ex
 | `ctx.users.get`, `ctx.users.list`, `ctx.users.search`, `ctx.users.withGroups` | the accounts: one, all page by page, by a part of the name, and those in SSO groups |
 | `ctx.auth.localeOf` | the language a user has saved |
 | `ctx.types.readable`, `ctx.types.readers` | the meeting types they may read, and at system level who may read one |
-| `ctx.protocols.get`, `ctx.protocols.getType` | a protocol without its text, and a meeting type |
+| `ctx.protocols.get`, `ctx.protocols.getBySlug`, `ctx.protocols.getType` | a protocol without its text, by its ID or by the last part of its address, and a meeting type |
 | `ctx.protocols.find`, `ctx.protocols.listIds` | protocols by type, status and date, and the IDs of all, page by page |
 | `ctx.protocols.readText`, `ctx.protocols.readTree`, `ctx.protocols.readAgenda` | the Markdown text, the parsed text with the `access` of each part, and the agenda items. The first two take `version: "public"` or `"internal"` |
 | `ctx.protocols.edit`, `ctx.protocols.editFrontMatter`, `ctx.protocols.editBlocks`, `ctx.protocols.appendToItem`, `ctx.protocols.create`, `ctx.protocols.changeStatus`, `ctx.protocols.publish`, `ctx.protocols.unpublish`, `ctx.protocols.deletePlanned` | [changing protocols](#changing-protocols) |
-| `ctx.protocols.exportPdf`, `ctx.protocols.readStoredExport` | the PDF of a protocol or of one block, and a file you added at publishing |
+| `ctx.protocols.exportPdf`, `ctx.protocols.exportHtml`, `ctx.protocols.readStoredExport` | the PDF of a protocol or of one block, the page it is printed from as HTML with embedded images, and a file you added at publishing |
 | `ctx.text.toPlainText` | Markdown without its syntax, as the search reads it |
 | `ctx.identity.assign` | gives your blocks their numbers when a protocol is compiled |
 | `ctx.views.define` | the data of [your blocks for readers](#showing-your-blocks-to-readers) |

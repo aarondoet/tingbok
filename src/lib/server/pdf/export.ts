@@ -36,6 +36,7 @@ import {
 	type AttachmentSource,
 	type PdfTemplate,
 	type ExportVersion,
+	type RenderedExport,
 } from "./render.ts";
 
 export type ExportDeps = {
@@ -112,20 +113,16 @@ export async function storedExport(
 	}
 }
 
-/** Resolves the PDF a request asks for; `undefined` when the protocol or the block does not exist. */
-export async function exportProtocolPdf(
-	deps: ExportDeps,
-	request: ExportRequest,
-): Promise<PdfFile | undefined> {
-	const { actor } = request;
-	if (
-		request.version !== null &&
-		request.version !== "public" &&
-		request.version !== "internal"
-	) {
-		raise("invalid-input");
-	}
-	const row = await deps.database.query.protocol.findFirst({
+/** The protocol a request names and the version it gets, once the permissions are checked. */
+type Allowed = {
+	row: NonNullable<Awaited<ReturnType<typeof protocolOf>>>;
+	version: ExportVersion;
+	/** The name of the file, without its extension. */
+	name: string;
+};
+
+function protocolOf(database: Database, slug: string) {
+	return database.query.protocol.findFirst({
 		columns: {
 			id: true,
 			slug: true,
@@ -135,8 +132,19 @@ export async function exportProtocolPdf(
 			dateOnly: true,
 		},
 		with: { type: { columns: { id: true, name: true, shortName: true } } },
-		where: { slug: request.slug },
+		where: { slug },
 	});
+}
+
+/** Checks a request; `undefined` when the protocol does not exist. */
+async function allow(
+	{ database, policy }: Pick<ExportDeps, "database" | "policy">,
+	{ slug, actor, version: asked, blockRef }: ExportRequest,
+): Promise<Allowed | undefined> {
+	if (asked !== null && asked !== "public" && asked !== "internal") {
+		raise("invalid-input");
+	}
+	const row = await protocolOf(database, slug);
 	if (row === undefined) return undefined;
 	const ref = {
 		kind: "protocol" as const,
@@ -144,40 +152,36 @@ export async function exportProtocolPdf(
 		typeId: row.typeId,
 		published: row.status === "published" || row.status === "publishing",
 	};
-	if (!deps.policy.can(actor, "core:protocol.read", ref)) {
+	if (!policy.can(actor, "core:protocol.read", ref)) {
 		raise(actor.kind === "anonymous" ? "unauthenticated" : "forbidden");
 	}
 	// Block exports are public by rule, whatever `version` says.
-	const version: ExportVersion =
-		request.blockRef !== undefined
-			? "public"
-			: ((request.version ?? "public") as ExportVersion);
+	const version = blockRef !== undefined ? "public" : (asked ?? "public");
 	if (
 		version === "internal" &&
-		!deps.policy.can(actor, "core:protocol.read-internal", ref)
+		!policy.can(actor, "core:protocol.read-internal", ref)
 	) {
 		raise("forbidden");
 	}
+	const name = blockRef === undefined ? row.slug : `${row.slug}-${blockRef}`;
+	return { row, version, name };
+}
 
-	const filename =
-		request.blockRef === undefined
-			? `${row.slug}.pdf`
-			: `${row.slug}-${request.blockRef}.pdf`;
-
-	if (request.blockRef === undefined && row.status === "published") {
-		const stored = await storedExport(deps, row.id, version);
-		if (stored !== undefined) return { bytes: stored, filename };
-	}
-
-	// Reading was allowed above and the protocol exists, so the text exists.
+/** Renders the page of an allowed request from the current or the frozen text; `undefined` without the block. */
+async function renderAllowed(
+	deps: Omit<ExportDeps, "pool" | "storage">,
+	{ row, version }: Allowed,
+	{ actor, blockRef, locale }: ExportRequest,
+): Promise<{ rendered: RenderedExport; templateVersion: number } | undefined> {
+	// Reading was allowed and the protocol exists, so the text exists.
 	let text: string | undefined = (await readProtocolText(
 		deps.access,
 		row.id,
 		actor,
 		{ version },
 	))!;
-	if (request.blockRef !== undefined) {
-		text = findBlock(text, deps.parseOptions, request.blockRef);
+	if (blockRef !== undefined) {
+		text = findBlock(text, deps.parseOptions, blockRef);
 		if (text === undefined) return undefined;
 	}
 
@@ -198,11 +202,7 @@ export async function exportProtocolPdf(
 		type: row.type,
 		template,
 		parseOptions: deps.parseOptions,
-		display: deps.display({
-			locale: request.locale,
-			timeZone: zone,
-			inApp: false,
-		}),
+		display: deps.display({ locale, timeZone: zone, inApp: false }),
 		attachments: deps.attachments(row.id),
 		hooks: deps.hooks,
 		generatedAt: deps
@@ -211,11 +211,43 @@ export async function exportProtocolPdf(
 			.toPlainDateTime()
 			.toString({ smallestUnit: "minute" })
 			.replace("T", " "),
-		lang: request.locale,
+		lang: locale,
 	});
+	return { rendered, templateVersion };
+}
+
+/** Resolves the PDF a request asks for; `undefined` when the protocol or the block does not exist. */
+export async function exportProtocolPdf(
+	deps: ExportDeps,
+	request: ExportRequest,
+): Promise<PdfFile | undefined> {
+	const allowed = await allow(deps, request);
+	if (allowed === undefined) return undefined;
+	const { row, version } = allowed;
+	const filename = `${allowed.name}.pdf`;
+	if (request.blockRef === undefined && row.status === "published") {
+		const stored = await storedExport(deps, row.id, version);
+		if (stored !== undefined) return { bytes: stored, filename };
+	}
+	const page = await renderAllowed(deps, allowed, request);
+	if (page === undefined) return undefined;
 	return {
-		bytes: await deps.pool.render(rendered),
+		bytes: await deps.pool.render(page.rendered),
 		filename,
-		templateVersion,
+		templateVersion: page.templateVersion,
 	};
+}
+
+/**
+ * The page such a PDF is printed from, as an HTML document, for a plugin that converts it. It is always rendered
+ * now, also for a published protocol, whose text is frozen.
+ */
+export async function exportProtocolHtml(
+	deps: Omit<ExportDeps, "pool" | "storage">,
+	request: ExportRequest,
+): Promise<{ html: string; filename: string } | undefined> {
+	const allowed = await allow(deps, request);
+	if (allowed === undefined) return undefined;
+	const page = await renderAllowed(deps, allowed, request);
+	return page && { html: page.rendered.html, filename: `${allowed.name}.html` };
 }

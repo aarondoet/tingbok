@@ -44,6 +44,7 @@ const notWired = {
 	editBlocks: refuse,
 	appendToItem: refuse,
 	exportPdf: refuse,
+	exportHtml: refuse,
 	readStoredExport: refuse,
 };
 
@@ -440,6 +441,9 @@ describe("protocolReader", () => {
 			/^2026-12-\d{2}$/,
 		);
 		expect(await reader.get(MISSING)).toBeUndefined();
+		const { slug } = (await reader.get(planned))!;
+		expect((await reader.getBySlug(slug))?.id).toBe(planned);
+		expect(await reader.getBySlug("no-such-slug")).toBeUndefined();
 
 		const started = await newProtocol(boardId, {
 			startsAtLocal: "2026-12-11 09:30:00",
@@ -508,6 +512,8 @@ describe("protocolReader for somebody", () => {
 		for (const actor of [user("outsider"), ANONYMOUS]) {
 			const reader = readerOf(actor);
 			expect(await reader.get(id)).toBeUndefined();
+			const { slug } = (await readerOf({ kind: "system" }).get(id))!;
+			expect(await reader.getBySlug(slug)).toBeUndefined();
 			expect(await reader.readText(id, { version: "public" })).toBeUndefined();
 			expect(await reader.readTree(id, { version: "public" })).toBeUndefined();
 			expect(await reader.readAgenda(id)).toBeUndefined();

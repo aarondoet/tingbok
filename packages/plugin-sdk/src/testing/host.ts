@@ -648,6 +648,10 @@ function fakeProtocolReader(
 	};
 	const reader: ProtocolReader = {
 		get: async (id) => readable(id),
+		getBySlug: async (slug) => {
+			const id = ids().find((id) => summary(id)!.slug === slug);
+			return id === undefined ? undefined : readable(id);
+		},
 		readText: async (id, { version }) => {
 			const internal = internalVersion(version);
 			if (readable(id) === undefined) return undefined;
@@ -761,6 +765,23 @@ function fakeProtocolReader(
 					`%PDF-fake ${version ?? "public"} ${id}${suffix}`,
 				),
 				filename: `${found.slug ?? id}${suffix}.pdf`,
+			};
+		},
+		// The testkit has no templates: the page shows the text of the version, or names the block.
+		exportHtml: async ({ protocolId: id, version = "public", blockRef }) => {
+			const found = find(id);
+			if (!found) return undefined;
+			if (readable(id) === undefined) refused("an export needs read");
+			const text = internalVersion(version)
+				? found.internalText
+				: found.publicText;
+			const name =
+				blockRef === undefined
+					? (found.slug ?? id)
+					: `${found.slug ?? id}-${blockRef}`;
+			return {
+				html: `<!doctype html><html lang="en"><head><title>${name}</title></head><body><p>${blockRef ?? text.replaceAll("&", "&amp;").replaceAll("<", "&lt;")}</p></body></html>`,
+				filename: `${name}.html`,
 			};
 		},
 		readStoredExport: async ({ protocolId: id, kind }) => {

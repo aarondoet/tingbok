@@ -37,6 +37,7 @@ import { protocolAccessDeps } from "../protocol-access/index.ts";
 import { startJobs, stopJobs } from "../jobs/index.ts";
 import { startStorage, stopStorage, storage } from "../storage/index.ts";
 import { requestPolicy } from "../permissions/request.ts";
+import { exportProtocolHtml } from "./export.ts";
 import { exportProtocolPdf, pdfPool, stopPdf } from "./index.ts";
 import { attachmentSource } from "./attachment-source.ts";
 import { PdfTimeoutError } from "./pool.ts";
@@ -610,6 +611,25 @@ Second note body
 				),
 			),
 		).toBe(404);
+	});
+});
+
+describe("the page of an export", () => {
+	it("does not exist for a protocol that is gone", async () => {
+		await expect(
+			exportProtocolHtml(
+				{
+					database: db(),
+					policy: await requestPolicy(member as App.Locals),
+				} as Parameters<typeof exportProtocolHtml>[0],
+				{
+					slug: "gone",
+					actor: { kind: "system" },
+					version: null,
+					locale: "en",
+				},
+			),
+		).resolves.toBeUndefined();
 	});
 });
 
