@@ -46,6 +46,22 @@ Another date, time, place or title is sent to everybody as a change, and a cance
 
 Invitations need mail to be set up. Until it is, nobody gets one, but the page **Events** shows them. You can create 20 events an hour that invite people by address.
 
+## Events that repeat
+
+Tick **The event repeats** in the form of a new event to make it a series: every day, week, month or year, every so many of them, and without an end, until a date or for a number of dates. The series begins at the start you entered, and the form shows its first dates. In your calendar it is one event that repeats. It keeps its time of day when the clocks change.
+
+## Changing and cancelling your events
+
+The page **Events** lists the coming events you created. **Change event** opens the form with what the event says now, and **Cancel event** calls it off. For a series you choose which dates you mean:
+
+- **Only this date** changes or cancels one date. The others stay as they are.
+- **This date and all following** ends the series before that date and begins a new one with your changes. The earlier dates keep what they said.
+- **The whole series** changes every date. Dates you changed one by one before keep what is different about them.
+
+A date of a series has no attendees of its own: everybody is invited to the whole series, and one answer counts for all its dates. After a change everybody who is invited gets one mail that says how the series repeats and which dates differ. After a change of one date the answers stay; when the whole series moves to another day or time, everybody is asked again.
+
+You can change only what you created in the app. Events from a connected calendar are read-only here, so change those in your calendar app. The other way round, a change you make to an event of the app in a calendar app is overwritten when the event changes here.
+
 ## The Upcoming block
 
 A protocol shows the events of shared calendars with a block whose fence name is `upcoming` (or `calendar`). Its front matter sets the window and the calendars:
@@ -103,12 +119,14 @@ Plugins write events through the exports of `builtin:calendar`:
 - `registerSourceKind` declares a kind of event (with its label and whether it is on by default) for people to choose. Call it in `ctx.plugins.extend`, so that every instance knows the kind.
 - `upsertEvent` writes an event with a stable source key, its title, its start and end as wall-clock dates and times, a location, a description, a status, reminders, and its audience: users, groups, everyone, or the shared calendar. The shared calendar is that of the meeting type the event's context names, or of the type of the protocol it names. Writing the same event again updates it. When another plugin refuses the event, it is removed, and `refused` holds the reason.
 - `attendees` of an event are people by their `personId` or others by their `address`, with a `name` if you like. Leaving somebody out of the next `upsertEvent` takes them off the list and tells them. `attendeesOf` lists them with their answers, and the event `builtin:calendar/attendee.replied` reports each new answer. Without an `audience` only the attendees receive the event.
+- `recurrence` makes an event a series, in `upsertEvent` and `createEvent`: a `rule` such as `FREQ=WEEKLY;BYDAY=MO`, and `exceptions`, the dates that are left out or say something else. `@tingbok/plugin-sdk/recurrence` reads and writes rules. A rule has `FREQ`, `INTERVAL`, `BYDAY`, `BYSETPOS`, and `UNTIL` (a date) or `COUNT`; anything else is refused.
 - `removeEvent` removes an event by its source key. Its attendees are told that it is cancelled, unless you pass `{ notify: false }`.
 - `registerProvider` adds a calendar service beside CalDAV. The plugin guide describes it under "A calendar service".
-- `createEvent` creates a single event in one calendar, for whoever your code acts for: a user needs the right to create events and a calendar they may write to; at system level it is any calendar that receives events. It can have `attendees` too. The answer holds the event's key, for `attendeesOf`.
+- `createEvent` creates an event in one calendar, for whoever your code acts for: a user needs the right to create events and a calendar they may write to; at system level it is any calendar that receives events. It can have `attendees` too. The answer holds the event's key, for `attendeesOf` and the next functions.
+- `getEvent` answers an event that `createEvent` or the form made, `listDates` its coming dates, and `changeEvent` and `cancelEvent` change it: as a whole, or for a series one date (`scope: "this"`) or a date with all following ones (`scope: "following"`). `at` names the date by the start its rule gives, also when it was moved. A user reaches only what they created. When a change makes a new series, the answer holds its key.
 
 A reminder is a number of minutes before the start (`reminders: [{ minutesBefore: 30 }]`, up to four weeks). The calendar app of whoever receives the event shows it; an all-day event starts at midnight. Many calendar apps ignore the reminders of a subscribed feed.
 
-A handler of `builtin:calendar/event.before-write` sees each event before it is written, with the plugin that writes it: those of `upsertEvent` and `createEvent`, and those somebody types into the calendar's form. It changes the title, times, details, reminders, attendees and, for `upsertEvent`, the audience, or refuses the event with a reason. An event that is already written passes it again only when its plugin writes it again.
+A handler of `builtin:calendar/event.before-write` sees each event before it is written, with the plugin that writes it: those of `upsertEvent` and `createEvent`, and those somebody types into the calendar's form. It changes the title, times, details, reminders, attendees and, for `upsertEvent`, the audience, or refuses the event with a reason. It sees the event again, in its new version, whenever its plugin writes it or its creator changes it, and both parts when a series is split. So a handler must give the same answer for the same event. For a series, `recurrence` holds the rule and the dates that differ.
 
 The `CalendarPicker` component lets a plugin offer a calendar choice; the `EventForm`, `EventList` and `CalendarBadge` components show events and create them. These components need the Calendar plugin; without it, the plugin that uses them should hide them.

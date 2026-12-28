@@ -1,6 +1,6 @@
 # ADR 0049: Recurrence rules expanded by rrule-temporal behind a validating wrapper
 
-- Status: accepted
+- Status: accepted, amended by ADR 0091 (the wrapper is `packages/plugin-sdk/src/recurrence/rule.ts`, exported as `@tingbok/plugin-sdk/recurrence`; `FREQ` can also be `DAILY` and `YEARLY`)
 - Date: 2026-12-10
 
 ## Context
