@@ -18,6 +18,20 @@ export async function startMeeting(page: Page): Promise<void> {
 }
 
 /**
+ * Compiles the draft the page shows once more, and returns once the server has done it. The page may look the same
+ * afterwards, and a test that leaves it earlier cancels the request.
+ */
+export async function compileAgain(page: Page): Promise<void> {
+	const compiled = page.waitForResponse(
+		(response) =>
+			response.request().method() === "POST" &&
+			new URL(response.url()).pathname.endsWith("/compile"),
+	);
+	await page.getByRole("button", { name: "Compile draft" }).click();
+	expect((await compiled).ok()).toBe(true);
+}
+
+/**
  * Adds `author: "<handle>"` as the line below the front matter's `date`, in the source editor of a
  * protocol page that is open for editing. The handle is quoted: a plain YAML scalar cannot start with `@`.
  * Returns once the line is stored: the page is reloaded after the save and the line is still there.
