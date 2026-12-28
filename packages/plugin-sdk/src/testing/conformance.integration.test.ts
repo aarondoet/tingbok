@@ -79,7 +79,7 @@ const used = (name: string, version: string): TestPlugin => ({
 const plugins = [
 	...fixtures,
 	used("attendance", "0.9.0"),
-	used("calendar", "0.10.0"),
+	used("calendar", "0.11.0"),
 	used("mail", "0.7.0"),
 	used("meetings", "0.12.0"),
 	used("motions", "0.10.0"),
