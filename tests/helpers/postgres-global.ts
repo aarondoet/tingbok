@@ -22,11 +22,18 @@ export const POSTGRES_IMAGE = "postgres:19";
  */
 export const POSTGRES_MAX_CONNECTIONS = 1000;
 
-/** The server command that applies `POSTGRES_MAX_CONNECTIONS` to a Testcontainers `postgres:19`. */
+/**
+ * The server command of a Testcontainers `postgres:19`: the connection limit, and no waiting for the disk.
+ * The data is thrown away after the run, so nothing is lost without `fsync`. With it, every commit waits while
+ * the files of a scratch database are written or deleted: on a busy disk that took up to six seconds, longer than
+ * the time a hook of a plugin has.
+ */
 export const POSTGRES_COMMAND = [
 	"postgres",
 	"-c",
 	`max_connections=${POSTGRES_MAX_CONNECTIONS}`,
+	"-c",
+	"fsync=off",
 ];
 
 /**
