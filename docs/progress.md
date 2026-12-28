@@ -228,6 +228,7 @@ A plugin contract that external plugins do not have to wait for, decided 2026-12
 | B34 | Feeds of other plugins | ✅ done | `registerFeed` offers a plugin's entries as Atom and RSS, loaded with the rights of a visitor; the point `tingbok:feeds/entry` changes entries or leaves them out; `refresh` clears the caches of every instance. |
 | B35 | Calendar services of other plugins | ✅ done | `registerProvider` adds a calendar service with its own fields or a sign-in at its page (ADR 0089). CalDAV is the first provider. The settings show the switch "Show events from this calendar", which was missing, and event lists show times in the reader's zone and language. |
 | B36 | Attendees of events | ✅ done | Events invite people and mail addresses. The app sends the mails, and answers come back through a link (ADR 0090). Planned meetings invite the expected members of their type, and the attendance panel shows the answers. The page "Events" lists a user's invitations and own events. |
+| B37 | Events that repeat | ✅ done | Events and those of plugins can be series with exceptions (`src/plugins/builtin/calendar/series.ts`), and creators change or cancel one date, all following or the whole event (`change.ts`, `own.ts`, ADR 0091). Exports `getEvent`, `listDates`, `changeEvent` and `cancelEvent`. In the SDK: `@tingbok/plugin-sdk/recurrence` and `RecurrenceBuilder`, which the host had to itself. Meeting types can repeat on the same day of the month. |
 
 ## Official plugins
 

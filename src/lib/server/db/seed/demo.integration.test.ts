@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { configFor } from "../../../../../tests/helpers/db.ts";
 import { useTestDatabase } from "../../../../../tests/helpers/postgres.ts";
-import { parseRecurrence } from "#lib/time/recurrence.ts";
+import { parseRecurrence } from "@tingbok/plugin-sdk/recurrence";
 import { Temporal } from "#lib/time/temporal.ts";
 import { dbConnectionOptions } from "../../config.ts";
 import { connect } from "../client.ts";

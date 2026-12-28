@@ -616,6 +616,42 @@ describe("events at the service", () => {
 		expect(await linkOf(1)).toBeUndefined();
 	});
 
+	it("are written with their rule and the dates that differ, when they repeat", async () => {
+		await connected();
+		const at = (day: number, hour = 18) =>
+			Temporal.PlainDateTime.from({ year: 2027, month: 1, day, hour });
+		await cloud.plugins.get("builtin:calendar")!.upsertEvent({
+			sourceKey: training(2),
+			title: "Weekly training",
+			start: at(13),
+			recurrence: {
+				rule: "FREQ=WEEKLY;BYDAY=WE;COUNT=5",
+				exceptions: [
+					{ at: at(20) },
+					{ at: at(27), event: { title: "Late training", start: at(27, 20) } },
+				],
+			},
+			audience: { users: ["u-ana"] },
+		});
+		await runQueued();
+		const [, written] = service.write.mock.lastCall!;
+		const { recurrence } = written.event;
+		expect(recurrence!.rule).toBe("FREQ=WEEKLY;BYDAY=WE;COUNT=5");
+		expect(
+			recurrence!.exceptions!.map((exception) => [
+				exception.at.toString(),
+				exception.event?.title,
+				exception.event?.start.toString(),
+			]),
+		).toEqual([
+			["2027-01-20T18:00:00", undefined, undefined],
+			["2027-01-27T18:00:00", "Late training", "2027-01-27T20:00:00"],
+		]);
+		expect(written.ics).toContain("RRULE:FREQ=WEEKLY;BYDAY=WE;COUNT=5");
+		expect(written.ics).toMatch(/EXDATE[^\r\n]*:20270120T180000/);
+		expect(written.ics).toMatch(/RECURRENCE-ID[^\r\n]*:20270127T180000/);
+	});
+
 	it("are read as text or as what they say, from where the last answer ended", async () => {
 		const { calendarId } = await connected();
 		const answer: CalendarChanges = {

@@ -1,7 +1,7 @@
 <!-- Gallery: the recurrence builder, starting from a weekly repeat on a Monday at 18:30. -->
 <script lang="ts">
-	import { newRecurrenceForm } from "#lib/time/recurrence-form.ts";
-	import { Temporal } from "#lib/time/temporal.ts";
+	import { newRecurrenceForm } from "../recurrence/index.ts";
+	import { Temporal } from "../time/index.ts";
 	import RecurrenceBuilder from "./RecurrenceBuilder.svelte";
 
 	let form = $state(

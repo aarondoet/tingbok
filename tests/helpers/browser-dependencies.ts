@@ -37,6 +37,7 @@ export const browserDependencies = [
 	"remark-frontmatter",
 	"remark-parse",
 	"remark-stringify",
+	"rrule-temporal",
 	"semver",
 	"unified",
 	"valibot",

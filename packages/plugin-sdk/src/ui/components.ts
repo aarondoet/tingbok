@@ -38,6 +38,7 @@ export { default as P } from "./P.svelte";
 export { default as Pagination } from "./Pagination.svelte";
 export { default as Popover } from "./Popover.svelte";
 export { default as Radio } from "./Radio.svelte";
+export { default as RecurrenceBuilder } from "./RecurrenceBuilder.svelte";
 export { default as Select } from "./Select.svelte";
 export { default as Skeleton } from "./Skeleton.svelte";
 export { default as Spinner } from "./Spinner.svelte";

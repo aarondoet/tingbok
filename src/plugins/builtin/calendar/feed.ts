@@ -16,13 +16,8 @@ import {
 import type { IcsEntry } from "./ics.ts";
 import { buildICS } from "./ics.ts";
 import { feedToken, kindSetting, sourceEvent } from "./schema.ts";
-import {
-	icsOf,
-	normalizeAudience,
-	OWN_KIND_KEY,
-	type StoredPayload,
-	uidOf,
-} from "./source.ts";
+import { normalizeAudience, OWN_KIND_KEY, uidOf } from "./source.ts";
+import { icsOf, type StoredPayload } from "./payload.ts";
 import type { CalendarAudience } from "./types.ts";
 
 /** What the feed needs from the host and the plugin's settings. */

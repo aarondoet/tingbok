@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseSourceKey, stableStringify } from "./source.ts";
+import { stableStringify } from "./payload.ts";
+import { parseSourceKey } from "./source.ts";
 
 describe("a source key", () => {
 	it("splits into its plugin, kind and kind key", () => {

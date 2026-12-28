@@ -22,7 +22,7 @@ export default definePlugin({
 	dependencies: {
 		optional: {
 			"builtin:attendance": "^0.9.0",
-			"builtin:calendar": "^0.10.0",
+			"builtin:calendar": "^0.11.0",
 			"builtin:mail": "^0.7.0",
 			"builtin:meetings": "^0.12.0",
 			"builtin:motions": "^0.10.0",

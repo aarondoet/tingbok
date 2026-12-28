@@ -1,11 +1,13 @@
 <!--
 	The events that concern the user: those they are invited to, with their answer, and those they created, with the
-	answers of the others; below them the form for a new event. Needs JavaScript (remote calls).
+	answers of the others and the buttons to change and cancel them; below them the form for a new event. Needs
+	JavaScript (remote calls).
 -->
 <script lang="ts">
 	import { usePluginActions } from "@tingbok/plugin-sdk/client";
 	import {
 		Alert,
+		Button,
 		Field,
 		Heading,
 		NoScriptNotice,
@@ -16,20 +18,29 @@
 	import { onMount } from "svelte";
 	import AttendeeList from "./AttendeeList.svelte";
 	import { errorText } from "./errors.ts";
+	import EventCancel from "./EventCancel.svelte";
+	import EventChange from "./EventChange.svelte";
 	import EventForm from "./EventForm.svelte";
 	import EventRow from "./EventRow.svelte";
 	import { m } from "./i18n.gen.js";
 	import { replyText } from "./replies.ts";
-	import type { AttendeeReply } from "./types.ts";
+	import type { AttendeeReply, CalendarEventScope } from "./types.ts";
 
 	const actions = usePluginActions("builtin:calendar");
 	type Lists = Awaited<ReturnType<typeof actions.invitations>>;
+	type Loaded = Awaited<ReturnType<typeof actions.ownEvent>>;
 
 	let lists = $state<Lists>();
 	let failed = $state(false);
 	let failure = $state("");
 	let announcement = $state("");
 	let busy = $state(false);
+	/** The event a dialog is open for, and which one. */
+	let dialog = $state.raw<{
+		kind: "change" | "cancel";
+		sourceKey: string;
+		loaded: Loaded;
+	}>();
 
 	async function load(): Promise<void> {
 		try {
@@ -52,6 +63,56 @@
 			failure = errorText(error);
 		}
 		// Also after a refusal: the event may be over or gone.
+		await load();
+		busy = false;
+	}
+
+	/** Opens a dialog for an event the user created, with what it says now. */
+	async function open(
+		kind: "change" | "cancel",
+		sourceKey: string,
+	): Promise<void> {
+		failure = "";
+		announcement = "";
+		busy = true;
+		try {
+			let loaded = await actions.ownEvent({ sourceKey });
+			const [next] = loaded.dates;
+			// The smallest step is offered first: only the next date of a series.
+			if (kind === "change" && next !== undefined) {
+				loaded = await actions.ownEvent({
+					sourceKey,
+					scope: "this",
+					at: next.at,
+				});
+			}
+			dialog = { kind, sourceKey, loaded };
+		} catch (error) {
+			failure = errorText(error);
+			await load();
+		}
+		busy = false;
+	}
+
+	async function closed(changed: boolean): Promise<void> {
+		dialog = undefined;
+		if (!changed) return;
+		announcement = m.series_changed_saved();
+		await load();
+	}
+
+	async function cancel(
+		sourceKey: string,
+		selection: { scope: CalendarEventScope; at?: string },
+	): Promise<void> {
+		dialog = undefined;
+		busy = true;
+		try {
+			await actions.cancelEvent({ sourceKey, ...selection });
+			announcement = m.series_cancelled();
+		} catch (error) {
+			failure = errorText(error);
+		}
 		await load();
 		busy = false;
 	}
@@ -79,6 +140,9 @@
 							<div class="flex flex-wrap items-center gap-2">
 								<EventRow {event} />
 							</div>
+							{#if event.repeats !== undefined}
+								<P>{m.series_repeats({ text: event.repeats })}</P>
+							{/if}
 							{#if event.location !== undefined}
 								<P>{m.mail_where({ location: event.location })}</P>
 							{/if}
@@ -117,6 +181,9 @@
 							<div class="flex flex-wrap items-center gap-2">
 								<EventRow event={{ ...event, id: event.sourceKey }} />
 							</div>
+							{#if event.repeats !== undefined}
+								<P>{m.series_repeats({ text: event.repeats })}</P>
+							{/if}
 							{#if event.location !== undefined}
 								<P>{m.mail_where({ location: event.location })}</P>
 							{/if}
@@ -128,6 +195,22 @@
 							{#if event.attendees.length > 0}
 								<AttendeeList title={event.title} attendees={event.attendees} />
 							{/if}
+							<div class="flex flex-wrap gap-2">
+								<Button
+									disabled={busy}
+									aria-label={m.series_change_label({ title: event.title })}
+									onclick={() => open("change", event.sourceKey)}
+								>
+									{m.series_change()}
+								</Button>
+								<Button
+									disabled={busy}
+									aria-label={m.series_cancel_label({ title: event.title })}
+									onclick={() => open("cancel", event.sourceKey)}
+								>
+									{m.series_cancel()}
+								</Button>
+							</div>
 						</li>
 					{/each}
 				</ul>
@@ -135,6 +218,20 @@
 		</section>
 	{:else if !failed}
 		<Spinner label={m.events_loading()} />
+	{/if}
+	{#if dialog?.kind === "change"}
+		<EventChange
+			sourceKey={dialog.sourceKey}
+			loaded={dialog.loaded}
+			onclose={closed}
+		/>
+	{:else if dialog !== undefined}
+		<EventCancel
+			title={dialog.loaded.title}
+			dates={dialog.loaded.dates}
+			onconfirm={(selection) => cancel(dialog!.sourceKey, selection)}
+			onabort={() => (dialog = undefined)}
+		/>
 	{/if}
 	<section class="flex flex-col gap-3">
 		<Heading level={2}>{m.events_new()}</Heading>

@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
-import * as recurrenceForm from "#lib/time/recurrence-form.ts";
+import * as recurrenceForm from "@tingbok/plugin-sdk/recurrence";
 import { Temporal } from "#lib/time/temporal.ts";
 import type { meetingType } from "../db/schema/index.ts";
 import { recurrenceOf, settingsOf, timeOf } from "./view.ts";
 
 // Only the rethrow of an error that is not a recurrence error needs a failing helper.
-vi.mock("#lib/time/recurrence-form.ts", async (importOriginal) => {
+vi.mock("@tingbok/plugin-sdk/recurrence", async (importOriginal) => {
 	const actual =
-		await importOriginal<typeof import("#lib/time/recurrence-form.ts")>();
+		await importOriginal<typeof import("@tingbok/plugin-sdk/recurrence")>();
 	return { ...actual, formFromRecurrence: vi.fn(actual.formFromRecurrence) };
 });
 

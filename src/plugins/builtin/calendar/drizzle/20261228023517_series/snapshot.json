@@ -1,0 +1,79 @@
+{
+	"type": "diff",
+	"version": "10",
+	"dialect": "postgres",
+	"id": "d11b45bb-5978-4194-864b-4edd95239dfe",
+	"prevIds": ["4dc867d6-6768-47cf-97f5-5e3803e68402"],
+	"footprints": [
+		{
+			"statementType": "add_column",
+			"statementTarget": [
+				"column",
+				"plugin_builtin_calendar",
+				"source_event",
+				"follows"
+			],
+			"writes": [
+				"s|col|plugin_builtin_calendar.source_event.follows",
+				"n|col|plugin_builtin_calendar.source_event.follows",
+				"e|col|plugin_builtin_calendar.source_event.follows"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_calendar.source_event",
+				"n|sch|plugin_builtin_calendar"
+			]
+		},
+		{
+			"statementType": "add_column",
+			"statementTarget": [
+				"column",
+				"plugin_builtin_calendar",
+				"source_event",
+				"pending_until"
+			],
+			"writes": [
+				"s|col|plugin_builtin_calendar.source_event.pending_until",
+				"n|col|plugin_builtin_calendar.source_event.pending_until",
+				"e|col|plugin_builtin_calendar.source_event.pending_until"
+			],
+			"reads": [
+				"n|tbl|plugin_builtin_calendar.source_event",
+				"n|sch|plugin_builtin_calendar"
+			]
+		}
+	],
+	"deltas": [
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_calendar",
+				"table": "source_event",
+				"name": "follows",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_builtin_calendar",
+				"table": "source_event",
+				"name": "pending_until",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		}
+	]
+}

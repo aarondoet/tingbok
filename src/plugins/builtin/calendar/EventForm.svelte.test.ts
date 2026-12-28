@@ -185,6 +185,56 @@ describe("EventForm", () => {
 		await expect.element(addresses).toHaveValue("");
 	});
 
+	it("creates a series that begins at the start of the event", async () => {
+		const { screen, call } = await mount((input) => {
+			if ((input as { rule?: string }).rule === "") {
+				throw refusal(m.error_repeat());
+			}
+			return { href: "/x/1.ics" };
+		});
+		await settle();
+		await screen.getByRole("textbox", { name: "Title" }).fill("Class");
+		await screen.getByRole("checkbox", { name: "The event repeats" }).click();
+		await expect
+			.element(
+				screen.getByText("Enter the start first. The repeat begins there."),
+			)
+			.toBeVisible();
+		const start = screen.getByRole("textbox", { name: "Start" });
+		await start.fill("2026-12-14T12:00:00");
+		await expect
+			.element(screen.getByRole("radio", { name: "Weekly" }))
+			.toBeVisible();
+		// Without a weekday there is no rule, which the server refuses.
+		await screen.getByRole("checkbox", { name: "Monday" }).click();
+		await screen.getByRole("button", { name: "Create event" }).click();
+		await expect
+			.element(
+				screen.getByText("This repeat is not possible.", { exact: false }),
+			)
+			.toBeVisible();
+		await screen.getByRole("checkbox", { name: "Monday" }).click();
+		// Another start moves the repeat to its weekday.
+		await start.fill("2026-12-15");
+		await forEachPointer(async () => {
+			await expectNoAxeViolations(screen.container);
+		});
+		await screen.getByRole("button", { name: "Create event" }).click();
+		await vi.waitFor(() =>
+			expect(call).toHaveBeenCalledWith(
+				"builtin:calendar",
+				"createEvent",
+				expect.objectContaining({
+					start: "2026-12-15",
+					rule: expect.stringMatching(/FREQ=WEEKLY.*BYDAY=TU/),
+				}),
+			),
+		);
+		await expect
+			.element(screen.getByRole("checkbox", { name: "The event repeats" }))
+			.not.toBeChecked();
+	});
+
 	it("names the reason when the server refuses the event", async () => {
 		const { screen } = await mount(() => {
 			throw refusal(m.error_calendar_not_found());

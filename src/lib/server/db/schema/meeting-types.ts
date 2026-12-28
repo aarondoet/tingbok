@@ -11,7 +11,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { INDEXING_VALUES } from "#lib/meeting-types/values.ts";
 import type { FieldDef } from "#lib/syntax/frontmatter.ts";
-import type { StoredRecurrence } from "#lib/time/recurrence.ts";
+import type { StoredRecurrence } from "@tingbok/plugin-sdk/recurrence";
 import { id } from "../columns.ts";
 import { duration, plainTime } from "../types.ts";
 import { pdfTemplate } from "./pdf-template.ts";

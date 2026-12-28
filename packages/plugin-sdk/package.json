@@ -37,6 +37,10 @@
 			"svelte": "./src/log/index.ts",
 			"default": "./src/log/index.ts"
 		},
+		"./recurrence": {
+			"svelte": "./src/recurrence/index.ts",
+			"default": "./src/recurrence/index.ts"
+		},
 		"./runtime": {
 			"svelte": "./src/runtime/index.ts",
 			"default": "./src/runtime/index.ts"
@@ -82,6 +86,7 @@
 		"@tiptap/pm": "^3.35.2",
 		"drizzle-orm": "^1.0.0-rc.6",
 		"postgres": "^4.2.0",
+		"rrule-temporal": "^2.3.1",
 		"semver": "^7.6.0",
 		"svelte": "^5.56.5",
 		"tailwind-variants": "^4.1.0",

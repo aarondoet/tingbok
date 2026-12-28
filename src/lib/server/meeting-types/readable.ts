@@ -7,7 +7,7 @@ import type { Database } from "../db/client.ts";
 import { raise } from "../errors.ts";
 import type { Policy } from "../permissions/policy.ts";
 import type { Actor } from "../permissions/types.ts";
-import type { StoredRecurrence } from "#lib/time/recurrence.ts";
+import type { StoredRecurrence } from "@tingbok/plugin-sdk/recurrence";
 
 export interface TypeReaderDeps {
 	database: () => Database;

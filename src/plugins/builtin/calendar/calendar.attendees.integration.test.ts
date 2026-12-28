@@ -594,6 +594,7 @@ describe("the link of a mail", () => {
 		const token = tokenIn(mailTo("guest@example.com")[0]!);
 		const page = await invitation(token);
 		expect(page).toEqual({
+			differing: [],
 			state: "open",
 			title: "Training 20",
 			when: `All day, ${IN_A_MONTH.toPlainDate().toString()}`,
@@ -643,6 +644,7 @@ describe("the link of a mail", () => {
 	it("leads nowhere without a valid token, and takes no answer once the event is cancelled", async () => {
 		expect(await invitation(undefined)).toEqual({
 			state: "gone",
+			differing: [],
 			attendees: [],
 		});
 		expect((await invitation("wrong")).state).toBe("gone");

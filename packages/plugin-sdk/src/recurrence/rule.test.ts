@@ -4,13 +4,14 @@ import {
 	ensureTemporalGlobal,
 	firstOccurrences,
 	formatRule,
+	nextOccurrences,
 	occurrencesBetween,
 	parseRecurrence,
 	parseRule,
 	RecurrenceError,
 	type RuleParts,
-} from "#lib/time/recurrence.ts";
-import { Temporal } from "#lib/time/temporal.ts";
+} from "./rule.ts";
+import { Temporal } from "../time/index.ts";
 
 /** The error code a call throws, or `undefined` when it does not throw. */
 function codeOf(run: () => unknown): string | undefined {
@@ -134,7 +135,7 @@ describe("parseRule", () => {
 		["FREQ=WEEKLY;EXDATE=20270104T183000", "unknown-part"],
 		["FREQ=WEEKLY;FREQ=MONTHLY", "repeated-part"],
 		["INTERVAL=2;BYDAY=MO", "missing-freq"],
-		["FREQ=DAILY", "invalid-freq"],
+		["FREQ=HOURLY", "invalid-freq"],
 		["FREQ=", "invalid-freq"],
 		["FREQ=WEEKLY;INTERVAL=0", "invalid-interval"],
 		["FREQ=WEEKLY;INTERVAL=-2", "invalid-interval"],
@@ -144,6 +145,8 @@ describe("parseRule", () => {
 		["FREQ=WEEKLY;BYDAY=MO,,TU", "invalid-byday"],
 		["FREQ=WEEKLY;BYDAY=XX", "invalid-byday"],
 		["FREQ=WEEKLY;BYDAY=2", "invalid-byday"],
+		["FREQ=YEARLY;BYDAY=MO", "invalid-byday"],
+		["FREQ=DAILY;BYDAY=1MO", "ordinal-not-monthly"],
 		["FREQ=WEEKLY;BYDAY=+MO", "invalid-byday"],
 		["FREQ=WEEKLY;BYDAY=MO,MO", "invalid-byday"],
 		["FREQ=MONTHLY;BYDAY=2TU,2TU", "invalid-byday"],
@@ -285,7 +288,7 @@ describe("parseRecurrence and encodeRecurrence", () => {
 		expect(
 			codeOf(() =>
 				parseRecurrence({
-					rrule: "FREQ=DAILY",
+					rrule: "FREQ=HOURLY",
 					dtstart: "2026-12-07T18:30:00",
 				}),
 			),
@@ -704,5 +707,77 @@ describe("ensureTemporalGlobal", () => {
 		const target: { Temporal?: unknown } = { Temporal: native };
 		ensureTemporalGlobal(target);
 		expect(target.Temporal).toBe(native);
+	});
+});
+
+describe("daily and yearly rules", () => {
+	const first = (rrule: string, dtstart: string, count = 3) =>
+		firstOccurrences(parseRecurrence({ rrule, dtstart }), count).map(String);
+
+	it("repeats every few days, also on some weekdays only", () => {
+		expect(first("FREQ=DAILY;INTERVAL=10", "2027-01-25T09:00")).toEqual([
+			"2027-01-25T09:00:00",
+			"2027-02-04T09:00:00",
+			"2027-02-14T09:00:00",
+		]);
+		expect(first("FREQ=DAILY;BYDAY=MO,FR", "2027-01-04T09:00")).toEqual([
+			"2027-01-04T09:00:00",
+			"2027-01-08T09:00:00",
+			"2027-01-11T09:00:00",
+		]);
+	});
+
+	it("repeats on the same day each year, on February 29 only where there is one", () => {
+		expect(first("FREQ=YEARLY", "2027-05-01T00:00")).toEqual([
+			"2027-05-01T00:00:00",
+			"2028-05-01T00:00:00",
+			"2029-05-01T00:00:00",
+		]);
+		expect(first("FREQ=YEARLY", "2028-02-29T00:00", 2)).toEqual([
+			"2028-02-29T00:00:00",
+			"2032-02-29T00:00:00",
+		]);
+	});
+
+	it("starts at the first date the rule gives when the start is not one", () => {
+		expect(first("FREQ=WEEKLY;BYDAY=TU", "2027-01-04T18:00", 1)).toEqual([
+			"2027-01-05T18:00:00",
+		]);
+	});
+});
+
+describe("nextOccurrences", () => {
+	const weekly = parseRecurrence({
+		rrule: "FREQ=WEEKLY;BYDAY=MO;COUNT=4",
+		dtstart: "2027-01-04T18:30",
+		exdates: ["2027-01-18T18:30"],
+	});
+	const next = (from: string, count: number) =>
+		nextOccurrences(weekly, Temporal.PlainDate.from(from), count).map(String);
+
+	it("starts at a day, which counts, and leaves out what is excluded", () => {
+		expect(next("2027-01-11", 2)).toEqual([
+			"2027-01-11T18:30:00",
+			"2027-01-25T18:30:00",
+		]);
+		expect(next("2027-01-12", 1)).toEqual(["2027-01-25T18:30:00"]);
+	});
+
+	it("answers fewer when the rule ends, and none for no count", () => {
+		expect(next("2027-01-12", 9)).toHaveLength(1);
+		expect(next("2027-01-26", 9)).toEqual([]);
+		expect(next("2027-01-01", 0)).toEqual([]);
+	});
+
+	it("reaches a hundred years of days", () => {
+		const daily = parseRecurrence({
+			rrule: "FREQ=DAILY",
+			dtstart: "2027-01-04T18:30",
+		});
+		expect(
+			nextOccurrences(daily, Temporal.PlainDate.from("2127-01-04"), 1).map(
+				String,
+			),
+		).toEqual(["2127-01-04T18:30:00"]);
 	});
 });

@@ -1,4 +1,5 @@
 import { defineServer } from "@tingbok/plugin-sdk";
+import { formatRule, parseRule } from "@tingbok/plugin-sdk/recurrence";
 import type { Temporal } from "@tingbok/plugin-sdk/time";
 import * as v from "valibot";
 import { declared } from "./actions.js";
@@ -369,6 +370,36 @@ export default defineServer({
 					const attendees = (await calendar?.attendeesOf(sourceKey)) ?? [];
 					return attendees.filter(({ reply }) => reply === "accepted");
 				}),
+			/** Books a tea for each week in one calendar, for whoever the calling code acts for. */
+			weeklyTea: async (calendarId: string, start: Temporal.PlainDateTime) =>
+				plugins.get("builtin:calendar")?.createEvent({
+					calendarId,
+					title: "Tea",
+					start,
+					recurrence: {
+						rule: formatRule({
+							...parseRule("FREQ=WEEKLY"),
+							until: start.toPlainDate().add({ months: 6 }),
+						}),
+					},
+				}),
+			/** Leaves out the next tea, and moves all later ones by an hour. */
+			laterTea: async (sourceKey: string) => {
+				const calendar = plugins.get("builtin:calendar");
+				const dates = await calendar?.listDates(sourceKey, { limit: 2 });
+				const [next, after] = dates ?? [];
+				if (next?.at === undefined || after?.at === undefined) return undefined;
+				await calendar!.cancelEvent({ sourceKey, scope: "this", at: next.at });
+				const changed = await calendar!.changeEvent(
+					{ sourceKey, scope: "following", at: after.at },
+					{
+						start: (after.event.start as Temporal.PlainDateTime).add({
+							hours: 1,
+						}),
+					},
+				);
+				return calendar!.getEvent(changed.sourceKey);
+			},
 			/** How many members said that they will not come to a meeting. */
 			absentFrom: async (protocolId: string) =>
 				(await plugins.get("builtin:meetings")?.repliesOf(protocolId))?.filter(

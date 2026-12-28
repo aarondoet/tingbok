@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
 	formFromRecurrence,
+	moveRecurrenceForm,
 	newRecurrenceForm,
 	recurrenceFromForm,
 	type RecurrenceForm,
-} from "#lib/time/recurrence-form.ts";
-import { RecurrenceError } from "#lib/time/recurrence.ts";
-import { Temporal } from "#lib/time/temporal.ts";
+} from "./form.ts";
+import { RecurrenceError } from "./rule.ts";
+import { Temporal } from "../time/index.ts";
 
 function codeOf(run: () => unknown): string | undefined {
 	try {
@@ -216,7 +217,7 @@ describe("formFromRecurrence", () => {
 				}),
 			),
 		).toBe("not-editable");
-		// A monthly rule needs exactly one ordinal weekday, and a plain monthly rule has none.
+		// The builder has one ordinal weekday, and no weekdays for a daily rule.
 		expect(
 			codeOf(() =>
 				formFromRecurrence({
@@ -225,13 +226,36 @@ describe("formFromRecurrence", () => {
 				}),
 			),
 		).toBe("not-editable");
+	});
+
+	it("shows the repeats without weekdays", () => {
+		const shown = (rrule: string, dtstart: string) => {
+			const form = formFromRecurrence({ rrule, dtstart });
+			expect(recurrenceFromForm(form).dtstart).toBe(dtstart);
+			return form;
+		};
+		expect(shown("FREQ=MONTHLY;INTERVAL=2", "2027-01-31T09:00:00")).toEqual({
+			...weekly,
+			freq: "MONTHLY",
+			interval: "2",
+			ordinal: "day",
+			weekdays: ["SU"],
+			weekday: "SU",
+			date: "2027-01-31",
+			time: "09:00",
+		});
+		expect(shown("FREQ=DAILY;COUNT=4", "2027-01-31T09:00:00")).toMatchObject({
+			freq: "DAILY",
+			end: "count",
+			count: "4",
+		});
+		expect(shown("FREQ=YEARLY", "2027-01-31T09:00:00").freq).toBe("YEARLY");
+		// A weekly rule without weekdays means that of its start.
+		expect(shown("FREQ=WEEKLY", "2027-01-31T09:00:00").weekdays).toEqual([
+			"SU",
+		]);
 		expect(
-			codeOf(() =>
-				formFromRecurrence({
-					rrule: "FREQ=MONTHLY",
-					dtstart: "2027-01-31T09:00:00",
-				}),
-			),
+			codeOf(() => shown("FREQ=DAILY;BYDAY=MO", "2027-01-04T09:00:00")),
 		).toBe("not-editable");
 	});
 
@@ -239,10 +263,51 @@ describe("formFromRecurrence", () => {
 		expect(
 			codeOf(() =>
 				formFromRecurrence({
-					rrule: "FREQ=DAILY",
+					rrule: "FREQ=HOURLY",
 					dtstart: "2026-12-07T18:30:00",
 				}),
 			),
 		).toBe("invalid-freq");
+	});
+});
+
+describe("the repeats of a form", () => {
+	it.each([
+		[{ freq: "DAILY", interval: "3" }, "FREQ=DAILY;INTERVAL=3"],
+		[{ freq: "YEARLY" }, "FREQ=YEARLY"],
+		[{ freq: "MONTHLY", ordinal: "day" }, "FREQ=MONTHLY"],
+	] as const)("writes %o as %s", (fields, rrule) => {
+		expect(recurrenceFromForm({ ...weekly, ...fields }).rrule).toBe(rrule);
+	});
+});
+
+describe("moveRecurrenceForm", () => {
+	const thursday = {
+		date: Temporal.PlainDate.from("2027-01-07"),
+		time: "09:00",
+	};
+
+	it("moves the weekday of the old start along", () => {
+		expect(
+			moveRecurrenceForm({ ...weekly, weekday: "MO", end: "count" }, thursday),
+		).toEqual({
+			...weekly,
+			end: "count",
+			date: "2027-01-07",
+			time: "09:00",
+			weekdays: ["TH"],
+			weekday: "TH",
+		});
+	});
+
+	it("keeps weekdays that somebody chose", () => {
+		for (const weekdays of [["TU"], ["MO", "WE"]] as const) {
+			expect(
+				moveRecurrenceForm({ ...weekly, weekdays }, thursday),
+			).toMatchObject({ weekdays, weekday: "TU" });
+		}
+		expect(
+			moveRecurrenceForm({ ...weekly, date: "" }, thursday).weekdays,
+		).toEqual(["MO"]);
 	});
 });

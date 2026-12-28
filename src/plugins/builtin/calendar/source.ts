@@ -8,7 +8,7 @@
  */
 import { createHash } from "node:crypto";
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
-import { Temporal } from "@tingbok/plugin-sdk/time";
+import type { Temporal } from "@tingbok/plugin-sdk/time";
 import type {
 	I18nKey,
 	PluginDb,
@@ -30,14 +30,13 @@ import {
 	sourceEvent,
 	task,
 } from "./schema.ts";
-import type { IcsEvent, IcsStatus } from "./ics.ts";
+import { payloadOf, stableStringify, type StoredPayload } from "./payload.ts";
+import { lastEndOf, patternOf } from "./series.ts";
 import type {
 	CalendarAudience,
 	CalendarBeforeWrite,
-	CalendarEventDetails,
 	CalendarEventInput,
 } from "./types.ts";
-import { type WallClock, wallClockOf, wallClockText } from "./values.ts";
 
 /** What the reconciliation needs from the host and the plugin's settings. */
 export interface SourceEnv {
@@ -100,20 +99,6 @@ export interface SourceRow {
 	updatedAt: string;
 }
 
-/** The fields of a source event as the calendar stores them. */
-export interface StoredPayload {
-	title: string;
-	start: string;
-	end?: string;
-	allDay: boolean;
-	description?: string;
-	location?: string;
-	url?: string;
-	status: "confirmed" | "tentative" | "cancelled";
-	/** Minutes before the start, the earliest reminder first; absent without reminders. */
-	reminders?: number[];
-}
-
 /** The identifier of a new row. */
 export function newId(): string {
 	return crypto.randomUUID();
@@ -140,20 +125,6 @@ export function parseSourceKey(
 	return { pluginId, kind, kindKey: `${pluginId}/${kind}` };
 }
 
-/** Deterministic JSON: object keys sorted, so equal values have equal text. */
-export function stableStringify(value: unknown): string {
-	if (Array.isArray(value)) {
-		return `[${value.map((item) => stableStringify(item ?? null)).join(",")}]`;
-	}
-	if (value !== null && typeof value === "object") {
-		const entries = Object.entries(value as Record<string, unknown>)
-			.filter(([, item]) => item !== undefined)
-			.sort(([a], [b]) => (a < b ? -1 : 1));
-		return `{${entries.map(([key, item]) => `${JSON.stringify(key)}:${stableStringify(item)}`).join(",")}}`;
-	}
-	return JSON.stringify(value);
-}
-
 /** The SHA-256 of a text, in hex. */
 export function hashOf(text: string): string {
 	return createHash("sha256").update(text, "utf8").digest("hex");
@@ -175,116 +146,6 @@ export function normalizeAudience(
 	};
 }
 
-/** The earliest reminder: four weeks before the start. */
-const MAX_REMINDER = 40_320;
-
-/** The reminders of an event as they are stored: each once, the earliest first. */
-function remindersOf(
-	reminders: NonNullable<CalendarEventDetails["reminders"]>,
-): number[] {
-	for (const { minutesBefore } of reminders) {
-		if (
-			!Number.isInteger(minutesBefore) ||
-			minutesBefore < 0 ||
-			minutesBefore > MAX_REMINDER
-		) {
-			throw new RangeError(
-				`A reminder is 0 to ${MAX_REMINDER} whole minutes before the start: ${minutesBefore}`,
-			);
-		}
-	}
-	return [...new Set(reminders.map((item) => item.minutesBefore))].sort(
-		(a, b) => b - a,
-	);
-}
-
-/** The stored form of an event: wall-clock text, and whether it is all day. */
-export function payloadOf(
-	input: Pick<CalendarBeforeWrite, keyof CalendarEventDetails>,
-): StoredPayload {
-	const reminders = remindersOf(input.reminders ?? []);
-	const allDay = input.start instanceof Temporal.PlainDate;
-	if (input.end !== undefined) {
-		const endIsDate = input.end instanceof Temporal.PlainDate;
-		if (endIsDate !== allDay) {
-			throw new RangeError(
-				"An event's start and end are both dates or both times",
-			);
-		}
-		if (
-			input.end instanceof Temporal.PlainDateTime &&
-			Temporal.PlainDateTime.compare(
-				input.end,
-				input.start as Temporal.PlainDateTime,
-			) < 0
-		) {
-			throw new RangeError("An event ends before it starts");
-		}
-	}
-	return {
-		title: input.title,
-		start: wallClockText(input.start),
-		...(input.end === undefined ? {} : { end: wallClockText(input.end) }),
-		allDay,
-		...(input.description ? { description: input.description } : {}),
-		...(input.location ? { location: input.location } : {}),
-		...(input.url ? { url: input.url } : {}),
-		status: input.status ?? "confirmed",
-		...(reminders.length === 0 ? {} : { reminders }),
-	};
-}
-
-const STATUS: Record<StoredPayload["status"], IcsStatus> = {
-	confirmed: "CONFIRMED",
-	tentative: "TENTATIVE",
-	cancelled: "CANCELLED",
-};
-
-/** What a stored event says, as the calendar text writes it (`buildICS`). */
-export function icsOf(payload: StoredPayload): Omit<IcsEvent, "uid" | "stamp"> {
-	return {
-		title: payload.title,
-		...wallClocksOf(payload),
-		...(payload.description === undefined
-			? {}
-			: { description: payload.description }),
-		...(payload.location === undefined ? {} : { location: payload.location }),
-		...(payload.url === undefined ? {} : { url: payload.url }),
-		...(payload.reminders === undefined
-			? {}
-			: { reminders: payload.reminders }),
-		status: STATUS[payload.status],
-	};
-}
-
-/** What a stored event says, as a plugin gave it. */
-export function detailsOf(payload: StoredPayload): CalendarEventDetails {
-	const { title, description, location, url, status, reminders } = payload;
-	return {
-		title,
-		status,
-		...wallClocksOf(payload),
-		...(description === undefined ? {} : { description }),
-		...(location === undefined ? {} : { location }),
-		...(url === undefined ? {} : { url }),
-		...(reminders === undefined
-			? {}
-			: { reminders: reminders.map((minutesBefore) => ({ minutesBefore })) }),
-	};
-}
-
-/** The wall-clock values of a stored payload. */
-export function wallClocksOf(payload: StoredPayload): {
-	start: WallClock;
-	end?: WallClock;
-} {
-	const start = wallClockOf(payload.start);
-	return {
-		start,
-		...(payload.end === undefined ? {} : { end: wallClockOf(payload.end) }),
-	};
-}
-
 /** The users an audience names, except through `everyone`: the listed users and the members of its groups. */
 export async function explicitUsers(
 	env: Pick<SourceEnv, "users">,
@@ -298,7 +159,10 @@ export async function explicitUsers(
 }
 
 /** Takes the transaction's lock on one source key, so two changes of one event run one after the other. */
-async function lockSource(tx: PluginDb, sourceKey: string): Promise<void> {
+export async function lockSource(
+	tx: PluginDb,
+	sourceKey: string,
+): Promise<void> {
 	// raw-sql: a transaction-scoped advisory lock keyed by the source key; Drizzle has no helper for pg_advisory_xact_lock.
 	await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${sourceKey}))`);
 }
@@ -596,11 +460,34 @@ export interface SourceWrite {
 	/** For an event that somebody creates in a calendar of the app. */
 	calendarId?: string;
 	createdBy?: string;
+	/** For a series that begins as the later dates of another one: the key of that one. */
+	follows?: string;
 }
 
-/** Whether two versions of an event are at another time, so that an answer to one says nothing about the other. */
-const movedFrom = (before: StoredPayload, after: StoredPayload) =>
-	before.start !== after.start || before.end !== after.end;
+/**
+ * Whether two versions of an event are at another time, so that an answer to one says nothing about the other. A series
+ * that gets another end or another single date stays the same one.
+ */
+export const movedFrom = (before: StoredPayload, after: StoredPayload) =>
+	before.start !== after.start ||
+	before.end !== after.end ||
+	patternOf(before) !== patternOf(after);
+
+/** The day of a series that never ends, as `pending_until` has it. */
+const NEVER = "9999-12-31";
+
+/** The last day that the attendees of an event know of or are about to be told about. */
+function pendingUntil({
+	payload,
+	pendingUntil: before,
+}: typeof sourceEvent.$inferSelect): string {
+	// Which day it is does not depend on the zone more than a change is worth telling.
+	const last =
+		lastEndOf(payload as StoredPayload, "UTC")
+			?.toString()
+			.slice(0, 10) ?? NEVER;
+	return before !== null && before > last ? before : last;
+}
 
 /**
  * Stores an event in a transaction, with its attendees, and queues its calendars and its mails. Answers false for one
@@ -635,6 +522,7 @@ export async function writeSource(
 		payloadHash,
 		removed: false,
 		updatedAt: stamp,
+		pendingUntil: live ? pendingUntil(current) : null,
 	};
 	await tx
 		.insert(sourceEvent)
@@ -644,6 +532,7 @@ export async function writeSource(
 			kind: event.kind,
 			calendarId: event.calendarId ?? null,
 			createdBy: event.createdBy ?? null,
+			follows: event.follows ?? null,
 			...values,
 		})
 		.onConflictDoUpdate({

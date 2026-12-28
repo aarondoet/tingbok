@@ -1,6 +1,6 @@
 /**
- * Recurrence rules: the subset of RFC 5545 that meeting types use, expanded by `rrule-temporal`
- * on wall-clock values.
+ * Recurrence rules: the subset of RFC 5545 that meeting types and calendar events use, expanded by
+ * `rrule-temporal` on wall-clock values.
  *
  * A recurrence is stored as `{ rrule, dtstart, exdates }`. `rrule` is exactly the rule string the
  * library expands (`FREQ`, `INTERVAL`, `BYDAY`, `BYSETPOS`, `UNTIL` as a date, `COUNT`).
@@ -9,10 +9,11 @@
  * converted back.
  */
 import { RRuleTemporal } from "rrule-temporal";
-import { Temporal } from "#lib/time/temporal.ts";
+import { Temporal } from "../time/index.ts";
 
 export type Weekday = "MO" | "TU" | "WE" | "TH" | "FR" | "SA" | "SU";
-export type Frequency = "WEEKLY" | "MONTHLY";
+export type Frequency = (typeof FREQUENCIES)[number];
+const FREQUENCIES = ["DAILY", "WEEKLY", "MONTHLY", "YEARLY"] as const;
 
 /** One `BYDAY` entry: a weekday, with an ordinal (`2TU`, `-1FR`) for monthly rules. */
 export interface ByDay {
@@ -24,7 +25,10 @@ export interface ByDay {
 export interface RuleParts {
 	readonly freq: Frequency;
 	readonly interval: number;
-	/** Empty: a weekly rule uses dtstart's weekday, a monthly one dtstart's day of the month. */
+	/**
+	 * Empty: a weekly rule uses dtstart's weekday, a monthly one dtstart's day of the month. A yearly rule has none; it
+	 * uses dtstart's day and month.
+	 */
 	readonly byDay: readonly ByDay[];
 	readonly bySetPos: readonly number[];
 	/** Inclusive: the whole day is included. */
@@ -104,7 +108,7 @@ export function parseRule(rrule: string): RuleParts {
 
 	const freq = values.get("FREQ");
 	if (freq === undefined) throw new RecurrenceError("missing-freq");
-	if (freq !== "WEEKLY" && freq !== "MONTHLY") {
+	if (!isFrequency(freq)) {
 		throw new RecurrenceError("invalid-freq");
 	}
 
@@ -209,6 +213,27 @@ export function firstOccurrences(
 		.map((occurrence) => occurrence.toPlainDateTime());
 }
 
+/** The first `count` occurrences whose date is `from` or later (fewer when the rule ends). */
+export function nextOccurrences(
+	recurrence: Recurrence,
+	from: Temporal.PlainDate,
+	count: number,
+): Temporal.PlainDateTime[] {
+	if (count < 1) return [];
+	const found: Temporal.PlainDateTime[] = [];
+	expand(recurrence).all((occurrence) => {
+		const value = occurrence.toPlainDateTime();
+		if (Temporal.PlainDate.compare(value.toPlainDate(), from) >= 0) {
+			found.push(value);
+		}
+		return found.length < count;
+	});
+	return found;
+}
+
+/** The library gives up after this many dates: a daily rule of more than a hundred years. */
+const MAX_DATES = 50_000;
+
 /**
  * The library reads the global `Temporal` object and does not import it. A runtime without a
  * native `Temporal` gets the accessor's polyfill as the global; a native one is never replaced.
@@ -228,7 +253,12 @@ function expand(recurrence: Recurrence): RRuleTemporal {
 		rruleString: recurrence.rrule,
 		dtstart: carrier(recurrence.dtstart),
 		exDate: recurrence.exdates.map(carrier),
+		maxIterations: MAX_DATES,
 	});
+}
+
+function isFrequency(value: string): value is Frequency {
+	return (FREQUENCIES as readonly string[]).includes(value);
 }
 
 function parseCount(value: string, code: RecurrenceErrorCode): number {
@@ -240,6 +270,7 @@ function parseCount(value: string, code: RecurrenceErrorCode): number {
 
 function parseByDay(value: string | undefined, freq: Frequency): ByDay[] {
 	if (value === undefined) return [];
+	if (freq === "YEARLY") throw new RecurrenceError("invalid-byday");
 	const seen = new Set<string>();
 	return value.split(",").map((token) => {
 		const match = BY_DAY_TOKEN.exec(token);

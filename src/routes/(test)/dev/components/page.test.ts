@@ -16,11 +16,11 @@ describe("the gallery's load", () => {
 			shell: { name: string }[];
 		};
 		expect(data.core.map((e) => e.name)).toContain("Button");
+		expect(data.core.map((e) => e.name)).toContain("RecurrenceBuilder");
 		expect(data.core.map((e) => e.name)).toContain("TimePicker");
 		expect(data.shell.map((e) => e.name)).toEqual([
 			"LanguagePicker",
 			"Navbar",
-			"RecurrenceBuilder",
 			"Sidebar",
 			"ThemeToggle",
 		]);

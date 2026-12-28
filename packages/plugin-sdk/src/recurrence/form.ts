@@ -13,19 +13,19 @@ import {
 	RecurrenceError,
 	type StoredRecurrence,
 	type Weekday,
-} from "#lib/time/recurrence.ts";
-import { Temporal } from "#lib/time/temporal.ts";
+} from "./rule.ts";
+import { Temporal } from "../time/index.ts";
 
 /** The weekdays in week order, from Monday (the order `BYDAY` lists them in). */
 const WEEKDAYS: readonly Weekday[] = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
 
 export interface RecurrenceForm {
-	/** `WEEKLY`: the weekdays; `MONTHLY`: the ordinal and the weekday. */
+	/** `WEEKLY`: the weekdays; `MONTHLY`: the ordinal and the weekday; the others only have the interval. */
 	freq: Frequency;
-	/** Digits; 1 is every week or month, 2 every other. */
+	/** Digits; 1 is every day, week, month or year, 2 every other. */
 	interval: string;
 	weekdays: readonly Weekday[];
-	/** `1` to `5`, or `-1` for the last. */
+	/** `1` to `5`, `-1` for the last, or `day` for the day of the month of the first date. */
 	ordinal: string;
 	weekday: Weekday;
 	/** The first date, `YYYY-MM-DD`. */
@@ -64,14 +64,10 @@ export function newRecurrenceForm(start: {
  * a weekly pattern without a weekday, an interval, ordinal, end or start that is not valid.
  */
 export function recurrenceFromForm(form: RecurrenceForm): StoredRecurrence {
-	const byDay: ByDay[] =
-		form.freq === "WEEKLY"
-			? sortWeekdays(form.weekdays).map((weekday) => ({
-					weekday,
-					ordinal: null,
-				}))
-			: [{ weekday: form.weekday, ordinal: Number(form.ordinal) }];
-	if (byDay.length === 0) throw new RecurrenceError("no-weekday");
+	const byDay = byDayOf(form);
+	if (form.freq === "WEEKLY" && byDay.length === 0) {
+		throw new RecurrenceError("no-weekday");
+	}
 
 	const rrule = formatRule({
 		freq: form.freq,
@@ -107,13 +103,23 @@ export function formFromRecurrence(stored: StoredRecurrence): RecurrenceForm {
 			? { end: "count" as const, count: String(parts.count) }
 			: { end: "never" as const };
 
+	const common = { freq: parts.freq, interval: String(parts.interval), ...end };
+
 	if (parts.freq === "WEEKLY") {
 		return {
 			...form,
-			freq: "WEEKLY",
-			interval: String(parts.interval),
-			weekdays: sortWeekdays(parts.byDay.map((day) => day.weekday)),
-			...end,
+			...common,
+			// Without weekdays the rule means that of the start, which the new form has.
+			...(parts.byDay.length === 0
+				? {}
+				: { weekdays: sortWeekdays(parts.byDay.map((day) => day.weekday)) }),
+		};
+	}
+	if (parts.byDay.length === 0) {
+		return {
+			...form,
+			...common,
+			...(parts.freq === "MONTHLY" ? { ordinal: "day" } : {}),
 		};
 	}
 	const [only] = parts.byDay;
@@ -122,11 +128,44 @@ export function formFromRecurrence(stored: StoredRecurrence): RecurrenceForm {
 	}
 	return {
 		...form,
-		freq: "MONTHLY",
-		interval: String(parts.interval),
+		...common,
 		ordinal: String(only.ordinal),
 		weekday: only.weekday,
-		...end,
+	};
+}
+
+/** The weekdays of the rule a form describes. */
+function byDayOf(form: RecurrenceForm): ByDay[] {
+	if (form.freq === "WEEKLY") {
+		return sortWeekdays(form.weekdays).map((weekday) => ({
+			weekday,
+			ordinal: null,
+		}));
+	}
+	return form.freq === "MONTHLY" && form.ordinal !== "day"
+		? [{ weekday: form.weekday, ordinal: Number(form.ordinal) }]
+		: [];
+}
+
+/**
+ * The form for another first date and time, for a form whose start is entered elsewhere. A weekday that was only that of
+ * the old date becomes that of the new one; weekdays somebody chose stay.
+ */
+export function moveRecurrenceForm(
+	form: RecurrenceForm,
+	start: { date: Temporal.PlainDate; time: string },
+): RecurrenceForm {
+	const { date, time, weekdays, weekday } = newRecurrenceForm(start);
+	const before =
+		form.date === "" ? undefined : weekdayOf(parseFormDate(form.date));
+	return {
+		...form,
+		date,
+		time,
+		...(form.weekdays.length === 1 && form.weekdays[0] === before
+			? { weekdays }
+			: {}),
+		...(form.weekday === before ? { weekday } : {}),
 	};
 }
 

@@ -3,7 +3,8 @@
  *
  * - `accounts`: the calendar accounts of the users with their calendars. It never holds a secret and cannot be
  *   purged: an account is its user's own setting. The accounts the instance shares belong to nobody and are left out.
- * - `events`: the events users created in the app, with whom they invited. Its age counts from the end of the event,
+ * - `events`: the events users created in the app, with whom they invited. Its age counts from the end of the event
+ *   or of the last date of a series (one without an end is never over),
  *   and purging deletes what the app keeps of an event that is over, with its invitations. The copies in the calendars
  *   stay.
  * - `invitations`: the events a person is invited to, with their answer. An invitation goes with its event.
@@ -27,9 +28,10 @@ import {
 	lt,
 } from "drizzle-orm";
 import * as v from "valibot";
-import { endOf, whenText } from "./invitations.ts";
+import { whenText } from "./invitations.ts";
 import { m } from "./i18n.gen.js";
 import type { ProviderEnv } from "./providers.ts";
+import { repeatText } from "./repeats.ts";
 import { replyText } from "./replies.ts";
 import {
 	account,
@@ -40,7 +42,8 @@ import {
 	sourceEvent,
 	task,
 } from "./schema.ts";
-import type { StoredPayload } from "./source.ts";
+import type { StoredPayload } from "./payload.ts";
+import { lastEndOf } from "./series.ts";
 
 const AccountData = v.object({
 	label: v.string(),
@@ -66,6 +69,28 @@ const eventFields = {
 	end: v.nullable(v.string()),
 	timeZone: v.string(),
 	location: v.nullable(v.string()),
+	/** For a series, whose first date `start` and `end` are: how it repeats, and the dates that differ. */
+	recurrence: v.nullable(
+		v.object({
+			/** An RFC 5545 `RRULE`. */
+			rule: v.string(),
+			exceptions: v.array(
+				v.object({
+					/** The start the rule gives. */
+					at: v.string(),
+					/** What this date says instead; null when it was left out. */
+					event: v.nullable(
+						v.object({
+							title: v.string(),
+							start: v.string(),
+							end: v.nullable(v.string()),
+							location: v.nullable(v.string()),
+						}),
+					),
+				}),
+			),
+		}),
+	),
 };
 const reply = v.nullable(v.picklist(REPLIES));
 
@@ -96,6 +121,24 @@ const eventOf = (payload: StoredPayload, timeZone: string) => ({
 	end: payload.end ?? null,
 	timeZone,
 	location: payload.location ?? null,
+	recurrence:
+		payload.recurrence === undefined
+			? null
+			: {
+					rule: payload.recurrence.rule,
+					exceptions: payload.recurrence.exceptions.map(({ at, event }) => ({
+						at,
+						event:
+							event === undefined
+								? null
+								: {
+										title: event.title,
+										start: event.start,
+										end: event.end ?? null,
+										location: event.location ?? null,
+									},
+					})),
+				},
 });
 
 /** When and where, for a summary. */
@@ -110,6 +153,16 @@ const placeRows = (
 			data.timeZone,
 			options.locale,
 		),
+	],
+	[
+		m.export_repeats({}, options),
+		data.recurrence === null
+			? null
+			: repeatText(
+					data.recurrence.rule,
+					Temporal.PlainDate.from(data.start.slice(0, 10)),
+					options,
+				),
 	],
 	[m.export_location({}, options), data.location],
 ];
@@ -215,18 +268,23 @@ export function registerDatasets(
 		},
 	});
 
+	const endless = (row: typeof sourceEvent.$inferSelect) =>
+		lastEndOf(row.payload as StoredPayload, "UTC") === undefined;
 	const eventRef = async (
 		row: typeof sourceEvent.$inferSelect,
 	): Promise<DatasetRef> => ({
 		id: row.sourceKey,
-		at: endOf(row.payload as StoredPayload, await zoneOf(row.context)),
+		// A series without an end is never over.
+		at:
+			lastEndOf(row.payload as StoredPayload, await zoneOf(row.context)) ??
+			now(),
 		owners: { user: [row.createdBy!] },
 	});
 	datasets.register({
 		name: "events",
 		label: m.events_created,
 		owners: ["user"],
-		schemaVersion: 1,
+		schemaVersion: 2,
 		schema: EventData,
 		bulkExport: false,
 		// When an event ends depends on its zone, so a page may answer fewer references than asked for, with a cursor.
@@ -317,7 +375,7 @@ export function registerDatasets(
 				for (const row of rows) {
 					// An event that is still to come is in use: its attendees may answer, and it may change.
 					const { at } = await eventRef(row);
-					if (Temporal.Instant.compare(at, now()) <= 0) {
+					if (!endless(row) && Temporal.Instant.compare(at, now()) <= 0) {
 						over.push(row.sourceKey);
 					}
 				}
@@ -356,7 +414,7 @@ export function registerDatasets(
 		name: "invitations",
 		label: m.events_invited,
 		owners: ["person"],
-		schemaVersion: 1,
+		schemaVersion: 2,
 		schema: InvitationData,
 		bulkExport: false,
 		async list({ cursor, limit, owner, olderThan }, { db }) {

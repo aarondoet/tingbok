@@ -6,6 +6,7 @@ import {
 	type DatasetSeed,
 } from "@tingbok/plugin-sdk/testing";
 import { Temporal } from "@tingbok/plugin-sdk/time";
+import { eq } from "drizzle-orm";
 import { fileURLToPath } from "node:url";
 import { expect, it, vi } from "vitest";
 import { sampleMessages } from "../../../../tests/helpers/plugin-samples.ts";
@@ -296,6 +297,79 @@ it("gives a user the events they created, without whom they invited", async () =
 			["i-5", "Sale", null],
 		]);
 		expect(JSON.stringify(invitations)).not.toMatch(/gus@|SECRET/);
+	} finally {
+		await host.close();
+	}
+});
+
+it("says how an event repeats, and which of its dates differ", async () => {
+	const { host } = await eventSetup();
+	try {
+		const details = { allDay: false, status: "confirmed", reminders: [] };
+		const start = "2020-02-03T18:00:00";
+		await host
+			.db(ID)
+			.update(sourceEvent)
+			.set({
+				payload: {
+					...details,
+					title: "Choir",
+					start,
+					recurrence: {
+						rule: "FREQ=WEEKLY;BYDAY=MO",
+						exceptions: [
+							{ at: "2020-02-10T18:00:00" },
+							{
+								at: "2020-02-17T18:00:00",
+								event: {
+									...details,
+									title: "Concert",
+									start: "2020-02-18T19:00:00",
+									end: "2020-02-18T21:00:00",
+									location: "Church",
+								},
+							},
+							{
+								at: "2020-02-24T18:00:00",
+								event: { ...details, title: "Choir", start },
+							},
+						],
+					},
+				},
+			})
+			.where(eq(sourceEvent.sourceKey, keyOf("e-1")));
+		const [choir] = await host.as({ kind: "user" }, () =>
+			host.datasets.disclose(EVENTS, {
+				ids: [keyOf("e-1")],
+				subject: { user: ["u-1"] },
+				locale: "en",
+				timeZone: "UTC",
+			}),
+		);
+		expect(choir!.data).toMatchObject({
+			recurrence: {
+				rule: "FREQ=WEEKLY;BYDAY=MO",
+				exceptions: [
+					{ at: "2020-02-10T18:00:00", event: null },
+					{
+						event: {
+							title: "Concert",
+							end: "2020-02-18T21:00:00",
+							location: "Church",
+						},
+					},
+					{ event: { end: null, location: null } },
+				],
+			},
+		});
+		expect(choir!.summary).toMatch(/export\\?_repeats/);
+		// A series without an end is never over.
+		await expect(
+			host.datasets.purge(EVENTS, {
+				ids: [keyOf("e-1")],
+				actor: { kind: "system" },
+			}),
+		).resolves.toEqual([]);
 	} finally {
 		await host.close();
 	}

@@ -157,6 +157,129 @@ describe("the page of events", () => {
 		);
 	});
 
+	const NEXT = { at: "2027-02-01T18:00:00", start: "2027-02-01T18:00:00" };
+	const own = {
+		title: "Party",
+		start: "2027-02-01T18:00:00",
+		allDay: false,
+		revision: "r-1",
+		dates: [] as (typeof NEXT)[],
+		attendees: [],
+	};
+	const listed = (call: { mock: { calls: unknown[][] } }) =>
+		call.mock.calls.filter(([, name]) => name === "invitations").length;
+
+	it("changes an own event in a dialog, and lists it again", async () => {
+		const { screen, call } = await mount({
+			ownEvent: () => own,
+			changeEvent: () => ({}),
+		});
+		const change = screen.getByRole("button", { name: "Change event: Party" });
+		await change.click();
+		const dialog = screen.getByRole("dialog", { name: "Change “Party”" });
+		await expect.element(dialog).toBeVisible();
+		await dialog.getByRole("button", { name: "Close" }).click();
+		await expect.element(change).toHaveFocus();
+		expect(listed(call)).toBe(1);
+
+		await change.click();
+		await dialog.getByRole("button", { name: "Save changes" }).click();
+		await expect
+			.element(screen.getByText("The event was changed."))
+			.toBeVisible();
+		await vi.waitFor(() => expect(listed(call)).toBe(2));
+	});
+
+	it("opens a series at its next date", async () => {
+		const ownEvent = vi.fn(() => ({ ...own, dates: [NEXT] }));
+		const series = { ...LISTS.created[0]!, repeats: "Every week on Monday" };
+		const { screen } = await mount({
+			ownEvent,
+			invitations: () => ({
+				invited: [{ ...dinner, repeats: "Every day" }],
+				created: [series],
+			}),
+		});
+		await expect
+			.element(screen.getByText("Repeats: Every week on Monday"))
+			.toBeVisible();
+		await expect.element(screen.getByText("Repeats: Every day")).toBeVisible();
+		await screen.getByRole("button", { name: "Change event: Party" }).click();
+		await expect
+			.element(screen.getByRole("combobox", { name: "Which dates?" }))
+			.toHaveValue("this");
+		expect(ownEvent.mock.calls).toEqual([
+			[{ sourceKey: "builtin:calendar/event:1" }],
+			[
+				{
+					sourceKey: "builtin:calendar/event:1",
+					scope: "this",
+					at: NEXT.at,
+				},
+			],
+		]);
+	});
+
+	it("cancels an own event after a question", async () => {
+		const cancelEvent = vi.fn(() => ({}));
+		const { screen, call } = await mount({
+			ownEvent: () => ({ ...own, dates: [NEXT] }),
+			cancelEvent,
+		});
+		const cancel = screen.getByRole("button", { name: "Cancel event: Party" });
+		await cancel.click();
+		await screen.getByRole("button", { name: "Cancel", exact: true }).click();
+		await expect
+			.element(screen.getByText("Cancel “Party”?"))
+			.not.toBeInTheDocument();
+		expect(cancelEvent).not.toHaveBeenCalled();
+		await cancel.click();
+		await screen
+			.getByRole("button", { name: "Cancel event", exact: true })
+			.click();
+		await expect
+			.element(screen.getByText("The event was cancelled."))
+			.toBeVisible();
+		expect(cancelEvent).toHaveBeenCalledExactlyOnceWith({
+			sourceKey: "builtin:calendar/event:1",
+			scope: "this",
+			at: NEXT.at,
+		});
+		expect(listed(call)).toBe(2);
+	});
+
+	it("says why an event cannot be opened or cancelled", async () => {
+		let gone = true;
+		const { screen, call } = await mount({
+			ownEvent: () => {
+				if (gone) throw refusal(m.error_event_unknown());
+				return own;
+			},
+			cancelEvent: () => {
+				throw refusal(m.error_event_date());
+			},
+		});
+		await screen.getByRole("button", { name: "Change event: Party" }).click();
+		await expect
+			.element(
+				screen.getByText(
+					"This event no longer exists, or somebody else created it.",
+				),
+			)
+			.toBeVisible();
+		await vi.waitFor(() => expect(listed(call)).toBe(2));
+		gone = false;
+		await screen.getByRole("button", { name: "Cancel event: Party" }).click();
+		await screen
+			.getByRole("button", { name: "Cancel event", exact: true })
+			.click();
+		await expect
+			.element(
+				screen.getByText("This date of the series no longer takes place."),
+			)
+			.toBeVisible();
+	});
+
 	it("says when the lists cannot be loaded", async () => {
 		const { screen } = await mount({
 			invitations: () => {

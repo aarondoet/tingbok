@@ -6,9 +6,9 @@ import type { FieldDef } from "#lib/syntax/frontmatter.ts";
 import {
 	formFromRecurrence,
 	newRecurrenceForm,
+	RecurrenceError,
 	type RecurrenceForm,
-} from "#lib/time/recurrence-form.ts";
-import { RecurrenceError } from "#lib/time/recurrence.ts";
+} from "@tingbok/plugin-sdk/recurrence";
 import { Temporal } from "#lib/time/temporal.ts";
 import type { Indexing } from "#lib/meeting-types/values.ts";
 import type { meetingType } from "../db/schema/index.ts";
