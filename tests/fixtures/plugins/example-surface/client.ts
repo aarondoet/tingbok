@@ -28,7 +28,7 @@ import type {} from "../../../../src/plugins/builtin/search/types.ts";
 import type {} from "../../../../src/plugins/builtin/todos/types.ts";
 
 export default defineClient(({ ui }) => {
-	ui.navItem({ label: m.title, href: "/", icon: "star" });
+	ui.navItem({ label: m.title, href: "/x/example/surface", icon: "star" });
 	ui.route("/", Notes, { title: m.title });
 	ui.slot("nav.main", Marker);
 	ui.slot("nav.user", UserEntry);

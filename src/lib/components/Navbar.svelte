@@ -26,7 +26,8 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -- items carry resolved URLs -->
 <nav aria-label={m.shell_nav_main()} class={className}>
 	<ul class={cn("flex gap-1", vertical ? "flex-col" : "items-center")}>
-		{#each items as item (item.href)}
+		<!-- Not by address: two plugins may link to the same page. -->
+		{#each items as item, index (index)}
 			<li>
 				<a
 					href={item.href}
@@ -56,7 +57,7 @@
 							</svg>
 						</button>
 					{/snippet}
-					{#each more.items as item (item.href)}
+					{#each more.items as item, index (index)}
 						<DropdownItem
 							href={item.href}
 							aria-current={item.current ? "page" : undefined}
