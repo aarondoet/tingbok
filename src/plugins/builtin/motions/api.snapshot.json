@@ -32,9 +32,11 @@
 				"VoteBar": "LegacyComponentType"
 			},
 			"server": {
+				"categories": "() => Promise<VoteCategory[]>",
 				"createOutside": "(motion: OutsideMotion) => Promise<{ motionId: string; }>",
 				"decisionOf": "(motionId: string) => Promise<MotionDecision | undefined>",
 				"get": "(motionId: string) => Promise<MotionInfo | undefined>",
+				"judgeVote": "(vote: JudgedVote) => VoteJudgement",
 				"list": "(query?: MotionQuery | undefined) => Promise<MotionInfo[]>",
 				"motionsIn": "(protocolId: string) => Promise<MotionInText[]>",
 				"motionsOfType": "(input: { typeId: string; from: string; }) => Promise<{ motionId: string; createdOn: string; }[]>",

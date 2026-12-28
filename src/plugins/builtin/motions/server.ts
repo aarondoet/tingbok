@@ -30,6 +30,7 @@ import {
 } from "./block.ts";
 import {
 	type Category,
+	categorySchema,
 	effectiveCategory,
 	isWeighted,
 	populationsOf,
@@ -58,6 +59,7 @@ import {
 	proposalOf,
 	type Judged,
 } from "./proposal.ts";
+import { outcomeOf } from "./outcome.ts";
 import {
 	loadMotionRows,
 	MOTION_KIND,
@@ -1670,6 +1672,36 @@ export default defineServer({
 					return next;
 				});
 				return { found };
+			},
+			categories: async () =>
+				(await global()).categories.map(({ key, label, rule }) => ({
+					key,
+					label,
+					rule,
+					weighted: isWeighted(rule),
+				})),
+			judgeVote: ({ rule, votes, weights, present, members }) => {
+				const outcome = outcomeOf(
+					// The other plugin may have kept the rule for a while.
+					v.parse(categorySchema.entries.rule, rule),
+					{
+						heads: votes,
+						...(weights === undefined ? {} : { weighted: weights }),
+					},
+					{
+						present: present.heads,
+						presentWeight: present.weight,
+						members: members.heads,
+						membersWeight: members.weight,
+						meetingQuorum: null,
+					},
+					"against",
+				);
+				if (outcome.status === undefined) return outcome;
+				return {
+					status: outcome.status,
+					...(outcome.belowQuorum ? { belowQuorum: true } : {}),
+				};
 			},
 			createOutside: async ({ decidedAt, ...input }) => {
 				requireSystem(ctx, "createOutside");

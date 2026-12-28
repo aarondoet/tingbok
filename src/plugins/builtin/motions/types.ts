@@ -8,9 +8,46 @@ import type { Temporal } from "@tingbok/plugin-sdk/time";
 import type { Component } from "svelte";
 import type { MotionDto } from "./actions.ts";
 import type { Casting, MotionStatus, Votes } from "./block.ts";
-import type { Tally } from "./outcome.ts";
+import type { Rule } from "./category.ts";
+import type { Outcome, Tally } from "./outcome.ts";
 
 export type { MotionDto, MotionStatus, Tally, Votes };
+
+/** The rule of a vote category: what a vote needs to be accepted. Keep it as it is and give it to `judgeVote`. */
+export type VoteRule = Rule;
+
+/** What the rule makes of a vote: accepted or declined, or no result with the reason. */
+export type VoteJudgement =
+	| Pick<Extract<Outcome, { yes: number }>, "status" | "belowQuorum">
+	| Extract<Outcome, { status: undefined }>;
+
+/** A vote category as the administrators defined it. */
+export interface VoteCategory {
+	key: string;
+	label: string;
+	rule: VoteRule;
+	/** It counts vote weights, so a vote needs `weights`. */
+	weighted: boolean;
+}
+
+/** Exact counts of a vote. */
+export interface VoteCounts {
+	for: number;
+	against: number;
+	abstain: number;
+}
+
+/** A vote that was taken elsewhere, for `judgeVote`. */
+export interface JudgedVote {
+	rule: VoteRule;
+	votes: VoteCounts;
+	/** The votes by weight; only where they are known. */
+	weights?: VoteCounts;
+	/** Who counts as "members present", by heads and by weight. */
+	present: { heads: number; weight: number };
+	/** Who counts as "all members". */
+	members: { heads: number; weight: number };
+}
 
 /** A motion's decision as its public occurrences add it up; internal occurrences never count. */
 export type MotionDecision =
@@ -187,6 +224,13 @@ export interface MotionsExports {
 		status: MotionStatus | "open";
 		rationale?: string;
 	}): Promise<{ found: boolean }>;
+	/** The vote categories, in the order of the settings. Everybody may know them. */
+	categories(): Promise<VoteCategory[]>;
+	/**
+	 * What a category's rule makes of a vote that was taken elsewhere, such as by circulation. Nobody has a casting vote
+	 * there, so a tie is declined where the chair would decide it, and the quorum of the meeting type does not apply.
+	 */
+	judgeVote(vote: JudgedVote): VoteJudgement;
 	/**
 	 * Creates a decided motion that stands in no protocol, once per `key`. Until `recordOutside` names a
 	 * protocol and that one is published, only those see it who may read the internal parts of the meeting type.
