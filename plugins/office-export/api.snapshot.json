@@ -1,0 +1,21 @@
+{
+	"api": {
+		"actions": {},
+		"components": {},
+		"events": {},
+		"exports": {
+			"client": {},
+			"server": {}
+		},
+		"frontmatter": {},
+		"hookPoints": {},
+		"permissions": {},
+		"ruleActions": {},
+		"ruleTriggers": {},
+		"settings": {},
+		"slots": {},
+		"syntax": {}
+	},
+	"id": "tingbok:office-export",
+	"version": "0.0.0"
+}

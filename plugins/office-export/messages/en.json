@@ -1,0 +1,32 @@
+{
+	"title": "Office export",
+	"description": "Protocols as files for Word and LibreOffice, beside the PDF.",
+	"download_docx": {
+		"message": "Download for Word",
+		"description": "Link that downloads a protocol as a .docx file. Stands beside \"Download PDF\"."
+	},
+	"download_docx_internal": {
+		"message": "Download the internal version for Word",
+		"description": "Link that downloads the internal version of a protocol as a .docx file."
+	},
+	"download_odt": {
+		"message": "Download for LibreOffice",
+		"description": "Link that downloads a protocol as an .odt file (OpenDocument). Stands beside \"Download PDF\"."
+	},
+	"download_odt_internal": {
+		"message": "Download the internal version for LibreOffice",
+		"description": "Link that downloads the internal version of a protocol as an .odt file."
+	},
+	"not_found": {
+		"message": "There is no such document, or you may not read it. You may have to sign in first.",
+		"description": "Plain text shown instead of a download when the protocol does not exist or is closed to the reader."
+	},
+	"too_many": {
+		"message": "Too many downloads. Try again in a minute.",
+		"description": "Plain text shown instead of a download when someone asked for too many files within a minute."
+	},
+	"too_large": {
+		"message": "The document could not be made in time. Try again later, or download the PDF.",
+		"description": "Plain text shown instead of a download when the conversion took too long or needed too much memory."
+	}
+}
