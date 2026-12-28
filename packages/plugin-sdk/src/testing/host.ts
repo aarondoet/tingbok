@@ -202,6 +202,8 @@ export interface TestType {
 	readers?: { everyone: boolean; groups: readonly string[] };
 	/** Whether anonymous visitors may read its published protocols (`ctx.protocols.getType`). Default: no. */
 	anonymousRead?: boolean;
+	/** The accounts that may read its internal parts, by user id, for `ctx.types.readable`. Default: every caller. */
+	internalReaders?: readonly string[];
 }
 
 /** A protocol of the testkit: its public text and its full text (the internal version). */
@@ -429,21 +431,32 @@ function refused(what: string): never {
 	throw new AccessDenied(what);
 }
 
-/** `ctx.types` over fixed meeting types. The testkit has no policy: every type is listed for every caller. */
+/**
+ * `ctx.types` over fixed meeting types. The testkit has no policy: every type is listed for every caller, unless it
+ * names its `internalReaders`.
+ */
 function fakeTypeReader(
 	types: readonly TestType[],
 	actor: () => ActorRef,
 ): ServerContext["types"] {
 	return {
-		readable: async () =>
-			types.map((type) => ({
-				id: type.id,
-				name: type.name,
-				shortName: type.shortName ?? type.name,
-				...(type.recurrence === undefined
-					? {}
-					: { recurrence: type.recurrence }),
-			})),
+		readable: async ({ level = "internal" } = {}) =>
+			types
+				.filter(
+					({ internalReaders }) =>
+						level === "public" ||
+						internalReaders === undefined ||
+						actor().kind === "system" ||
+						internalReaders.includes(actor().id ?? ""),
+				)
+				.map((type) => ({
+					id: type.id,
+					name: type.name,
+					shortName: type.shortName ?? type.name,
+					...(type.recurrence === undefined
+						? {}
+						: { recurrence: type.recurrence }),
+				})),
 		readers: async (typeId) => {
 			if (actor().kind !== "system")
 				refused("only the system reads the groups");
