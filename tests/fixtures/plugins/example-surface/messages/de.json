@@ -3,6 +3,7 @@
 	"description": "Ein Beispielplugin, das jeden Erweiterungspunkt verwendet.",
 	"permission_use": "Das Oberflächenbeispiel verwenden",
 	"marker": "Vom Oberflächenbeispiel hinzugefügt",
+	"download": "Als Beispiel herunterladen",
 	"tool": "Beispiel einfügen",
 	"starred": "Markiert",
 	"docs_note": "Eine Notiz des Oberflächenbeispiels.",

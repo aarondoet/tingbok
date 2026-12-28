@@ -267,6 +267,7 @@ export async function handleRoute(
 					query: url.searchParams,
 					headers: request.headers,
 					clientAddress,
+					locale: locals.i18n.locale,
 				}),
 			),
 		);

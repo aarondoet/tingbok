@@ -162,6 +162,13 @@ export interface TestHostOptions {
 	 * reader is unavailable, as for a host that does not model meeting types.
 	 */
 	types?: readonly TestType[];
+	/**
+	 * The programs of each plugin (`ctx.binaries`), by name with their paths. `fetchBinaries` of
+	 * `@tingbok/plugin-sdk/tooling` fetches those a package.json names. Without them the service is unavailable.
+	 */
+	binaries?: Readonly<
+		Partial<Record<PluginId, Readonly<Record<string, string>>>>
+	>;
 	/** The rules `ctx.rules.fire` can start (see `TestHost.ruleStarts`); none without it. */
 	rules?: readonly TestRule[];
 	/**
@@ -641,6 +648,10 @@ function fakeProtocolReader(
 	};
 	const reader: ProtocolReader = {
 		get: async (id) => readable(id),
+		getBySlug: async (slug) => {
+			const id = ids().find((id) => summary(id)!.slug === slug);
+			return id === undefined ? undefined : readable(id);
+		},
 		readText: async (id, { version }) => {
 			const internal = internalVersion(version);
 			if (readable(id) === undefined) return undefined;
@@ -754,6 +765,28 @@ function fakeProtocolReader(
 					`%PDF-fake ${version ?? "public"} ${id}${suffix}`,
 				),
 				filename: `${found.slug ?? id}${suffix}.pdf`,
+			};
+		},
+		// The testkit has no templates: the page shows the text of the version, or names the block.
+		exportHtml: async ({
+			protocolId: id,
+			version = "public",
+			blockRef,
+			locale = "en",
+		}) => {
+			const found = find(id);
+			if (!found) return undefined;
+			if (readable(id) === undefined) refused("an export needs read");
+			const text = internalVersion(version)
+				? found.internalText
+				: found.publicText;
+			const name =
+				blockRef === undefined
+					? (found.slug ?? id)
+					: `${found.slug ?? id}-${blockRef}`;
+			return {
+				html: `<!doctype html><html lang="${locale}"><head><title>${name}</title></head><body><p>${blockRef ?? text.replaceAll("&", "&amp;").replaceAll("<", "&lt;")}</p></body></html>`,
+				filename: `${name}.html`,
 			};
 		},
 		readStoredExport: async ({ protocolId: id, kind }) => {
@@ -1031,6 +1064,24 @@ function streamOf(data: Uint8Array): ReadableStream<Uint8Array> {
 			controller.close();
 		},
 	});
+}
+
+/** `ctx.binaries` of one plugin: the paths the test gives. */
+function fakeBinaries(
+	id: PluginId,
+	paths: Readonly<Record<string, string>>,
+): ServerContext["binaries"] {
+	return {
+		path(name) {
+			const path = paths[name];
+			if (path === undefined) {
+				throw new Error(
+					`The program ${name} of ${id} is not part of this build`,
+				);
+			}
+			return path;
+		},
+	};
 }
 
 /**
@@ -1637,6 +1688,9 @@ export async function createTestHost(
 				secrets: fakeSecrets(entry.id),
 				rules: fakeRules(entry.manifest, options.rules ?? [], ruleStarts),
 				http: fakeHttp(),
+				...(options.binaries?.[entry.id]
+					? { binaries: fakeBinaries(entry.id, options.binaries[entry.id]!) }
+					: {}),
 				datasets: createDatasetConsumer({
 					plugin: entry.id,
 					access: entry.manifest.datasetAccess,

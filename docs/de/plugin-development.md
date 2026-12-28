@@ -705,7 +705,7 @@ In Tests nennt `host.liveChanges`, was dein Plugin gemeldet hat, und `host.surfa
 
 ## HTTP-Routen
 
-`ctx.routes.add({ method, path, … })` antwortet unter `/api/v1/plugins/<namespace>/<name>/<path>`. Ein Abschnitt `:name` ist ein Pfadparameter. Der Handler bekommt die geprüfte Eingabe, die Transaktion und den Aufrufer, dazu `params` (die Parameter des Pfads), `query` (die Query der URL, ungeprüft) und `headers` (die Header der Anfrage). Seine Antwort ist ein Wert, der gegen `output` geprüft und als JSON gesendet wird; `undefined` ergibt 204; oder eine selbst gebaute `Response`, die unverändert gesendet wird. Nimm diese letzte Form für eine Datei oder eine bedingte Antwort, etwa `text/calendar` mit `ETag` und `304 Not Modified` beim Kalender-Feed. Ein solcher Handler beantwortet ein unbekanntes Geheimnis im Pfad (das Token eines Feeds) mit `404`, damit die Antwort nicht verrät, ob es das Geheimnis gibt.
+`ctx.routes.add({ method, path, … })` antwortet unter `/api/v1/plugins/<namespace>/<name>/<path>`. Ein Abschnitt `:name` ist ein Pfadparameter. Der Handler bekommt die geprüfte Eingabe, die Transaktion und den Aufrufer, dazu `params` (die Parameter des Pfads), `query` (die Query der URL, ungeprüft), `headers` (die Header der Anfrage) und `locale` (die Sprache, in der die App mit dem Aufrufer spricht). Seine Antwort ist ein Wert, der gegen `output` geprüft und als JSON gesendet wird; `undefined` ergibt 204; oder eine selbst gebaute `Response`, die unverändert gesendet wird. Nimm diese letzte Form für eine Datei oder eine bedingte Antwort, etwa `text/calendar` mit `ETag` und `304 Not Modified` beim Kalender-Feed. Ein solcher Handler beantwortet ein unbekanntes Geheimnis im Pfad (das Token eines Feeds) mit `404`, damit die Antwort nicht verrät, ob es das Geheimnis gibt.
 
 **Wer sie aufrufen darf.** `permission` verlangt einen angemeldeten Benutzer mit dieser Berechtigung, `auth: "token"` einen API-Schlüssel, und `auth: "public"` lässt alle zu. Gehört die Berechtigung zu einem einzelnen Protokoll oder einer Sitzungsart, nenne sie mit `resource` aus den Parametern des Pfads. Gibt es sie nicht, wird der Aufruf genauso abgelehnt, als fehle die Berechtigung.
 
@@ -808,6 +808,38 @@ export default defineServer({
 
 Ein Manifest ohne Variablen gibt `ctx.env` keine Namen.
 
+## Programme
+
+Manche Aufgaben brauchen ein Programm, das sich nicht einbündeln lässt, etwa einen Konverter. Nenne es im Block `tingbokPlugin` deiner `package.json`, mit einem Archiv für jede Plattform, für die das Image der App gebaut wird:
+
+```json
+"tingbokPlugin": {
+	"id": "acme:convert",
+	"manifest": "./manifest.ts",
+	"server": "./server.ts",
+	"binaries": {
+		"convert": {
+			"linux-x64": {
+				"url": "https://example.org/convert/2.1/convert-2.1-linux-amd64.tar.gz",
+				"sha256": "<64 Hexadezimalziffern>",
+				"file": "convert-2.1/bin/convert"
+			},
+			"linux-arm64": {
+				"url": "https://example.org/convert/2.1/convert-2.1-linux-arm64.tar.gz",
+				"sha256": "<64 Hexadezimalziffern>",
+				"file": "convert-2.1/bin/convert"
+			}
+		}
+	}
+}
+```
+
+- **Es wird beim Bauen der App geholt**, vom Image-Builder und von `npm run dev`, nie im laufenden Betrieb. Nur Images mit deinem Plugin enthalten es. Ein Build bricht ab, wenn das Archiv eine andere Prüfsumme hat oder du für seine Plattform keines nennst.
+- **Das Archiv** ist eine `.tar.gz` unter einer `https:`-Adresse, deren Inhalt sich nie ändert. Nur `file` wird daraus genommen; das Programm darf also keine anderen Dateien des Archivs brauchen. Es muss im Image der App laufen, einem schlanken Debian: Nimm am besten ein statisch gelinktes.
+- **Starte es über seinen Pfad:** `ctx.binaries.path("convert")`. Frage in `setup` danach: Fehlt das Programm, startet dein Plugin nicht, und seine Seite in der Administration sagt, warum.
+- **Behandle es als Gast.** Gib jedem Lauf ein Zeitlimit, ein Speicherlimit und eine leere Umgebung, lass nur wenige gleichzeitig laufen, und übergib keine Texte auf der Kommandozeile, denn die kann jeder Prozess lesen.
+- **In Tests** holt `fetchBinaries` aus `@tingbok/plugin-sdk/tooling` die Programme von `readPluginPackage(folder)` in einen Cache-Ordner, und `createTestHost({ binaries: { "acme:convert": paths } })` gibt sie dem Plugin.
+
 ## Slots
 
 `ctx.ui.slot(name, component, { order, when })` in `defineClient` fügt eine Komponente deines Plugins an einer Stelle der App ein. Mehrere Plugins können denselben Slot nutzen; `order` sortiert die Einträge, und `when` ist eine Funktion, die deinen ausblendet, solange sie `false` liefert. Slots sind Client-Komponenten: Sie brauchen JavaScript und laden ihre Daten über deine Aktionen. Der Typ `SlotProps` des SDK nennt jeden Slot mit seinen Props, und `SlotComponent<"protocol.sidebar">` ist der Typ einer Komponente dafür.
@@ -818,6 +850,7 @@ Ein Manifest ohne Variablen gibt `ctx.env` keine Namen.
 | `nav.user` | das Menü der angemeldeten Person, vor „Abmelden“ | `Item`: Stelle jeden Eintrag damit dar (`<Item href="…">…</Item>`), damit er mit den Tasten des Menüs funktioniert. Der Slot wird für breite und für schmale Bildschirme dargestellt; vermeide also feste IDs |
 | `dashboard.widget` | ein Abschnitt der Startseite (auch `ctx.ui.dashboardWidget`) | keine |
 | `protocol.header` | unter dem Titel einer Protokollseite | `protocolId`, `typeId`, `status`, `canEdit`, `canReadInternal` |
+| `protocol.downloads` | nach den Download-Links einer Protokollseite und ihrer öffentlichen Seite | `protocolId`, `typeId`, `slug`, `status`, `canReadInternal` (auf der öffentlichen Seite nie) |
 | `protocol.sidebar` | neben dem Text einer Protokollseite, auf schmalen Bildschirmen darunter, bei den Editoren und bei der Leseansicht | wie `protocol.header`, dazu `editing`: ob die Editoren geöffnet sind |
 | `protocol.toolbar` | die Aktionen über dem Text einer Protokollseite | `protocolId`, `hasInternal`, `canEdit` |
 | `protocol.footer` | das Ende einer Protokollseite, bei den Editoren und bei der Leseansicht | wie `protocol.header` |
@@ -834,6 +867,7 @@ Ein Manifest ohne Variablen gibt `ctx.env` keine Namen.
 
 - **Die Rechte dienen nur der Anzeige.** `canEdit` und `canReadInternal` sagen dir, was du zeigen sollst. Deine Aktionen prüfen die Rechte noch einmal.
 - **Zeige nichts, wenn es nichts zu zeigen gibt.** Auch wer keinen internen Zugriff hat, sieht die Seitenleiste eines veröffentlichten Protokolls. Hat dein Bereich nichts für diese Person, gib gar kein Element aus; die App blendet die Seitenleiste und die Aktionen eines Tagesordnungspunkts aus, wenn sie leer sind.
+- **Downloads sind einfache Links** (`<A standalone href="…">`) auf eine eigene [Route](#http-routen). Beide Seiten werden auf dem Server ausgegeben und funktionieren ohne JavaScript; lade in der Komponente also nichts nach.
 - **Knöpfe der Werkzeugleisten** nutzen das übergebene `Tool`; so sehen sie aus wie die anderen und sind mit den Pfeiltasten erreichbar: `<Tool label={m.add()} disabled={!canEdit} onclick={() => insert(text)} />`. `pressed` macht daraus einen Schalter. `insert` setzt Markdown als eigenen Block hinter den Block mit der Schreibmarke und tut nichts, solange der Text schreibgeschützt ist.
 
 **Symbole.** Wo das SDK ein `icon` nimmt (ein Navigationseintrag, ein Suchergebnis oder dessen Kennzeichen, ein Eintrag des Einfügen-Menüs), ist es entweder ein Name aus dem Satz des SDK (`archive`, `calendar`, `check`, `clock`, `file-text`, `gavel`, `list-checks`, `note`, `paperclip`, `pin`, `plus`, `square-check`, `square-pen`, `star`, `user`, `users` und weitere, siehe `icons` in `@tingbok/plugin-sdk/ui`) oder die Pfaddaten einer eigenen Zeichnung für eine Fläche von 16 × 16, etwa `"M2 2h12v12H2z"`. Ein unbekannter Name zeichnet nichts. Ein Symbol trägt nie allein die Bedeutung. In eigenen Komponenten zeichnest du eines mit `<Icon name="star" />`.
@@ -1074,15 +1108,16 @@ Eine Übersicht zum Nachschlagen; genau beschreiben die Deklarationen im SDK jed
 | `ctx.attachments.list`, `ctx.attachments.read`, `ctx.attachments.add`, `ctx.attachments.remove` | die [Dateien von Protokollen](#dateien) |
 | `ctx.secrets.seal`, `ctx.secrets.open` | verschlüsseln einen Wert vor dem Speichern, etwa ein Passwort, und entschlüsseln ihn. `scope` nennt den Ort, zu dem er gehört |
 | `ctx.http.fetch` | Anfragen an andere Server: nur `https:` und öffentliche Adressen, sofern keine deiner Umgebungsvariablen mehr erlaubt |
+| `ctx.binaries.path` | der Pfad eines [Programms](#programme), das dein Plugin mitbringt |
 | `ctx.plugins.get`, `ctx.plugins.version`, `ctx.plugins.satisfies`, `ctx.plugins.extend` | [andere Plugins](#protokolle-zugriff-und-andere-plugins): ihre Exporte, ihre Version und die Anmeldung bei ihnen |
 | `ctx.users.get`, `ctx.users.list`, `ctx.users.search`, `ctx.users.withGroups` | die Konten: eines, alle seitenweise, nach einem Teil des Namens und die aus SSO-Gruppen |
 | `ctx.auth.localeOf` | die Sprache, die ein Benutzer gespeichert hat |
 | `ctx.types.readable`, `ctx.types.readers` | die Sitzungsarten, die dieser lesen darf, und auf Systemebene, wer eine lesen darf |
-| `ctx.protocols.get`, `ctx.protocols.getType` | ein Protokoll ohne seinen Text und eine Sitzungsart |
+| `ctx.protocols.get`, `ctx.protocols.getBySlug`, `ctx.protocols.getType` | ein Protokoll ohne seinen Text, über seine ID oder den letzten Teil seiner Adresse, und eine Sitzungsart |
 | `ctx.protocols.find`, `ctx.protocols.listIds` | Protokolle nach Sitzungsart, Status und Datum, und die IDs aller, jeweils seitenweise |
 | `ctx.protocols.readText`, `ctx.protocols.readTree`, `ctx.protocols.readAgenda` | der Markdown-Text, der eingelesene Text mit dem `access` jedes Teils und die Tagesordnungspunkte. Die ersten beiden nehmen `version: "public"` oder `"internal"` |
 | `ctx.protocols.edit`, `ctx.protocols.editFrontMatter`, `ctx.protocols.editBlocks`, `ctx.protocols.appendToItem`, `ctx.protocols.create`, `ctx.protocols.changeStatus`, `ctx.protocols.publish`, `ctx.protocols.unpublish`, `ctx.protocols.deletePlanned` | [Protokolle ändern](#protokolle-ändern) |
-| `ctx.protocols.exportPdf`, `ctx.protocols.readStoredExport` | das PDF eines Protokolls oder eines Blocks und eine Datei, die du beim Veröffentlichen hinzugefügt hast |
+| `ctx.protocols.exportPdf`, `ctx.protocols.exportHtml`, `ctx.protocols.readStoredExport` | das PDF eines Protokolls oder eines Blocks, die Seite, aus der es gedruckt wird, als HTML mit eingebetteten Bildern, und eine Datei, die du beim Veröffentlichen hinzugefügt hast |
 | `ctx.text.toPlainText` | Markdown ohne seine Syntax, so wie die Suche es liest |
 | `ctx.identity.assign` | gibt deinen Blöcken beim Kompilieren eines Protokolls ihre Nummern |
 | `ctx.views.define` | die Daten [deiner Blöcke für Lesende](#deine-blöcke-lesenden-zeigen) |

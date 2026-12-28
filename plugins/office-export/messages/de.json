@@ -1,0 +1,11 @@
+{
+	"title": "Office-Export",
+	"description": "Protokolle als Dateien für Word und LibreOffice, neben dem PDF.",
+	"download_docx": "Für Word herunterladen",
+	"download_docx_internal": "Interne Fassung für Word herunterladen",
+	"download_odt": "Für LibreOffice herunterladen",
+	"download_odt_internal": "Interne Fassung für LibreOffice herunterladen",
+	"not_found": "Dieses Dokument gibt es nicht, oder du darfst es nicht lesen. Vielleicht musst du dich erst anmelden.",
+	"too_many": "Zu viele Downloads. Versuche es in einer Minute noch einmal.",
+	"too_large": "Das Dokument konnte nicht rechtzeitig erstellt werden. Versuche es später noch einmal, oder lade das PDF herunter."
+}

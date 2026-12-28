@@ -166,6 +166,8 @@ export interface RouteContext extends ActionContext {
 	query: URLSearchParams;
 	/** The request's headers. */
 	headers: Headers;
+	/** The language the app speaks to whoever asks: their setting, or what their browser prefers. */
+	locale: string;
 }
 
 /** The protocol or the meeting type that a permission is asked about. */
@@ -578,6 +580,8 @@ export interface ProtocolBlockUpdate {
  */
 export interface ProtocolReader {
 	get(protocolId: string): Promise<ProtocolSummary | undefined>;
+	/** The protocol with this slug, the last part of its page's address. */
+	getBySlug(slug: string): Promise<ProtocolSummary | undefined>;
 	readText(
 		protocolId: string,
 		options: { version: "public" | "internal" },
@@ -667,7 +671,26 @@ export interface ProtocolReader {
 		/** The version to print; the public one by default. */
 		version?: "public" | "internal";
 		blockRef?: string;
+		/**
+		 * The language of the template's texts: by default the setting of the user, or English for anybody else. The
+		 * stored PDF of a published protocol keeps the one it was made in.
+		 */
+		locale?: string;
 	}): Promise<{ bytes: Uint8Array; filename: string } | undefined>;
+	/**
+	 * The page that `exportPdf` prints, as an HTML document of its own: the meeting type's PDF template with the
+	 * text of the version, images as `data:` URLs, no scripts and nothing to load. For converting it to another format.
+	 * Header and footer are not in it. The same rules as `exportPdf`; a published protocol is rendered from its
+	 * published text.
+	 */
+	exportHtml(input: {
+		protocolId: string;
+		/** The version to show; the public one by default. */
+		version?: "public" | "internal";
+		blockRef?: string;
+		/** The language of the template's texts, as for `exportPdf`. */
+		locale?: string;
+	}): Promise<{ html: string; filename: string } | undefined>;
 	/**
 	 * A file this plugin added at publish (`export.publish.extra`), by its `kind`, of a published protocol.
 	 * The kind must be the plugin's own (`<plugin id>/…`). Stored extras are public: the reader needs
@@ -793,6 +816,15 @@ export interface TextService {
 	toPlainText(markdown: string): PlainText;
 }
 
+/** `ctx.binaries`: the programs the plugin's package.json names (`tingbokPlugin.binaries`). */
+export interface Binaries {
+	/**
+	 * The absolute path of a program, to start it with. Throws when the app was built without it, so ask in `setup`:
+	 * the plugin then does not start, and its page in the administration says why.
+	 */
+	path(name: string): string;
+}
+
 // ---- The server context ---------------------------------------------------------------------
 
 /** The actor a predicate of `ctx.availability` is asked about. */
@@ -898,6 +930,8 @@ export interface ServerContext<
 	secrets: Secrets;
 	/** The one outgoing HTTP client (see `OutboundHttp`). */
 	http: OutboundHttp;
+	/** The programs that came with the plugin (see `Binaries`). */
+	binaries: Binaries;
 	/** Version-aware access to other plugins' exports. */
 	plugins: ServerPluginAccess;
 	/**
@@ -978,6 +1012,20 @@ export interface ProtocolSlotProps {
 	canReadInternal: boolean;
 }
 
+export interface ProtocolDownloadsSlotProps {
+	protocolId: string;
+	typeId: string;
+	/** The last part of the page's address (see `ProtocolReader.getBySlug`). */
+	slug: string;
+	/** `planned`, `in-progress`, `draft`, `publishing` or `published`. */
+	status: string;
+	/**
+	 * Whether to offer the internal version: the reader may read it (`core:protocol.read-internal`). Always false on
+	 * the public page, which is the same for everybody.
+	 */
+	canReadInternal: boolean;
+}
+
 export interface ProtocolSidebarSlotProps extends ProtocolSlotProps {
 	/** Whether the editors are open beside the sidebar; otherwise it stands beside the read-only view. */
 	editing: boolean;
@@ -1048,6 +1096,8 @@ export interface SlotProps {
 	"dashboard.widget": NoSlotProps;
 	/** Below the title of a protocol's page. */
 	"protocol.header": ProtocolSlotProps;
+	/** Further downloads, after those of the app, on a protocol's page and on its public page. */
+	"protocol.downloads": ProtocolDownloadsSlotProps;
 	/** Beside the text of a protocol's page, below it on small screens. */
 	"protocol.sidebar": ProtocolSidebarSlotProps;
 	/** The actions above the text of a protocol's page. */

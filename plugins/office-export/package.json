@@ -1,0 +1,42 @@
+{
+	"name": "@tingbok/plugin-office-export",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"tingbokPlugin": {
+		"id": "tingbok:office-export",
+		"manifest": "./manifest.ts",
+		"server": "./server.ts",
+		"client": "./client.ts",
+		"binaries": {
+			"pandoc": {
+				"linux-x64": {
+					"url": "https://github.com/jgm/pandoc/releases/download/3.15/pandoc-3.15-linux-amd64.tar.gz",
+					"sha256": "b1b952cf00581713d9141f571b1855bc40fc766061ea97e51bba6f48efa0ddac",
+					"file": "pandoc-3.15/bin/pandoc"
+				},
+				"linux-arm64": {
+					"url": "https://github.com/jgm/pandoc/releases/download/3.15/pandoc-3.15-linux-arm64.tar.gz",
+					"sha256": "715e5137b7594c243c4f5462ebae6d62d9d3f5bfa826f4ae833ade5e40a07052",
+					"file": "pandoc-3.15/bin/pandoc"
+				}
+			}
+		}
+	},
+	"peerDependencies": {
+		"@tingbok/plugin-sdk": "*",
+		"svelte": "*",
+		"valibot": "*"
+	},
+	"peerDependenciesMeta": {
+		"@tingbok/plugin-sdk": {
+			"optional": true
+		},
+		"svelte": {
+			"optional": true
+		},
+		"valibot": {
+			"optional": true
+		}
+	}
+}

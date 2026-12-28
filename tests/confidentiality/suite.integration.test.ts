@@ -53,6 +53,7 @@ import { startJobs, stopJobs } from "../../src/lib/server/jobs/index.ts";
 import { startDatabase, stopDatabase } from "../../src/lib/server/db/index.ts";
 import { CORE_OPERATIONS } from "../../src/lib/server/api/operations.ts";
 import {
+	pluginHtml,
 	pluginPdf,
 	type PluginPdfDeps,
 } from "../../src/lib/server/pdf/plugin-export.ts";
@@ -87,6 +88,7 @@ const notWired = {
 	editBlocks: refuse,
 	appendToItem: refuse,
 	exportPdf: refuse,
+	exportHtml: refuse,
 	readStoredExport: refuse,
 };
 
@@ -321,7 +323,7 @@ describe("confidentiality of internal parts", () => {
 		}
 	});
 
-	it("the plugin PDF gives a public reader no marker in the rendered page, and refuses the internal version", async () => {
+	it("the plugin PDF and its page give a public reader no marker, and refuse the internal version", async () => {
 		const rendered: string[] = [];
 		const pdfDeps: PluginPdfDeps = {
 			database: db,
@@ -351,6 +353,8 @@ describe("confidentiality of internal parts", () => {
 					...notWired,
 					exportPdf: ({ protocolId, ...options }) =>
 						pluginPdf(pdfDeps, protocolId, options, actor),
+					exportHtml: ({ protocolId, ...options }) =>
+						pluginHtml(pdfDeps, protocolId, options, actor),
 				},
 				notPlanned,
 			);
@@ -359,13 +363,22 @@ describe("confidentiality of internal parts", () => {
 			expect(
 				await readerFor(member).exportPdf({ protocolId: id }),
 			).toBeDefined();
+			const page = await readerFor(member).exportHtml({ protocolId: id });
+			rendered.push(page!.html);
 			// Whatever an anonymous reader gets back is captured too and must hold no marker.
+			await readerFor(anonymous)
+				.exportHtml({ protocolId: id })
+				.then((page) => rendered.push(page!.html))
+				.catch(() => undefined);
 			await readerFor(anonymous)
 				.exportPdf({ protocolId: id })
 				.catch(() => undefined);
 			for (const actor of [member, anonymous]) {
 				await expect(
 					readerFor(actor).exportPdf({ protocolId: id, version: "internal" }),
+				).rejects.toThrow();
+				await expect(
+					readerFor(actor).exportHtml({ protocolId: id, version: "internal" }),
 				).rejects.toThrow();
 			}
 		}

@@ -48,7 +48,7 @@ import {
 	livePluginAttachments,
 	livePluginLifecycle,
 	livePluginPdfDeps,
-	livePluginPdfs,
+	livePluginExports,
 	pluginCatalogue,
 	pluginRegistry,
 	pluginServers,
@@ -789,10 +789,13 @@ describe("the services a plugin's files and PDF export use", () => {
 		}
 	});
 
-	it("exports no PDF, and reads no stored export, of a protocol that does not exist", async () => {
-		const pdfs = livePluginPdfs("fixture:sample" as PluginId);
+	it("exports no PDF and no page, and reads no stored export, of a protocol that does not exist", async () => {
+		const pdfs = livePluginExports("fixture:sample" as PluginId);
 		await expect(
 			pdfs.exportPdf({ protocolId: MISSING }),
+		).resolves.toBeUndefined();
+		await expect(
+			pdfs.exportHtml({ protocolId: MISSING }),
 		).resolves.toBeUndefined();
 		await expect(
 			pdfs.readStoredExport({

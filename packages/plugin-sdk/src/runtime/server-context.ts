@@ -93,6 +93,7 @@ export class PluginServiceUnavailable extends Error {
 /** Every method of `ctx.protocols`; the type makes a new one show up here. */
 const PROTOCOL_METHODS: Record<keyof ProtocolReader, true> = {
 	get: true,
+	getBySlug: true,
 	readText: true,
 	readTree: true,
 	readAgenda: true,
@@ -109,6 +110,7 @@ const PROTOCOL_METHODS: Record<keyof ProtocolReader, true> = {
 	listIds: true,
 	find: true,
 	exportPdf: true,
+	exportHtml: true,
 	readStoredExport: true,
 };
 
@@ -171,6 +173,8 @@ export type ContextServices = {
 	secrets?: ServerContext["secrets"];
 	/** The guarded outgoing HTTP client (`ctx.http`); unavailable when the host does not provide one. */
 	http?: ServerContext["http"];
+	/** The plugin's programs (`ctx.binaries`); unavailable when the host does not provide them. */
+	binaries?: ServerContext["binaries"];
 	/** The read and edit checks of a protocol (`ctx.access`); unavailable when the host does not provide one. */
 	access?: AccessChecker;
 	/** The permission check (`ctx.permissions.allows`); when absent, every check is refused. */
@@ -253,6 +257,7 @@ export function buildServerContext(services: ContextServices): ServerContext {
 		cache: services.cache ?? unavailable("cache", ["cached", "invalidate"]),
 		secrets: services.secrets ?? unavailable("secrets", ["seal", "open"]),
 		http: services.http ?? unavailable("http", ["fetch"]),
+		binaries: services.binaries ?? unavailable("binaries", ["path"]),
 		access:
 			services.access ??
 			unavailable("access", ["canRead", "canReadInternal", "canEdit"]),

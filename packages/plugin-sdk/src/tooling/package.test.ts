@@ -39,6 +39,23 @@ describe("readPluginPackage", () => {
 		});
 	});
 
+	it("reads the programs the plugin needs, and says where a wrong one is", () => {
+		const tool = {
+			"linux-x64": {
+				url: "https://example.org/tool.tar.gz",
+				sha256: "0".repeat(64),
+				file: "tool",
+			},
+		};
+		const field = { id: "a:b", manifest: "./manifest.ts" };
+		expect(
+			readPluginPackage(folder({ ...field, binaries: { tool } })).binaries,
+		).toEqual({ tool });
+		expect(() =>
+			readPluginPackage(folder({ ...field, binaries: { tool: {} } })),
+		).toThrow(/package\.json: tingbokPlugin\.binaries\.tool must name/);
+	});
+
 	it("rejects an unreadable package.json", () => {
 		const dir = folder("{ not json");
 		expect(() => readPluginPackage(dir)).toThrow(/is not readable JSON/);

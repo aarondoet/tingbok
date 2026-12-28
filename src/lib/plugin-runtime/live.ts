@@ -32,6 +32,7 @@ import { resourceRefsOf } from "../server/permissions/resources.ts";
 import { attachmentSource } from "../server/pdf/attachment-source.ts";
 import { pdfPool } from "../server/pdf/index.ts";
 import {
+	pluginHtml,
 	pluginPdf,
 	type PluginPdfDeps,
 	pluginStoredExport,
@@ -77,6 +78,7 @@ import {
 import { catalogue, type PluginView } from "./catalogue.ts";
 import { pluginCache } from "./cache.ts";
 import { pluginRateLimit } from "./rate-limit.ts";
+import { pluginBinaries } from "./binaries.ts";
 import { pluginOutboundHttp } from "./outbound-http.ts";
 import { pluginSecrets } from "./secrets.ts";
 import { liveSyntaxRegistry, parsedTreeOf } from "./syntax.ts";
@@ -424,13 +426,18 @@ export function livePluginPdfDeps(): PluginPdfDeps {
 	};
 }
 
-/** The PDFs of one plugin (`ctx.protocols.exportPdf` and `readStoredExport`), for whoever it acts for. */
-export function livePluginPdfs(
+/** The exports of protocols for one plugin (`ctx.protocols.exportPdf` and others), for whoever it acts for. */
+export function livePluginExports(
 	pluginId: PluginId,
-): Pick<ServerContext["protocols"], "exportPdf" | "readStoredExport"> {
+): Pick<
+	ServerContext["protocols"],
+	"exportPdf" | "exportHtml" | "readStoredExport"
+> {
 	return {
 		exportPdf: ({ protocolId, ...options }) =>
 			pluginPdf(livePluginPdfDeps(), protocolId, options, acting.current()),
+		exportHtml: ({ protocolId, ...options }) =>
+			pluginHtml(livePluginPdfDeps(), protocolId, options, acting.current()),
 		readStoredExport: (input) =>
 			pluginStoredExport(
 				livePluginPdfDeps(),
@@ -584,6 +591,7 @@ function contextFor(
 		http: pluginOutboundHttp({
 			policy: outboundPolicyOf(id),
 		}),
+		binaries: pluginBinaries(id),
 		protocols: protocolReader(
 			protocols,
 			parsedTreeOf,
@@ -597,7 +605,7 @@ function contextFor(
 					demand: protocolAccessOf(entry),
 				}),
 				...livePluginLifecycle(entry),
-				...livePluginPdfs(id),
+				...livePluginExports(id),
 			},
 			plannedProtocols(entry),
 		),

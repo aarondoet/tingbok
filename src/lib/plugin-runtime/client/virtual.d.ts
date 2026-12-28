@@ -25,6 +25,11 @@ declare module "virtual:plugins/migrations" {
 	export const migrations: { id: string; folder: string }[];
 }
 
+declare module "virtual:plugins/binaries" {
+	/** The programs the bundled plugins need at run time (server only). */
+	export const binaries: { id: string; name: string; path: string }[];
+}
+
 declare module "virtual:plugins/messages" {
 	/**
 	 * Each bundled plugin's own messages (server only): the prefix of its keys and its message functions

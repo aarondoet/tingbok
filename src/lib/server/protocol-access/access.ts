@@ -407,6 +407,7 @@ export function protocolReader(
 		| "editBlocks"
 		| "appendToItem"
 		| "exportPdf"
+		| "exportHtml"
 		| "readStoredExport"
 	>,
 	/** Planned protocols for plugins (`protocols/planned.ts`): creation and the planned-only deletion. */
@@ -437,6 +438,14 @@ export function protocolReader(
 	return {
 		async get(protocolId) {
 			const found = await readable(protocolId);
+			return found && summaryOf(found.row);
+		},
+		async getBySlug(slug) {
+			const known = await database.query.protocol.findFirst({
+				columns: { id: true },
+				where: { slug },
+			});
+			const found = known && (await readable(known.id));
 			return found && summaryOf(found.row);
 		},
 		readText(protocolId, options) {

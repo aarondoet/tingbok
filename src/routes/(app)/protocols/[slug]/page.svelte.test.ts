@@ -453,6 +453,30 @@ describe("the protocol page", () => {
 		}
 	});
 
+	it("shows the downloads of plugins, which learn whether to offer the internal version", async () => {
+		for (const canInternal of [true, false]) {
+			const screen = await renderWith(Provide, {
+				props: {
+					runtime: runtimeWithSlots({ "protocol.downloads": PropsProbe }),
+					target: Page as never,
+					props: { data: { ...base, canInternal } },
+				},
+			});
+			expect(
+				JSON.parse(
+					screen.container.querySelector("[data-props]")!.textContent!,
+				),
+			).toEqual({
+				protocolId: base.id,
+				typeId: "t-board",
+				slug: base.slug,
+				status: "draft",
+				canReadInternal: canInternal,
+			});
+			await screen.unmount();
+		}
+	});
+
 	it("lets a plugin replace the header, and keeps the buttons of the page whatever it renders", async () => {
 		const show = (header: unknown) =>
 			renderWith(Provide, {

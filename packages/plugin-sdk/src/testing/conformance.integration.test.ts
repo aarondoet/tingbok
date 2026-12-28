@@ -214,6 +214,33 @@ describe("the confidentiality check", () => {
 		await expect(check.run()).rejects.toThrow(/internal protocol text/);
 	});
 
+	it("starts a plugin with the programs it is given, and with no other", async () => {
+		const leaky = await load("example-leaky");
+		const path = vi.fn();
+		const server = defineServer({
+			manifest: {},
+			actions: {},
+			setup: ({ binaries }) => {
+				path(binaries.path("tool"));
+			},
+		});
+		const run = (binaries?: Record<PluginId, Record<string, string>>) =>
+			find(
+				conformanceChecks({
+					plugins: [{ ...leaky, server }],
+					id: "example:leaky" as PluginId,
+					database: async () => databaseFromEnv((await database).env),
+					...(binaries && { binaries }),
+				}),
+			).run();
+		await run({ "example:leaky": { tool: "/bin/tool" } });
+		expect(path).toHaveBeenCalledWith("/bin/tool");
+		await expect(run()).rejects.toThrow();
+		await expect(run({ "example:leaky": {} })).rejects.toThrow(
+			"The program tool of example:leaky is not part of this build",
+		);
+	});
+
 	const withServer = async (server: TestPlugin["server"]) => {
 		const leaky = await load("example-leaky");
 		return find(

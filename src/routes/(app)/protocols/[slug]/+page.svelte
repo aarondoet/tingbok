@@ -172,6 +172,16 @@
 				{m.protocol_view_zip_internal_link()}
 			</A>
 		{/if}
+		<Slot
+			name="protocol.downloads"
+			props={{
+				protocolId: data.id,
+				typeId: data.typeId,
+				slug: data.slug,
+				status: data.status,
+				canReadInternal: data.canInternal,
+			}}
+		/>
 	</P>
 
 	{#if data.status === "published" || data.status === "publishing"}

@@ -18,6 +18,7 @@ import { GET as blockGET } from "../../../routes/(app)/protocols/[slug]/blocks/[
 import { GET } from "../../../routes/(app)/protocols/[slug]/export.pdf/+server.ts";
 import { GET as publicGET } from "../../../routes/p/[type]/[slug]/export.pdf/+server.ts";
 import { load as publicLoad } from "../../../routes/p/[type]/[slug]/+page.server.ts";
+import { startPluginActivation } from "#lib/plugin-runtime/live.ts";
 import { redactInternal } from "#lib/syntax/access.ts";
 import { Temporal } from "#lib/time/temporal.ts";
 import { createCollabStore } from "../collab/store.ts";
@@ -37,6 +38,7 @@ import { protocolAccessDeps } from "../protocol-access/index.ts";
 import { startJobs, stopJobs } from "../jobs/index.ts";
 import { startStorage, stopStorage, storage } from "../storage/index.ts";
 import { requestPolicy } from "../permissions/request.ts";
+import { exportProtocolHtml } from "./export.ts";
 import { exportProtocolPdf, pdfPool, stopPdf } from "./index.ts";
 import { attachmentSource } from "./attachment-source.ts";
 import { PdfTimeoutError } from "./pool.ts";
@@ -136,6 +138,7 @@ beforeAll(async () => {
 	await startStorage(config, { log: silent as never });
 	await startJobs(config, { log: silent as never });
 	startPermissions(config);
+	await startPluginActivation();
 	store = createCollabStore({
 		database: db(),
 		bus: { publish: noop } as never,
@@ -613,6 +616,25 @@ Second note body
 	});
 });
 
+describe("the page of an export", () => {
+	it("does not exist for a protocol that is gone", async () => {
+		await expect(
+			exportProtocolHtml(
+				{
+					database: db(),
+					policy: await requestPolicy(member as App.Locals),
+				} as Parameters<typeof exportProtocolHtml>[0],
+				{
+					slug: "gone",
+					actor: { kind: "system" },
+					version: null,
+					locale: "en",
+				},
+			),
+		).resolves.toBeUndefined();
+	});
+});
+
 describe("the template of a meeting type", () => {
 	it("is the built-in one (version 1) without a selection, and the selected one otherwise", async () => {
 		const { slug } = await protocolWith(SOURCE);
@@ -720,6 +742,8 @@ describe("the public page of a protocol", () => {
 					"seo",
 					"slug",
 					"type",
+					// The slot for further downloads gets it, like the ID.
+					"typeId",
 					"typeName",
 				].sort(),
 			);

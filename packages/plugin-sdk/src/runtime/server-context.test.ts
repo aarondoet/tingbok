@@ -339,6 +339,17 @@ describe("the rate limit service", () => {
 	});
 });
 
+describe("the programs of a plugin", () => {
+	it("are the host's, and unavailable without them", () => {
+		const path = vi.fn(() => "/bin/tool");
+		const ctx = buildServerContext(services({ binaries: { path } }));
+		expect(ctx.binaries.path("tool")).toBe("/bin/tool");
+		expect(() => buildServerContext(services()).binaries.path("tool")).toThrow(
+			new PluginServiceUnavailable("binaries.path"),
+		);
+	});
+});
+
 describe("the audit of a plugin", () => {
 	it("names whoever the code acts for, and lets only the system name somebody else", async () => {
 		const ctx = buildServerContext(services());

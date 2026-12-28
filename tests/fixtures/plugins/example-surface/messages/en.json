@@ -3,6 +3,7 @@
 	"description": "A sample plugin that uses every extension point.",
 	"permission_use": "Use the surface sample",
 	"marker": "Added by the surface sample",
+	"download": "Download as a sample",
 	"tool": "Insert a sample",
 	"starred": "Starred",
 	"docs_note": "A note of the surface sample.",

@@ -30,6 +30,7 @@ import {
 	registrations,
 	setActivePlugins,
 } from "../../plugin-runtime/instance.ts";
+import { startPluginActivation } from "../../plugin-runtime/live.ts";
 import { startBus, stopBus } from "../bus/index.ts";
 import { db, startDatabase, stopDatabase, transaction } from "../db/index.ts";
 import { migrateDatabase } from "../db/migrate.ts";
@@ -113,6 +114,9 @@ beforeAll(async () => {
 	await startStorage(state.config, { log: silent as never });
 	await startJobs(state.config, { log: silent as never });
 	startPermissions(state.config);
+	// The public page's ETag carries the epoch of the activation.
+	await startPluginActivation();
+	setActivePlugins([]);
 	const [type] = await db()
 		.insert(meetingType)
 		.values({

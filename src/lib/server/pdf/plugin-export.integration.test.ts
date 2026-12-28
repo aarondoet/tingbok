@@ -12,7 +12,7 @@ import { Readable } from "node:stream";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Temporal } from "#lib/time/temporal.ts";
 import { configFor } from "../../../../tests/helpers/db.ts";
-import { noHooks } from "../../../../tests/helpers/hooks.ts";
+import type { CoreHooks } from "../hook-points.ts";
 import { useLocale } from "../../../../tests/helpers/i18n.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import { createCollabStore } from "../collab/store.ts";
@@ -31,6 +31,7 @@ import type { Actor } from "../permissions/types.ts";
 import type { Storage } from "../storage/types.ts";
 import { DEFAULT_TEMPLATE } from "./default-template.ts";
 import {
+	pluginHtml,
 	pluginPdf,
 	type PluginPdfDeps,
 	pluginStoredExport,
@@ -126,12 +127,21 @@ const storage = {
 	},
 } as unknown as Storage;
 
+/** Hooks without a handler: a block renders its own body. */
+const innerHooks = {
+	run: async (
+		_point: string,
+		payload: unknown,
+		options?: { inner?: (payload: unknown) => unknown },
+	) => (options?.inner ? options.inner(payload) : []),
+} as unknown as CoreHooks;
+
 const deps: PluginPdfDeps = {
 	database: db as Database,
 	access,
 	loadPolicy: async () => policy,
 	userLocale: async (userId) => (userId === UNSAVED ? undefined : "de"),
-	hooks: noHooks,
+	hooks: innerHooks,
 	storage,
 	pool: { render: async () => PDF },
 	attachments: () => ({ read: async () => undefined }),
@@ -259,6 +269,57 @@ describe("pluginPdf", () => {
 	it("renders for a user without an account row, in the default language", async () => {
 		const { id } = await protocolWith(SOURCE);
 		expect(await pluginPdf(deps, id, {}, AS_UNSAVED)).toBeDefined();
+	});
+});
+
+describe("pluginHtml", () => {
+	it("gives the page of the PDF in the user's language, with the text of the version", async () => {
+		const { id, slug } = await protocolWith(SOURCE);
+		const page = (await pluginHtml(deps, id, {}, AS_MEMBER))!;
+		expect(page.filename).toBe(`${slug}.html`);
+		expect(page.html).toMatch(/^<!doctype html>\n<html lang="de">/);
+		expect(page.html).toContain(PUBLIC);
+		expect(page.html).not.toContain(SECRET);
+		const internal = await pluginHtml(
+			deps,
+			id,
+			{ version: "internal" },
+			AS_READER,
+		);
+		expect(internal!.html).toContain(SECRET);
+	});
+
+	it("speaks the language that is asked for, or English to a visitor", async () => {
+		const { id } = await protocolWith(SOURCE);
+		const visitor: Actor = { kind: "anonymous" };
+		expect((await pluginHtml(deps, id, {}, visitor))!.html).toContain(
+			'<html lang="en">',
+		);
+		for (const actor of [visitor, AS_MEMBER]) {
+			const page = await pluginHtml(deps, id, { locale: "fr" }, actor);
+			expect(page!.html).toContain('<html lang="fr">');
+		}
+	});
+
+	it("renders one block, and nothing for a block or a protocol that does not exist", async () => {
+		const { id, slug } = await protocolWith(BLOCKS);
+		const block = (blockRef: string, of = id) =>
+			pluginHtml(deps, of, { blockRef }, AS_MEMBER);
+		const page = (await block("N-1"))!;
+		expect(page.filename).toBe(`${slug}-N-1.html`);
+		expect(page.html).toContain("First note body");
+		expect(page.html).not.toContain("Intro text");
+		expect(await block("N-9")).toBeUndefined();
+		expect(await block("N-1", UNSAVED)).toBeUndefined();
+	});
+
+	it("refuses whom the PDF refuses", async () => {
+		const { id } = await protocolWith(SOURCE);
+		expect(
+			await refusalOf(pluginHtml(deps, id, { version: "internal" }, AS_MEMBER)),
+		).toBe(403);
+		const outsider: Actor = { kind: "user", id: "u-out", groups: new Set() };
+		expect(await refusalOf(pluginHtml(deps, id, {}, outsider))).toBe(403);
 	});
 });
 

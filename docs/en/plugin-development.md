@@ -705,7 +705,7 @@ In tests, `host.liveChanges` lists what your plugin reported, and `host.surfaces
 
 ## HTTP routes
 
-`ctx.routes.add({ method, path, … })` answers under `/api/v1/plugins/<namespace>/<name>/<path>`. A `:name` segment is a path parameter. The handler gets the validated input, the transaction and the actor, and also `params` (the path's parameters), `query` (the URL's query, unchecked) and `headers` (the request's headers). Its answer is a value, validated against `output` and sent as JSON; `undefined` gives 204; or a `Response` it built itself, which is sent as it is. Use that last form for a file or a conditional answer, such as the calendar feed's `text/calendar` with an `ETag` and `304 Not Modified`. Such a handler answers an unknown secret in its path (a feed token) as `404`, so the answer does not reveal whether the secret exists.
+`ctx.routes.add({ method, path, … })` answers under `/api/v1/plugins/<namespace>/<name>/<path>`. A `:name` segment is a path parameter. The handler gets the validated input, the transaction and the actor, and also `params` (the path's parameters), `query` (the URL's query, unchecked), `headers` (the request's headers) and `locale` (the language the app speaks to the caller). Its answer is a value, validated against `output` and sent as JSON; `undefined` gives 204; or a `Response` it built itself, which is sent as it is. Use that last form for a file or a conditional answer, such as the calendar feed's `text/calendar` with an `ETag` and `304 Not Modified`. Such a handler answers an unknown secret in its path (a feed token) as `404`, so the answer does not reveal whether the secret exists.
 
 **Who may call it.** `permission` asks for a signed-in user who holds it, `auth: "token"` for an API key, and `auth: "public"` lets anyone in. For a permission that belongs to one protocol or meeting type, name it with `resource`, from the path's parameters. One that does not exist is refused like one the caller may not use.
 
@@ -808,6 +808,38 @@ export default defineServer({
 
 A manifest without variables gives `ctx.env` no names.
 
+## Programs
+
+Some work needs a program that cannot be bundled, such as a converter. Name it in the `tingbokPlugin` block of your `package.json`, with an archive for each platform the app's image is built for:
+
+```json
+"tingbokPlugin": {
+	"id": "acme:convert",
+	"manifest": "./manifest.ts",
+	"server": "./server.ts",
+	"binaries": {
+		"convert": {
+			"linux-x64": {
+				"url": "https://example.org/convert/2.1/convert-2.1-linux-amd64.tar.gz",
+				"sha256": "<64 hexadecimal digits>",
+				"file": "convert-2.1/bin/convert"
+			},
+			"linux-arm64": {
+				"url": "https://example.org/convert/2.1/convert-2.1-linux-arm64.tar.gz",
+				"sha256": "<64 hexadecimal digits>",
+				"file": "convert-2.1/bin/convert"
+			}
+		}
+	}
+}
+```
+
+- **It is fetched when the app is built**, by the image builder and by `npm run dev`, never while the app runs. Only images with your plugin contain it. A build stops when the archive has another digest, or when you name none for its platform.
+- **The archive** is a `.tar.gz` at an `https:` address whose content never changes. Only `file` is taken from it, so the program must not need other files of the archive, and it must run in the app's image, which is a slim Debian: prefer a statically linked one.
+- **Start it by its path:** `ctx.binaries.path("convert")`. Ask in `setup`: when the program is missing, your plugin does not start, and its page in the administration says why.
+- **Treat it as a guest.** Give each run a time limit, a memory limit and an empty environment, let only a few run at the same time, and pass no text on the command line, where every process can read it.
+- **In tests**, `fetchBinaries` of `@tingbok/plugin-sdk/tooling` fetches the programs of `readPluginPackage(folder)` into a cache folder, and `createTestHost({ binaries: { "acme:convert": paths } })` hands them to the plugin.
+
 ## Slots
 
 `ctx.ui.slot(name, component, { order, when })` in `defineClient` adds a component of yours to a place in the app. Several plugins can use the same slot; `order` sorts the entries, and `when` is a function that hides yours while it answers `false`. Slots are client components: they need JavaScript, and they load their data through your actions. The type `SlotProps` of the SDK lists every slot with its props, and `SlotComponent<"protocol.sidebar">` is the type of a component for one.
@@ -818,6 +850,7 @@ A manifest without variables gives `ctx.env` no names.
 | `nav.user` | the menu of the signed-in user, before "Sign out" | `Item`: render each entry with it (`<Item href="…">…</Item>`), so it works with the menu's keys. The slot is rendered for wide and for small screens, so avoid fixed ids |
 | `dashboard.widget` | a section of the start page (also `ctx.ui.dashboardWidget`) | none |
 | `protocol.header` | below the title of a protocol's page | `protocolId`, `typeId`, `status`, `canEdit`, `canReadInternal` |
+| `protocol.downloads` | after the download links of a protocol's page and of its public page | `protocolId`, `typeId`, `slug`, `status`, `canReadInternal` (never on the public page) |
 | `protocol.sidebar` | beside the text of a protocol's page, below it on small screens, with the editors and with the read-only view | as `protocol.header`, and `editing`: whether the editors are open |
 | `protocol.toolbar` | the actions above the text of a protocol's page | `protocolId`, `hasInternal`, `canEdit` |
 | `protocol.footer` | the end of a protocol's page, with the editors and with the read-only view | as `protocol.header` |
@@ -834,6 +867,7 @@ A manifest without variables gives `ctx.env` no names.
 
 - **The rights are for display only.** `canEdit` and `canReadInternal` tell you what to show. Your actions check the rights again.
 - **Show nothing when there is nothing to show.** A reader without internal access sees the sidebar of a published protocol too. When your panel has nothing for them, render no element at all; the app hides the sidebar and an agenda item's actions when they are empty.
+- **Downloads are plain links** (`<A standalone href="…">`) to a [route](#http-routes) of yours. Both pages are rendered on the server and work without JavaScript, so load nothing in the component.
 - **Toolbar buttons** use the `Tool` you are given, so they look like the others and take part in the arrow keys: `<Tool label={m.add()} disabled={!canEdit} onclick={() => insert(text)} />`. `pressed` makes it a switch. `insert` puts Markdown as a block of its own after the block the cursor is in, and does nothing while the text is read-only.
 
 **Icons.** Wherever the SDK takes an `icon` (a navigation entry, a search result or badge, an entry of the Insert menu), it is either a name of the SDK's set (`archive`, `calendar`, `check`, `clock`, `file-text`, `gavel`, `list-checks`, `note`, `paperclip`, `pin`, `plus`, `square-check`, `square-pen`, `star`, `user`, `users` and others, see `icons` in `@tingbok/plugin-sdk/ui`) or the path data of your own drawing for a 16 × 16 view box, such as `"M2 2h12v12H2z"`. An unknown name draws nothing. An icon never carries the meaning alone. Your own components draw one with `<Icon name="star" />`.
@@ -1074,15 +1108,16 @@ An overview to find things by; the declarations in the SDK describe each call ex
 | `ctx.attachments.list`, `ctx.attachments.read`, `ctx.attachments.add`, `ctx.attachments.remove` | the [files of protocols](#files) |
 | `ctx.secrets.seal`, `ctx.secrets.open` | encrypt a value before you store it, such as a password, and decrypt it. `scope` names the place it belongs to |
 | `ctx.http.fetch` | requests to other servers: only `https:` and public addresses, unless an environment variable of yours allows more |
+| `ctx.binaries.path` | the path of a [program](#programs) that comes with your plugin |
 | `ctx.plugins.get`, `ctx.plugins.version`, `ctx.plugins.satisfies`, `ctx.plugins.extend` | [other plugins](#protocols-access-and-other-plugins): their exports, their version, and registering with them |
 | `ctx.users.get`, `ctx.users.list`, `ctx.users.search`, `ctx.users.withGroups` | the accounts: one, all page by page, by a part of the name, and those in SSO groups |
 | `ctx.auth.localeOf` | the language a user has saved |
 | `ctx.types.readable`, `ctx.types.readers` | the meeting types they may read, and at system level who may read one |
-| `ctx.protocols.get`, `ctx.protocols.getType` | a protocol without its text, and a meeting type |
+| `ctx.protocols.get`, `ctx.protocols.getBySlug`, `ctx.protocols.getType` | a protocol without its text, by its ID or by the last part of its address, and a meeting type |
 | `ctx.protocols.find`, `ctx.protocols.listIds` | protocols by type, status and date, and the IDs of all, page by page |
 | `ctx.protocols.readText`, `ctx.protocols.readTree`, `ctx.protocols.readAgenda` | the Markdown text, the parsed text with the `access` of each part, and the agenda items. The first two take `version: "public"` or `"internal"` |
 | `ctx.protocols.edit`, `ctx.protocols.editFrontMatter`, `ctx.protocols.editBlocks`, `ctx.protocols.appendToItem`, `ctx.protocols.create`, `ctx.protocols.changeStatus`, `ctx.protocols.publish`, `ctx.protocols.unpublish`, `ctx.protocols.deletePlanned` | [changing protocols](#changing-protocols) |
-| `ctx.protocols.exportPdf`, `ctx.protocols.readStoredExport` | the PDF of a protocol or of one block, and a file you added at publishing |
+| `ctx.protocols.exportPdf`, `ctx.protocols.exportHtml`, `ctx.protocols.readStoredExport` | the PDF of a protocol or of one block, the page it is printed from as HTML with embedded images, and a file you added at publishing |
 | `ctx.text.toPlainText` | Markdown without its syntax, as the search reads it |
 | `ctx.identity.assign` | gives your blocks their numbers when a protocol is compiled |
 | `ctx.views.define` | the data of [your blocks for readers](#showing-your-blocks-to-readers) |

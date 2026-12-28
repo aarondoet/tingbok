@@ -50,11 +50,21 @@ describe("virtualPluginModules", () => {
 	it("names the copies in the build output for a build, relative to the application's root", () => {
 		const modules = virtualPluginModules(
 			[plugin("builtin:a", { migrationsDir: "/repo/a/drizzle" }), plugin("builtin:b")],
-			{ buildMigrations: true },
+			{ inBuild: true },
 		);
 		expect(modules.migrations).toBe(
 			'export const migrations = [\n\t{ id: "builtin:a", folder: "build/plugin-migrations/builtin/a" },\n];\n',
 		);
+	});
+
+	it("names the programs of the plugins, in a build the copies in its output", () => {
+		const binaries = [{ id: "acme:a", name: "tool", path: "/cache/tool" }];
+		expect(virtualPluginModules([], { binaries }).binaries).toBe(
+			'export const binaries = [\n\t{ id: "acme:a", name: "tool", path: "/cache/tool" },\n];\n',
+		);
+		expect(
+			virtualPluginModules([], { binaries, inBuild: true }).binaries,
+		).toContain('path: "build/plugin-binaries/acme/a/tool"');
 	});
 
 	it("imports the text of every page of the plugins' guides", () => {
@@ -81,6 +91,7 @@ describe("virtualPluginModules", () => {
 		expect(modules.server).toBe("export const servers = {\n};\n");
 		expect(modules.client).toBe("export const clients = {\n};\n");
 		expect(modules.migrations).toBe("export const migrations = [\n];\n");
+		expect(modules.binaries).toBe("export const binaries = [\n];\n");
 		expect(modules.docs).toBe("export const docs = [\n];\n");
 	});
 });

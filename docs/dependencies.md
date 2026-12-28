@@ -41,6 +41,14 @@ The SDK (`packages/plugin-sdk`) declares its peers for the application and for p
 | `papaparse` (development, with `@types/papaparse`, in `src/plugins/builtin/people/package.json`) | Reads and writes the CSV files of `builtin:people` (B6). Bundled into the server code. Not in the image. The plugin gives it its own pattern for cells that spreadsheets run as formulas, because the built-in one misses cells with line breaks. Chosen by the project owner on 2026-12-23. |
 | `remark-rehype`, `rehype-sanitize`, `rehype-stringify` (development) | Turn the Markdown tree into sanitised HTML for the editor preview (P5-9) and the PDF and print HTML (P7-1). They are bundled into the client and server code. Not in the image. |
 
+## Programs of plugins
+
+A plugin's package.json pins the programs it needs (`tingbokPlugin.binaries`, ADR 0092). The build fetches them, and only an image with the plugin holds them.
+
+| Program | Why |
+| --- | --- |
+| pandoc 3.15 (`plugins/office-export/package.json`) | Writes the Word and OpenDocument files of `tingbok:office-export`. A native, statically linked program under the GPL, started as a process of its own, never linked with the app. Chosen by the project owner (2026-12-28). |
+
 ## In-repo replacements and extensions
 
 Small pieces written in this repository instead of using, patching or fighting a library:
