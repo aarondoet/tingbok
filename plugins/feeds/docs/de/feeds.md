@@ -21,6 +21,8 @@ Fragt dein Feedreader nach der Adresse des Feeds, hänge eine von diesen an die 
 
 `<Kurzname>` ist der Kurzname der Sitzungsart, wie in den Adressen ihrer öffentlichen Protokolle (`/p/<Kurzname>/…`). Mit `rss.xml` statt `atom.xml` bekommst du denselben Feed als RSS 2.0. Nimm Atom, wenn dein Feedreader beides kennt.
 
+Andere Plugins können eigene Feeds anbieten. Dein Feedreader findet sie auf dieselbe Weise.
+
 ## Was ein Feed enthält
 
 Ein Feed nennt die zuletzt veröffentlichten Protokolle, das neueste zuerst. Jeder Eintrag enthält den Titel des Protokolls, das Datum der Sitzung und die Titel der Tagesordnungspunkte und verweist auf die öffentliche Seite. Interne Tagesordnungspunkte erscheinen mit ihrem öffentlichen Titel. Der Text des Protokolls, interne Teile und Anhänge stehen nie in einem Feed.

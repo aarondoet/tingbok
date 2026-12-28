@@ -11,12 +11,12 @@ import {
 } from "./xml.ts";
 
 const ITEM = {
-	id: "0198c000-0000-7000-8000-000000000001",
+	id: "urn:uuid:0198c000-0000-7000-8000-000000000001",
 	url: "https://t.example.org/p/bm/bm-2026-03-02?a=1&b=2",
 	title: 'Budget & "shed" <2026>',
-	date: "2 March 2026",
+	summary: "2 March 2026",
 	publishedAt: Temporal.Instant.from("2026-03-05T08:09:10.123456Z"),
-	agenda: ["Welcome", "Fees <b>& more</b>"],
+	items: ["Welcome", "Fees <b>& more</b>"],
 };
 
 const FEED: Feed = {
@@ -29,7 +29,11 @@ const FEED: Feed = {
 	selfUrl: "https://t.example.org/feed.xml",
 	items: [
 		ITEM,
-		{ ...ITEM, id: "0198c000-0000-7000-8000-000000000002", agenda: [] },
+		{
+			...ITEM,
+			id: "urn:uuid:0198c000-0000-7000-8000-000000000002",
+			items: undefined,
+		},
 	],
 };
 
@@ -49,7 +53,7 @@ describe("both formats", () => {
 			});
 			expect(found.entries).toEqual([
 				{
-					id: `urn:uuid:${ITEM.id}`,
+					id: ITEM.id,
 					title: ITEM.title,
 					url: ITEM.url,
 					html: "<p>2 March 2026</p><ol><li>Welcome</li><li>Fees &lt;b&gt;&amp; more&lt;/b&gt;</li></ol>",
@@ -94,9 +98,29 @@ describe("escapeXml", () => {
 
 describe("contentHtml", () => {
 	it("escapes the titles, so that none of them is markup", () => {
-		expect(contentHtml({ ...ITEM, agenda: ["<script>x</script>"] })).toBe(
+		expect(contentHtml({ ...ITEM, items: ["<script>x</script>"] })).toBe(
 			"<p>2 March 2026</p><ol><li>&lt;script&gt;x&lt;/script&gt;</li></ol>",
 		);
+	});
+});
+
+describe("the text of an entry of a plugin", () => {
+	const entry = { title: "A & b", url: ITEM.url };
+
+	it("is the HTML it gives, and goes escaped into both formats", () => {
+		const html =
+			'<p>See <a href="https://t.example.org/?a=1&amp;b=2">it</a></p>';
+		expect(contentHtml({ ...entry, summary: "Not this", html })).toBe(html);
+		const items = [{ ...ITEM, html }];
+		expect(readAtom(atomXml({ ...FEED, items })).entries[0]!.html).toBe(html);
+		expect(readRss(rssXml({ ...FEED, items })).entries[0]!.html).toBe(html);
+	});
+
+	it("is a list alone, or the title when there is nothing else", () => {
+		expect(contentHtml({ ...entry, items: ["One"] })).toBe(
+			"<ol><li>One</li></ol>",
+		);
+		expect(contentHtml({ ...entry, html: " " })).toBe("<p>A &amp; b</p>");
 	});
 });
 

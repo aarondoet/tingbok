@@ -21,6 +21,8 @@ If your reader asks for the address of the feed, use one of these after the addr
 
 `<short name>` is the short name of the meeting type, as in the addresses of its public protocols (`/p/<short name>/…`). With `rss.xml` instead of `atom.xml` you get the same feed as RSS 2.0. Choose Atom when your reader knows both.
 
+Other plugins can offer feeds of their own. Your reader finds them in the same way.
+
 ## What a feed contains
 
 A feed lists the protocols that were published last, the newest first. Each entry has the title of the protocol, the date of the meeting and the titles of its agenda items, and links to the public page. Internal agenda items appear with their public title. The text of the protocol, internal parts and attachments are never in a feed.

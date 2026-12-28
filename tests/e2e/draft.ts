@@ -55,6 +55,11 @@ export async function publishDraft(page: Page): Promise<void> {
 		await expect(page.locator("html")).toHaveAttribute("data-hydrated", "", {
 			timeout: 10_000,
 		});
+		const published = page.getByText(
+			"This protocol is published and cannot be edited.",
+		);
+		// The publish of an earlier try may have taken longer than it waited: there is nothing left to click then.
+		if (await published.isVisible()) return;
 		await page
 			.getByRole("button", { name: "Publish…" })
 			.click({ timeout: 3_000 });
@@ -62,8 +67,6 @@ export async function publishDraft(page: Page): Promise<void> {
 			.getByRole("dialog")
 			.getByRole("button", { name: "Publish protocol" })
 			.click({ timeout: 3_000 });
-		await expect(
-			page.getByText("This protocol is published and cannot be edited."),
-		).toBeVisible({ timeout: 10_000 });
+		await expect(published).toBeVisible({ timeout: 10_000 });
 	}).toPass({ timeout: 150_000 });
 }

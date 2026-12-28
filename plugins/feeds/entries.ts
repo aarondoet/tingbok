@@ -18,6 +18,7 @@ export type PublicType = { id: string; name: string; shortName: string };
 
 export type FeedEntry = {
 	id: string;
+	typeId: string;
 	/** The absolute address of the public page. */
 	url: string;
 	/** The protocol's own title, when it has one. */
@@ -70,17 +71,26 @@ export function titleOf(text: string): string | undefined {
 		: undefined;
 }
 
-/** The entries of the feed over `types`: the whole site's, or one meeting type's. At most `limit`, newest first. */
-export async function loadEntries(
+/**
+ * The entries of the feed over `types`: the whole site's, or one meeting type's. At most `limit`, newest first. An
+ * entry for which `show` gives nothing is left out, and the next protocol takes its place.
+ */
+export async function loadEntries<T>(
 	{ access, config, protocols, seo }: FeedSources,
 	{
 		types,
 		typeId,
 		limit,
-	}: { types: readonly PublicType[]; typeId?: string; limit: number },
-): Promise<FeedEntry[]> {
+		show,
+	}: {
+		types: readonly PublicType[];
+		typeId?: string;
+		limit: number;
+		show: (entry: FeedEntry) => Promise<T | undefined>;
+	},
+): Promise<T[]> {
 	const known = new Map(types.map((type) => [type.id, type]));
-	const entries: FeedEntry[] = [];
+	const entries: T[] = [];
 	let after: string | undefined;
 	for (let scanned = 0; scanned < SCAN_LIMIT; scanned += PAGE_SIZE) {
 		const page = await protocols.find({
@@ -104,8 +114,9 @@ export async function loadEntries(
 			// Asked last: a protocol that was unpublished or deleted while it was read is left out.
 			const readable = await access.canRead(protocolId);
 			if (!readable || text === undefined || agenda === undefined) continue;
-			entries.push({
+			const shown = await show({
 				id: protocolId,
+				typeId: type.id,
 				url: `${config.baseUrl}/p/${type.shortName.toLowerCase()}/${slug}`,
 				title: titleOf(text),
 				typeName: type.name,
@@ -113,6 +124,8 @@ export async function loadEntries(
 				publishedAt: found.publishedAt!,
 				agenda: agenda.map((item) => item.title),
 			});
+			if (shown === undefined) continue;
+			entries.push(shown);
 			if (entries.length === limit) return entries;
 		}
 		after = page.next;

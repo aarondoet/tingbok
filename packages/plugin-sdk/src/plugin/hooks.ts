@@ -603,9 +603,13 @@ export interface Hooks {
 	): void;
 	/**
 	 * Around-advice for functions that declare themselves wrappable. `context` is the object the
-	 * run's `before` handlers saw (they run first); it is not part of the payload.
+	 * run's `before` handlers saw (they run first); it is not part of the payload. `next` answers what the
+	 * point declares as its result.
 	 */
-	wrap<K extends HookPointFor<"wrap">, R = unknown>(
+	wrap<
+		K extends HookPointFor<"wrap">,
+		R = [ResultOf<K>] extends [never] ? unknown : ResultOf<K>,
+	>(
 		point: K,
 		handler: (
 			next: (payload?: PayloadOf<K>) => Promise<R>,

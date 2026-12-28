@@ -45,6 +45,8 @@ export type JobsCheck =
 	({ status: "ok" } & JobsHealth) | { status: "fail" } | { status: "unknown" };
 
 let current: Jobs | undefined;
+/** Whether `current` has started with all its workers, for the readiness answer. */
+let ready = false;
 
 type StartOptions = {
 	definitions?: readonly JobDefinition[];
@@ -134,14 +136,16 @@ export async function startJobs(
 		definitions: registered,
 		log,
 	});
+	// The first workers take jobs while the others are still being started, and a job may enqueue another one.
+	current = queue;
 	await queue.start(config.workers.mode !== "disabled");
+	ready = true;
 	log.info(
 		{ mode: config.workers.mode, jobs: registered.map((job) => job.name) },
 		config.workers.mode === "disabled"
 			? "Job workers are disabled on this instance; it enqueues jobs only"
 			: "Job workers started on this instance",
 	);
-	current = queue;
 }
 
 /** The instance's queue. */
@@ -152,7 +156,7 @@ export function jobs(): Jobs {
 
 /** Readiness of the queue on this instance. */
 export async function checkJobs(): Promise<JobsCheck> {
-	if (!current) return { status: "unknown" };
+	if (!current || !ready) return { status: "unknown" };
 	try {
 		return { status: "ok", ...(await current.health()) };
 	} catch {
@@ -164,5 +168,6 @@ export async function checkJobs(): Promise<JobsCheck> {
 export async function stopJobs(): Promise<void> {
 	const instance = current;
 	current = undefined;
+	ready = false;
 	await instance?.stop(DRAIN_TIMEOUT_MS);
 }

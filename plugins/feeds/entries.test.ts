@@ -1,6 +1,7 @@
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import { describe, expect, it } from "vitest";
 import {
+	type FeedEntry,
 	type FeedSources,
 	loadEntries,
 	SCAN_LIMIT,
@@ -76,12 +77,13 @@ function site(over: {
 	return { sources, calls };
 }
 
-const TYPES = [{ id: "board", name: "Board", shortName: "BM" }];
+const types = [{ id: "board", name: "Board", shortName: "BM" }];
+const show = async (entry: FeedEntry): Promise<FeedEntry | undefined> => entry;
 
 describe("loadEntries", () => {
 	it("reads page after page until the feed is full", async () => {
 		const { sources, calls } = site({ index: (id) => /[05]$/.test(id) });
-		const entries = await loadEntries(sources, { types: TYPES, limit: 15 });
+		const entries = await loadEntries(sources, { types, limit: 15, show });
 		expect(entries).toHaveLength(15);
 		expect(entries[14]!.id).toBe("p70");
 		expect(calls.finds).toBe(2);
@@ -89,18 +91,28 @@ describe("loadEntries", () => {
 
 	it("stops after a fixed number of protocols when most of them are hidden", async () => {
 		const { sources, calls } = site({ index: () => false });
-		expect(await loadEntries(sources, { types: TYPES, limit: 5 })).toEqual([]);
+		expect(await loadEntries(sources, { types, limit: 5, show })).toEqual([]);
 		expect(calls.finds).toBe(SCAN_LIMIT / 50);
+	});
+
+	it("takes the next protocol for an entry that is not shown", async () => {
+		const { sources } = site({});
+		const ids = await loadEntries(sources, {
+			types,
+			limit: 2,
+			show: async ({ id }) => (id === "p0" ? undefined : id),
+		});
+		expect(ids).toEqual(["p1", "p2"]);
 	});
 
 	it("leaves out a protocol that is unpublished or deleted while it is read", async () => {
 		const { sources } = site({ readable: (id) => id !== "p0" });
-		const entries = await loadEntries(sources, { types: TYPES, limit: 1 });
+		const entries = await loadEntries(sources, { types, limit: 1, show });
 		expect(entries.map((entry) => entry.id)).toEqual(["p1"]);
 	});
 
 	it("leaves out a protocol of a type that was not public when the types were read", async () => {
 		const { sources } = site({ typeId: "new" });
-		expect(await loadEntries(sources, { types: TYPES, limit: 1 })).toEqual([]);
+		expect(await loadEntries(sources, { types, limit: 1, show })).toEqual([]);
 	});
 });

@@ -128,6 +128,16 @@ describe("startJobs", () => {
 		expect(jobs()).toBe(mocks.jobs);
 	});
 
+	it("gives the queue to a job that runs while the other workers still start, and is not ready yet", async () => {
+		mocks.jobs.start.mockImplementationOnce(async () => {
+			expect(jobs()).toBe(mocks.jobs);
+			expect(await checkJobs()).toEqual({ status: "unknown" });
+		});
+		await startJobs(config("all"), { definitions, log });
+		expect(mocks.jobs.start).toHaveResolved();
+		expect((await checkJobs()).status).toBe("ok");
+	});
+
 	it("runs the workers on a jobs-only instance too", async () => {
 		await startJobs(config("only"), { definitions, log });
 		expect(mocks.jobs.start).toHaveBeenCalledWith(true);

@@ -7,6 +7,7 @@
  * Node only (the password is derived with HKDF): import it through `@tingbok/plugin-sdk/runtime/database`.
  */
 import { createHash, hkdfSync } from "node:crypto";
+import { setTimeout as sleep } from "node:timers/promises";
 import { sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
@@ -192,8 +193,11 @@ export async function provisionPluginSchema(
  * two updates of its catalogue row cross ("tuple concurrently updated").
  */
 const ROLE_RACE = new Set(["23505", "42710", "XX000"]);
-/** The attempts of one role step. A race is over after the other database's statement commits. */
-const ROLE_ATTEMPTS = 5;
+/**
+ * The attempts of one role step. A race is over after the other database's statement commits, and a short random wait
+ * keeps many databases that start at once from meeting again.
+ */
+const ROLE_ATTEMPTS = 12;
 
 /**
  * The SQLSTATE of a database error. Drizzle wraps the driver's error in its own, which keeps the
@@ -225,6 +229,7 @@ async function ensureRole(db: PluginDb, role: string, password: string) {
 		} catch (error) {
 			const raced = ROLE_RACE.has(sqlstateOf(error) ?? "");
 			if (!raced || attempt >= ROLE_ATTEMPTS) throw error;
+			await sleep(Math.random() * 10 * attempt);
 		}
 	}
 }
