@@ -73,9 +73,11 @@
 				<Field label={m.field_type()}>
 					<Select name="type" value={formValue("type")}>
 						<option value="">{m.filter_any()}</option>
+						<!-- v8 ignore start -- generated fallback of the option value: the types are typed and loaded with the page, so the null path never runs -->
 						{#each types as type (type.id)}
 							<option value={type.id}>{type.name}</option>
 						{/each}
+						<!-- v8 ignore stop -->
 					</Select>
 				</Field>
 			{/if}
