@@ -665,6 +665,29 @@ describe("the exports", () => {
 		).toEqual([]);
 	});
 
+	it("give the public text of a todo, and nothing once its latest occurrence is internal", async () => {
+		const { id, protocol: origin } = await raised("- [ ] In public {#{id}}");
+		const textFor = (actor: ActorRef, todoId = id) =>
+			exported(actor, (todos) => todos.publicText(todoId));
+		const text = { protocolId: origin.id, body: "In public" };
+		expect(await textFor(SYSTEM)).toEqual(text);
+		expect(await textFor(READER)).toEqual(text);
+		expect(await textFor({ kind: "anonymous" })).toBeUndefined();
+		expect(await textFor(SYSTEM, "T-99999")).toBeUndefined();
+
+		day += 1;
+		const later = protocol(
+			`r-${day}`,
+			`2099-05-${String(day).padStart(2, "0")}`,
+		);
+		write(later, "## Staff {internal}", "", `- [ ] SECRET {#${id}}`);
+		await compile(later);
+		expect(
+			await exported(SYSTEM, async (todos) => (await todos.get(id))?.body),
+		).toBe("SECRET");
+		expect(await textFor(SYSTEM)).toBeUndefined();
+	});
+
 	it("change a todo with the rights of whoever they are called for, and name the plugin", async () => {
 		const { id } = await raised("- [ ] By a bot {#{id} assignees=anna}");
 		await expect(

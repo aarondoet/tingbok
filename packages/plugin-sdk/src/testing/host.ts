@@ -1503,7 +1503,11 @@ export async function createTestHost(
 		string,
 		{
 			event: string;
-			deliver: (payload: unknown, attempt: number) => Promise<void>;
+			deliver: (
+				payload: unknown,
+				attempt: number,
+				eventId: string,
+			) => Promise<void>;
 		}
 	>();
 	let eventSeq = 0;
@@ -1829,7 +1833,7 @@ export async function createTestHost(
 				if (delivered.has(event.id)) continue;
 				for (const [, handler] of afterHandlers) {
 					if (handler.event === event.name) {
-						await handler.deliver(event.payload, 0);
+						await handler.deliver(event.payload, 0, event.id);
 					}
 				}
 				delivered.add(event.id);
@@ -1844,7 +1848,7 @@ export async function createTestHost(
 					if (delivered.has(key)) continue;
 					for (const [, handler] of afterHandlers) {
 						if (handler.event === row.name) {
-							await handler.deliver(row.payload, 0);
+							await handler.deliver(row.payload, 0, String(row.id));
 						}
 					}
 					delivered.add(key);

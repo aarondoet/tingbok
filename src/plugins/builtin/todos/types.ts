@@ -37,6 +37,14 @@ export interface TodoInfo {
 	protocolIds: string[];
 }
 
+/** The public text of a todo. */
+export interface PublicTodoText {
+	/** The latest protocol whose public part has the todo. */
+	protocolId: string;
+	/** The text, without its formatting. */
+	body: string;
+}
+
 /** Which todos `list` returns. An absent key does not filter. */
 export interface TodoQuery {
 	ids?: readonly string[];
@@ -80,6 +88,12 @@ export type NewTodo = (
  */
 export interface TodosExports {
 	get(id: string): Promise<TodoInfo | undefined>;
+	/**
+	 * What the public parts of the protocols say about a todo, also for a caller who may read internal ones: for a
+	 * text that leaves the app, such as a message to a chat. `undefined` when its latest occurrence is internal, as
+	 * for a reader without that right.
+	 */
+	publicText(id: string): Promise<PublicTodoText | undefined>;
 	/** Soonest due date first. */
 	list(query?: TodoQuery): Promise<TodoInfo[]>;
 	/**

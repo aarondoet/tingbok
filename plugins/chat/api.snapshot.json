@@ -1,0 +1,96 @@
+{
+	"api": {
+		"actions": {
+			"channels": "tingbok:chat.manage",
+			"choices": "tingbok:chat.choose",
+			"messages": "tingbok:chat.manage",
+			"previewRule": "core:meeting-type.manage",
+			"removeChannel": "tingbok:chat.manage",
+			"saveChannel": "tingbok:chat.manage",
+			"saveTypeSettings": "core:meeting-type.manage",
+			"sendAgain": "tingbok:chat.manage",
+			"testChannel": "tingbok:chat.manage",
+			"typeSettings": "core:meeting-type.manage"
+		},
+		"components": {},
+		"events": {},
+		"exports": {
+			"client": {},
+			"server": {}
+		},
+		"frontmatter": {},
+		"hookPoints": {
+			"message.before-queue": {
+				"modes": [
+					"before"
+				],
+				"name": "message.before-queue"
+			}
+		},
+		"permissions": {
+			"tingbok:chat.choose": {
+				"rule": {
+					"authenticated": true
+				},
+				"scope": "global"
+			},
+			"tingbok:chat.manage": {
+				"scope": "global"
+			}
+		},
+		"ruleActions": {
+			"tingbok:chat/send-message": {
+				"config": {
+					"entries": {
+						"channel": {
+							"schema": "string"
+						},
+						"text": {
+							"schema": "optional",
+							"wrapped": {
+								"schema": "string"
+							}
+						}
+					},
+					"schema": "object"
+				},
+				"preview": "previewRule"
+			}
+		},
+		"ruleTriggers": {},
+		"settings": {
+			"meetingType": {
+				"entries": {
+					"announcements": {
+						"schema": "optional",
+						"wrapped": {
+							"item": {
+								"entries": {
+									"channel": {
+										"schema": "string"
+									},
+									"event": {
+										"options": [
+											"published",
+											"approved",
+											"motion-decided",
+											"todo-assigned"
+										],
+										"schema": "picklist"
+									}
+								},
+								"schema": "object"
+							},
+							"schema": "array"
+						}
+					}
+				},
+				"schema": "object"
+			}
+		},
+		"slots": {},
+		"syntax": {}
+	},
+	"id": "tingbok:chat",
+	"version": "0.0.0"
+}

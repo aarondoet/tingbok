@@ -72,7 +72,7 @@ export const hookEngine: HookEngine<Transaction> =
 					name,
 					events: [event],
 					handle: (received, attempt) =>
-						deliver(received.payload, attempt.attempt),
+						deliver(received.payload, attempt.attempt, received.id),
 				});
 			}
 		},

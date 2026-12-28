@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -10,6 +10,7 @@ import {
 } from "@tingbok/mock-oidc";
 import { useTestDatabase } from "../helpers/postgres.ts";
 import { type Instance, startInstances, until } from "./harness.ts";
+import { actionPath } from "./plugin-action.ts";
 import { type Jar, mockUser, PUBLIC_URL, signIn } from "./session.ts";
 
 /*
@@ -73,19 +74,6 @@ describe("members of accounts on two instances", () => {
 		expect(handles).toEqual([]);
 	});
 });
-
-/** The address of the remote function `callPluginAction`, as the built client names it. */
-function actionPath(): string {
-	const folder = "build/client/_app/immutable/chunks";
-	for (const name of readdirSync(folder)) {
-		if (!name.endsWith(".js")) continue;
-		const id = /[a-z0-9]+\/callPluginAction/.exec(
-			readFileSync(join(folder, name), "utf8"),
-		);
-		if (id) return `/_app/remote/${id[0]}`;
-	}
-	throw new Error("The build has no callPluginAction");
-}
 
 /** Calls an action of `builtin:people` on an instance as the People page does. */
 async function importOn(instance: Instance, cookies: Jar, text: string) {

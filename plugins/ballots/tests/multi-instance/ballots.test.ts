@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -7,7 +7,6 @@ import {
 	startMockOidc,
 } from "@tingbok/mock-oidc";
 import { Temporal } from "@tingbok/plugin-sdk/time";
-import { parse, stringify } from "devalue";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
 import {
@@ -16,6 +15,7 @@ import {
 	startInstances,
 	until,
 } from "../../../../tests/multi-instance/harness.ts";
+import { pluginActions } from "../../../../tests/multi-instance/plugin-action.ts";
 import {
 	type Jar,
 	mockUser,
@@ -57,47 +57,18 @@ const [a, b] = (await startInstances(2, database, {
 	ADDRESS_HEADER: "X-Forwarded-For",
 })) as [Instance, Instance];
 
-/** The address of the remote function `callPluginAction`, as the built client names it. */
-function actionPath(): string {
-	const folder = "build/client/_app/immutable/chunks";
-	for (const name of readdirSync(folder)) {
-		if (!name.endsWith(".js")) continue;
-		const id = /[a-z0-9]+\/callPluginAction/.exec(
-			readFileSync(join(folder, name), "utf8"),
-		);
-		if (id) return `/_app/remote/${id[0]}`;
-	}
-	throw new Error("The build has no callPluginAction");
-}
-
 /** Calls an action of the plugin on an instance, as its page does in a browser. */
-async function act<T>(
+const act = <T>(
 	instance: Instance,
 	cookies: Jar,
 	name: string,
 	input: object,
-): Promise<T> {
-	const response = await fetch(`${instance.url}${actionPath()}`, {
-		method: "POST",
-		headers: {
-			"content-type": "application/json",
-			origin: PUBLIC_URL,
-			cookie: cookies.header(),
-			"x-forwarded-for": "198.51.100.60",
-		},
-		body: JSON.stringify({
-			payload: Buffer.from(
-				stringify({ plugin: "tingbok:ballots", name, input }),
-			).toString("base64url"),
-			refreshes: [],
-		}),
-	});
-	const text = await response.text();
-	expect(response.status, text).toBe(200);
-	const answer = JSON.parse(text) as { type: string; data: string };
-	expect(answer.type, text).toBe("result");
-	return (parse(answer.data) as { _: T })._;
-}
+): Promise<T> =>
+	pluginActions("tingbok:ballots", { cookies, address: "198.51.100.60" })<T>(
+		instance,
+		name,
+		input,
+	);
 
 /** Sends the vote on a paper, as a browser does: without a session. */
 async function cast(

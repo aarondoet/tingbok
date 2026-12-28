@@ -29,7 +29,7 @@ export function hookHarness(database: Database, active: PluginId[] = []) {
 				name,
 				events: [event],
 				handle: (received, attempt) =>
-					deliver(received.payload, attempt.attempt),
+					deliver(received.payload, attempt.attempt, received.id),
 			});
 		},
 		emit: (tx, event) => emitEvent(tx, event, jobs),

@@ -71,7 +71,7 @@ import {
 	removeProtocol,
 	updateProtocol,
 } from "./service.ts";
-import { visibleChanges } from "./view.ts";
+import { viewOf, visibleChanges } from "./view.ts";
 import { createWrites, mayChange, todoChangeInput } from "./write.ts";
 import { eq } from "drizzle-orm";
 
@@ -1198,6 +1198,24 @@ export default defineServer({
 				writes.change(ctx.db, id, input, caller);
 			return {
 				get: async (id) => (await find({ ids: [id] }))[0],
+				publicText: async (id) => {
+					const [found] = await readable(ctx.db, [id]);
+					if (found === undefined) return undefined;
+					const rights = await rightsFor(
+						ctx.access,
+						found.stored.occurrences.map((entry) => entry.protocolId),
+					);
+					const view = viewOf(found.stored, (protocolId) => ({
+						read: rights(protocolId).read,
+						internal: false,
+					}));
+					return (
+						view && {
+							protocolId: view.occurrences.at(-1)!.protocolId,
+							body: view.state.body,
+						}
+					);
+				},
 				list: (query = {}) => find(query),
 				create: writes.create,
 				change,

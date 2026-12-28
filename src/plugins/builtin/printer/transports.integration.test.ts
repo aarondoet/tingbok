@@ -189,7 +189,10 @@ it("prints any PDF through the service that connects the printer, and follows th
 	await host.runJob(PRINTER, "poll", { jobId });
 	expect((await rowOf(jobId)).state).toBe("completed");
 	await host.deliverEvents();
-	expect(ended).toHaveBeenCalledWith({ jobId, state: "completed" });
+	expect(ended).toHaveBeenCalledWith(
+		{ jobId, state: "completed" },
+		{ id: expect.any(String) },
+	);
 });
 
 it("lets only a PDF be printed, and lists such a job without offering to print it again", async () => {

@@ -6,7 +6,7 @@ audience: admin
 
 # Webhooks
 
-A webhook sends a signed message to an address you configure whenever something happens in Tingbok, such as a protocol being published or an agenda being locked. Administrators with the webhook permission manage them under **Webhooks** in the administration area.
+A webhook sends a signed message to an address you configure whenever something happens in Tingbok, such as a protocol being published or an agenda being locked. Administrators with the webhook permission manage them under **Webhooks** in the administration area. To post readable messages in the channels of a chat, use the official plugin **Chat** instead.
 
 ## Adding an endpoint
 
