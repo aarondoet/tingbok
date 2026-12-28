@@ -346,9 +346,9 @@ await ctx.protocols.edit({
 - Items are named by their `anchor`, blocks by their `position`. Read `agenda` or `blocks()` again after a change that adds, moves or removes one.
 - `draft.replaceBlock(position, markdown)` puts text in the place of a block, and an empty text takes it away.
 - `draft.ids` lists the IDs in the text: those of blocks and task lines (`M-12`, `T-4`) and those in references (`[[M-12]]`). `draft.renameIds({ "M-12": "M-40" })` changes an item and every reference to it in this text, and `null` takes an ID away.
+- A call that would change more of the agenda than it names, such as content with a heading or an open fence, throws a `ProtocolDraftError`. `setText` replaces everything and leaves that to you.
 
 **A text from elsewhere**, such as an import, has IDs that name other items on this instance. Create the protocol first, ask `issueIds` for new ones in the namespace (`M` for `M-12`), and write the text with `renameIds` in the same `edit`.
-- A call that would change more of the agenda than it names, such as content with a heading or an open fence, throws a `ProtocolDraftError`. `setText` replaces everything and leaves that to you.
 
 **What holds for everybody**, the system too: a protocol that is publishing or published cannot be edited (unpublish it first), publishing runs the same checks and hooks as the button, and a block may not go where the nesting rules forbid it. A locked agenda holds users without `core:protocol.agenda.override`, but not the system.
 

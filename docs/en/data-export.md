@@ -47,7 +47,7 @@ Changes made while the export runs may or may not be included.
 
 ## Importing an export
 
-Administrators can bring the protocols of an export into another instance with the official plugin **Import** (`tingbok:import`). It takes the protocols and their attachments, not the other data.
+Administrators can bring the protocols of an export into another instance with the official plugin **Import**. It takes the protocols and their attachments, not the other data.
 
 ## For operators
 

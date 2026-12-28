@@ -346,9 +346,9 @@ await ctx.protocols.edit({
 - Tagesordnungspunkte benennt ihr `anchor`, Blöcke ihre `position`. Lies `agenda` oder `blocks()` neu, nachdem du etwas hinzugefügt, verschoben oder entfernt hast.
 - `draft.replaceBlock(position, markdown)` setzt Text an die Stelle eines Blocks, und ein leerer Text entfernt ihn.
 - `draft.ids` listet die IDs im Text: die von Blöcken und Aufgabenzeilen (`M-12`, `T-4`) und die in Verweisen (`[[M-12]]`). `draft.renameIds({ "M-12": "M-40" })` ändert einen Eintrag und jeden Verweis darauf in diesem Text, und `null` entfernt eine ID.
+- Ein Aufruf, der mehr an der Tagesordnung ändern würde, als er nennt, etwa ein Inhalt mit einer Überschrift oder einem offenen Codeblock, wirft einen `ProtocolDraftError`. `setText` ersetzt alles und überlässt das dir.
 
 **Ein Text von anderswo**, etwa aus einem Import, hat IDs, die auf dieser Instanz andere Einträge benennen. Lege zuerst das Protokoll an, hole dir mit `issueIds` neue für den Namensraum (`M` bei `M-12`) und schreibe den Text im selben `edit` mit `renameIds`.
-- Ein Aufruf, der mehr an der Tagesordnung ändern würde, als er nennt, etwa ein Inhalt mit einer Überschrift oder einem offenen Codeblock, wirft einen `ProtocolDraftError`. `setText` ersetzt alles und überlässt das dir.
 
 **Was für alle gilt**, auch für das System: Ein Protokoll, das gerade veröffentlicht wird oder veröffentlicht ist, lässt sich nicht bearbeiten (nimm die Veröffentlichung erst zurück), das Veröffentlichen durchläuft dieselben Prüfungen und Hooks wie die Schaltfläche, und ein Block darf nicht dort stehen, wo die Verschachtelungsregeln ihn verbieten. Eine gesperrte Tagesordnung hält Benutzer ohne `core:protocol.agenda.override` auf, das System nicht.
 

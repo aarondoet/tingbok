@@ -47,7 +47,7 @@ Die Dateien in `data` sind JSON Lines: ein Eintrag je Zeile, mit `id`, `at` (dem
 
 ## Einen Export importieren
 
-Mit dem offiziellen Plugin **Import** (`tingbok:import`) holen Administratoren die Protokolle eines Exports in eine andere Instanz. Es nimmt die Protokolle und ihre Anhänge, nicht die übrigen Daten.
+Mit dem offiziellen Plugin **Import** holen Administratoren die Protokolle eines Exports in eine andere Instanz. Es nimmt die Protokolle und ihre Anhänge, nicht die übrigen Daten.
 
 ## Für Betreiber
 
