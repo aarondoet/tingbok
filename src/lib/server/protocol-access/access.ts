@@ -406,6 +406,7 @@ export function protocolReader(
 		| "editFrontMatter"
 		| "editBlocks"
 		| "appendToItem"
+		| "issueIds"
 		| "exportPdf"
 		| "exportHtml"
 		| "readStoredExport"

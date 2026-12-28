@@ -54,6 +54,38 @@ function refusalOf(caught: unknown): unknown {
 }
 
 /**
+ * The protocol, when this actor may change its text now: a user or the system with every permission in `needed`,
+ * and a protocol that is not frozen. Anything else ends with the typed error of its reason.
+ */
+export async function requireWritable(
+	deps: Pick<ProtocolWriteDeps, "loadPolicy">,
+	database: Pick<ProtocolWriteDeps["database"], "query">,
+	protocolId: string,
+	actor: Actor,
+	needed: readonly PermissionId[] = ["core:protocol.edit"],
+): Promise<{ ref: ProtocolRef; policy: Policy }> {
+	if (actor.kind === "anonymous") raise("unauthenticated");
+	// An update names a user as its author, and a key belongs to none.
+	if (actor.kind === "token") raise("forbidden");
+	const policy = await deps.loadPolicy();
+	const row = await database.query.protocol.findFirst({
+		where: { id: protocolId },
+	});
+	if (!row) raise("protocol-not-found");
+	const ref: ProtocolRef = {
+		kind: "protocol",
+		id: row.id,
+		typeId: row.typeId,
+		published: frozen(row.status),
+	};
+	if (!needed.every((permission) => policy.can(actor, permission, ref))) {
+		raise("forbidden");
+	}
+	if (frozen(row.status)) raise("protocol-frozen");
+	return { ref, policy };
+}
+
+/**
  * Applies a plugin's change to the text of a protocol as one write. `apply` runs the structured edit on
  * the Yjs text and returns nothing; a change that leaves the text as it was writes nothing.
  */
@@ -64,34 +96,22 @@ export async function writeProtocol(
 	apply: (text: Y.Node, registry: SyntaxRegistry) => void,
 	{ readsInternal = false, agenda = false }: ProtocolWriteOptions = {},
 ): Promise<{ changed: boolean }> {
-	if (actor.kind === "anonymous") raise("unauthenticated");
-	// An update names a user as its author, and a key belongs to none.
-	if (actor.kind === "token") raise("forbidden");
 	const author: UpdateAuthor =
 		actor.kind === "user"
 			? { kind: "user", userId: actor.id }
 			: { kind: "system" };
-	const policy: Policy = await deps.loadPolicy();
 	const needed: PermissionId[] = [
 		"core:protocol.edit",
 		...(readsInternal ? (["core:protocol.read-internal"] as const) : []),
 	];
 	const write = deps.database.transaction(async (tx) => {
-		const row = await tx.query.protocol.findFirst({
-			where: { id: protocolId },
-		});
-		if (!row) raise("protocol-not-found");
-		const ref: ProtocolRef = {
-			kind: "protocol",
-			id: row.id,
-			typeId: row.typeId,
-			published: frozen(row.status),
-		};
-		if (!needed.every((permission) => policy.can(actor, permission, ref))) {
-			raise("forbidden");
-		}
-		if (frozen(row.status)) raise("protocol-frozen");
-
+		const { ref, policy } = await requireWritable(
+			deps,
+			tx,
+			protocolId,
+			actor,
+			needed,
+		);
 		// Taken before the append lock: a holder of that one never waits for this one.
 		// raw-sql: an advisory lock of the transaction, which the query builder cannot take.
 		await tx.execute(

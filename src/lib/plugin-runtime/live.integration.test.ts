@@ -32,7 +32,12 @@ import { setAuth } from "../server/auth/index.ts";
 import { FRONT_MATTER_TOPIC } from "../server/front-matter/schemas.ts";
 import { CORE_SOURCE } from "@tingbok/plugin-sdk/runtime";
 import { closePluginPools, pluginSchemas } from "./db.ts";
-import { connectTimezoneHook, registrations } from "./instance.ts";
+import {
+	activePluginIds,
+	connectTimezoneHook,
+	registrations,
+	setActivePlugins,
+} from "./instance.ts";
 import { getTimezone, setTimezoneResolver } from "../../lib/time/timezone.ts";
 import { Temporal } from "#lib/time/temporal.ts";
 import { meetingType, protocol } from "../server/db/schema/index.ts";
@@ -268,7 +273,7 @@ describe("the plugin servers of this instance", () => {
 			manifest: {
 				...manifestOf(ok),
 				datasetAccess: "purge",
-				protocolAccess: ["create"],
+				protocolAccess: ["create", "edit"],
 				ruleTriggers: [
 					{
 						id: `${ok}/noticed`,
@@ -452,6 +457,28 @@ describe("the plugin servers of this instance", () => {
 			date: Temporal.PlainDate.from("2027-01-05"),
 		});
 		expect(created.created).toBe(true);
+		// The plugin that numbers motions is asked, with the language and zone of this instance.
+		const asked: unknown[] = [];
+		const running = activePluginIds();
+		setActivePlugins(["builtin:motions" as PluginId]);
+		const owner = vi
+			.spyOn(registrations, "identityAssignOf")
+			.mockReturnValue((request) => {
+				asked.push(request);
+				return Promise.resolve("M-7");
+			});
+		await expect(
+			ctx.protocols!.issueIds({
+				protocolId: created.protocolId,
+				namespace: "M",
+				count: 1,
+			}),
+		).resolves.toEqual(["M-7"]);
+		expect(asked).toEqual([
+			expect.objectContaining({ namespace: "M", lang: "motion" }),
+		]);
+		owner.mockRestore();
+		setActivePlugins(running);
 		await expect(
 			ctx.protocols!.deletePlanned(created.protocolId),
 		).resolves.toEqual({

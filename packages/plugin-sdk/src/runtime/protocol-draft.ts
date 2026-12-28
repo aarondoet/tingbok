@@ -7,6 +7,7 @@
  */
 import {
 	type DraftBlock,
+	type DraftId,
 	type DraftItem,
 	type DraftPlace,
 	type ProtocolDraft,
@@ -42,6 +43,10 @@ export interface DraftEngine {
 		position: number,
 		update: Parameters<ProtocolDraft["updateBlock"]>[1],
 	): string;
+	/** The IDs of items and references in order. */
+	ids(text: string): readonly DraftId[];
+	/** The text with every ID that `names` has given its new one; `null` takes it away. */
+	withIds(text: string, names: ReadonlyMap<string, string | null>): string;
 	/** The attribute group that ends a heading's text; empty without one. */
 	attributesOf(title: string): string;
 }
@@ -282,6 +287,12 @@ export function createProtocolDraft(
 				);
 			}
 			accept(engine.withBlock(text, position, update), engine.sections(text));
+		},
+		get ids() {
+			return engine.ids(text);
+		},
+		renameIds(names) {
+			text = engine.withIds(text, new Map(Object.entries(names)));
 		},
 	};
 }

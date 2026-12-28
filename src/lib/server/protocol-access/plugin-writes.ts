@@ -9,17 +9,19 @@ import { appendToItem } from "./append.ts";
 import { editBlocksIn } from "./block-write.ts";
 import { editProtocol } from "./draft-write.ts";
 import { editFrontMatter } from "./front-matter-write.ts";
+import { type IssueDeps, issueIds } from "./issue-ids.ts";
 import type { ProtocolWriteDeps } from "./protocol-write.ts";
 
 export function pluginWrites(
-	deps: ProtocolWriteDeps & {
-		actor(): Actor;
-		/** Refuses a system-level write the manifest does not declare. */
-		demand(right: "edit", actor: Actor): void;
-	},
+	deps: ProtocolWriteDeps &
+		IssueDeps & {
+			actor(): Actor;
+			/** Refuses a system-level write the manifest does not declare. */
+			demand(right: "edit", actor: Actor): void;
+		},
 ): Pick<
 	ProtocolReader,
-	"edit" | "editFrontMatter" | "editBlocks" | "appendToItem"
+	"edit" | "editFrontMatter" | "editBlocks" | "appendToItem" | "issueIds"
 > {
 	/** Whoever the code acts for, once they may write at all. */
 	const writer = (): Actor => {
@@ -35,5 +37,6 @@ export function pluginWrites(
 		editBlocks: async ({ protocolId, lang, change }) =>
 			editBlocksIn(deps, protocolId, lang, change, writer()),
 		appendToItem: async (input) => appendToItem(deps, input, writer()),
+		issueIds: async (input) => issueIds(deps, input, writer()),
 	};
 }

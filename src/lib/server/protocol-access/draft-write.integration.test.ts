@@ -1,4 +1,5 @@
 import * as Y from "@y/y";
+import type { SaveContext } from "@tingbok/plugin-sdk";
 import {
 	buildRegistry,
 	requireProtocolAccess,
@@ -88,6 +89,52 @@ const registry = createSyntaxRegistry([
 		},
 	},
 ]);
+/** Gives the IDs of its namespace while there are any. */
+const assign = vi.fn<(request: SaveContext) => Promise<string | undefined>>();
+const identities = createSyntaxRegistry([
+	{
+		pluginId: "test:people",
+		contribution: { identity: { namespace: "P", assign } },
+	},
+	{
+		pluginId: "test:attendance",
+		contribution: {
+			identity: {
+				namespace: "P",
+				attach: { namespace: "P", at: { frontmatter: "attendees[*]" } },
+				assign,
+			},
+		},
+	},
+	{
+		pluginId: "test:topics",
+		contribution: {
+			identity: { namespace: "A", at: { frontmatter: "topics[*]" }, assign },
+		},
+	},
+	{
+		pluginId: "test:motions",
+		contribution: {
+			lang: "motion",
+			schema: v.looseObject({}),
+			identity: { namespace: "M", assign },
+		},
+	},
+	{
+		pluginId: "test:tasks",
+		contribution: {
+			lang: "todo",
+			schema: v.looseObject({}),
+			identity: { namespace: "T", taskLines: true, assign },
+		},
+	},
+]);
+const context = async () => ({ locale: "de", timeZone: "Europe/Berlin" });
+const ranAsSystem = vi.fn();
+const asSystem = <T>(fn: () => Promise<T>) => {
+	ranAsSystem();
+	return fn();
+};
 const afterCommit = vi.fn();
 beforeEach(() => afterCommit.mockClear());
 
@@ -102,6 +149,8 @@ const writesOf = (actor: Actor, declared: readonly "edit"[] = ["edit"]) =>
 		actor: () => actor,
 		demand: (right, current) =>
 			requireProtocolAccess(PLUGIN, declared, right, current),
+		context,
+		asSystem,
 	});
 
 const TEXT =
@@ -255,6 +304,8 @@ describe("a plugin's edit of a protocol", () => {
 			pluginId: PLUGIN,
 			actor: () => RECORDER,
 			demand: () => {},
+			context,
+			asSystem,
 		});
 		await expect(writes.edit({ protocolId, change })).rejects.toMatchObject(
 			refusal("forbidden"),
@@ -376,5 +427,93 @@ describe("a plugin's edit of a protocol", () => {
 		await expect(
 			writesOf(SYSTEM).edit({ protocolId, change: () => {} }),
 		).rejects.toMatchObject(refusal("protocol-frozen"));
+	});
+});
+
+describe("new IDs for a plugin", () => {
+	const issuing = (actor: Actor, declared: readonly "edit"[] = []) =>
+		pluginWrites({
+			database: db,
+			loadPolicy: async () => policy,
+			registry: () => identities,
+			appendIn: store.appendIn,
+			afterCommit,
+			pluginId: PLUGIN,
+			actor: () => actor,
+			demand: (right, current) =>
+				requireProtocolAccess(PLUGIN, declared, right, current),
+			context,
+			asSystem,
+		});
+	beforeEach(() => {
+		let last = 0;
+		assign.mockReset().mockImplementation(async () => `X-${++last}`);
+		ranAsSystem.mockClear();
+	});
+
+	it("come from the owner of their namespace, which is asked as a compile asks it", async () => {
+		const protocolId = await newProtocol();
+		const { issueIds } = issuing(RECORDER);
+		await expect(
+			issueIds({ protocolId, namespace: "M", count: 2 }),
+		).resolves.toEqual(["X-1", "X-2"]);
+		const request = { protocolId, locale: "de", timeZone: "Europe/Berlin" };
+		expect(assign).toHaveBeenLastCalledWith({
+			...request,
+			namespace: "M",
+			kind: "block",
+			lang: "motion",
+		});
+		await expect(
+			issueIds({ protocolId, namespace: "T", count: 1 }),
+		).resolves.toEqual(["X-3"]);
+		expect(assign).toHaveBeenLastCalledWith({
+			...request,
+			namespace: "T",
+			kind: "block",
+			lang: "todo",
+		});
+		expect(ranAsSystem).toHaveBeenCalledTimes(2);
+	});
+
+	it("are none when no block or task line has such IDs, or their owner gives none", async () => {
+		const protocolId = await newProtocol();
+		const { issueIds } = issuing(RECORDER);
+		for (const namespace of ["P", "A", "Z"]) {
+			await expect(
+				issueIds({ protocolId, namespace, count: 1 }),
+			).resolves.toEqual([]);
+		}
+		expect(assign).not.toHaveBeenCalled();
+		assign.mockResolvedValue(undefined);
+		await expect(
+			issueIds({ protocolId, namespace: "M", count: 2 }),
+		).resolves.toEqual([]);
+	});
+
+	it("need the right to edit the protocol, and the declaration at system level", async () => {
+		const protocolId = await newProtocol();
+		const ask = { protocolId, namespace: "M", count: 1 };
+		await expect(issuing(MEMBER).issueIds(ask)).rejects.toMatchObject(
+			refusal("forbidden"),
+		);
+		await expect(issuing(SYSTEM).issueIds(ask)).rejects.toThrow(
+			'protocolAccess: ["edit"]',
+		);
+		await expect(issuing(SYSTEM, ["edit"]).issueIds(ask)).resolves.toEqual([
+			"X-1",
+		]);
+	});
+
+	it("are at most 1000 at once", async () => {
+		const protocolId = await newProtocol();
+		for (const count of [-1, 1.5, 1001]) {
+			await expect(
+				issuing(RECORDER).issueIds({ protocolId, namespace: "M", count }),
+			).rejects.toMatchObject(refusal("invalid-input"));
+		}
+		await expect(
+			issuing(RECORDER).issueIds({ protocolId, namespace: "M", count: 0 }),
+		).resolves.toEqual([]);
 	});
 });

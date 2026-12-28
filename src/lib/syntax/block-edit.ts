@@ -68,7 +68,11 @@ export function updateBlock(
 				document.set(key, value);
 			}
 		}
-		mutable.frontMatter = { ...block.frontMatter, data: next, document };
+		// Without its last key a block has no front matter.
+		mutable.frontMatter =
+			Object.keys(next).length === 0
+				? { source: "", line: block.frontMatter.line, data: {} }
+				: { ...block.frontMatter, data: next, document };
 	}
 	if (bodyChanged && block.body !== undefined) {
 		mutable.body = nextBody;

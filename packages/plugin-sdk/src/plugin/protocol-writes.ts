@@ -41,6 +41,15 @@ export interface DraftBlock {
 	readonly body: string;
 }
 
+/**
+ * An ID in a draft, such as `M-12`: of an `item`, which is a block (the `id` of its front matter) or a task line
+ * (`{#T-4}`), or in a `reference` to one, `[[M-12]]`. A reference names whatever stands between its brackets.
+ */
+export interface DraftId {
+	readonly id: string;
+	readonly kind: "item" | "reference";
+}
+
 /** Where an agenda item goes: before or after another one, or at the end when neither is given. */
 export type DraftPlace =
 	| { readonly before: string; readonly after?: undefined }
@@ -93,6 +102,19 @@ export interface ProtocolDraft {
 			readonly body?: string;
 		},
 	): void;
+	/**
+	 * The IDs that stand in the text, in order (an item before what it contains), each as often as it does, also
+	 * those inside internal parts. The IDs
+	 * of people in the front matter are not among them. A block whose front matter cannot be read is left out.
+	 */
+	readonly ids: readonly DraftId[];
+	/**
+	 * Gives items other IDs, and the references to them with them: every ID that is a key of `names` becomes its
+	 * value, all at once, so two IDs can change places. With `null` an item loses its ID, so that the next compile
+	 * gives it a new one, and a reference becomes the plain text between its brackets. New IDs come from
+	 * `ctx.protocols.issueIds`.
+	 */
+	renameIds(names: Readonly<Record<string, string | null>>): void;
 }
 
 /** Why a draft refused a call. */

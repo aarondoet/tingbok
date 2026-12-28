@@ -4,7 +4,7 @@
  * one key per line, whose value is JSON or plain text. The operations of a draft are the app's own. A test of
  * text that needs more of the format (list items, underlined headings, nested YAML) runs against the app.
  */
-import type { DraftBlock } from "../plugin/protocol-writes.ts";
+import type { DraftBlock, DraftId } from "../plugin/protocol-writes.ts";
 import type { DraftEngine, DraftSection } from "../runtime/protocol-draft.ts";
 
 const RULE = "---";
@@ -180,6 +180,16 @@ export function withoutInternalItems(text: string): string {
 		);
 }
 
+/** The ID of a block, on a line of its front matter, of a task line, and in a reference. */
+const IDS =
+	/(?<=^id: *"?)[\p{L}\p{N}-]+(?="?$)|(?<=^\s*[-*] \[.\] .*\{#)[\p{L}\p{N}-]+(?=[^{}]*\}$)|\[\[[^[\]\n]+\]\]/gmu;
+
+/** What `IDS` matched, as the ID of an item or of a reference. */
+const draftIdOf = (match: string): DraftId =>
+	match.startsWith("[[")
+		? { id: match.slice(2, -2), kind: "reference" }
+		: { id: match, kind: "item" };
+
 export const testDraftEngine: DraftEngine = {
 	frontMatter: (text) => dataOf(leading(text.split("\n")) ?? []),
 	withFrontMatter(text, key, value) {
@@ -213,5 +223,19 @@ export const testDraftEngine: DraftEngine = {
 		);
 		return lines.join("\n");
 	},
+	ids: (text) => Array.from(text.matchAll(IDS), ([match]) => draftIdOf(match)),
+	withIds: (text, names) =>
+		text
+			.replaceAll(IDS, (match) => {
+				const { id, kind } = draftIdOf(match);
+				const next = names.get(id);
+				if (next === undefined) return match;
+				if (kind === "reference") return next === null ? id : `[[${next}]]`;
+				return next ?? "";
+			})
+			// What is left of an ID that was taken away.
+			.replace(/^id: *(?:"")?\n/gm, "")
+			.replace(/ \{#\}$/gm, "")
+			.replace(/\{# /g, "{"),
 	attributesOf,
 };

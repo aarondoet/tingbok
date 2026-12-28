@@ -1073,6 +1073,12 @@ describe("agenda, tree and access of fake protocols", () => {
 				{ ...append, actor: { kind: "system" } },
 			]);
 
+			const issue = (namespace: string, count: number) =>
+				ctx.protocols.issueIds({ protocolId: "c", namespace, count });
+			expect(await issue("M", 2)).toEqual(["M-1001", "M-1002"]);
+			expect(await issue("M", 1)).toEqual(["M-1003"]);
+			expect(await issue("T", 1)).toEqual(["T-1001"]);
+
 			const canRead = (actor: ActorRef) =>
 				host.as(actor, () => ctx.access.canRead("c"));
 			expect(await canRead({ kind: "user", id: "u" })).toBe(true);
