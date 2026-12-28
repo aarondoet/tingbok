@@ -1,0 +1,290 @@
+{
+	"title": "Polls",
+	"description": "Finds a date that suits everybody, and asks questions that decide nothing. People answer with their account or through a link.",
+	"permission_read": "See the polls one is asked in",
+	"permission_create": "Start polls",
+	"permission_answer": "Answer polls",
+	"dataset_polls": {
+		"message": "Polls",
+		"description": "A kind of stored data."
+	},
+	"export_title": {
+		"message": "Poll that ended on {$at :datetime}",
+		"description": "A heading in the export of a person's data."
+	},
+	"export_poll": "Poll",
+	"export_text": "Text",
+	"export_answers": "Your answers",
+	"heading": {
+		"message": "Polls",
+		"description": "The page with the list, also in the navigation."
+	},
+	"heading_one": "Poll",
+	"back": {
+		"message": "All polls",
+		"description": "A link to the list."
+	},
+	"loading": "Loading …",
+	"action_failed": "That did not work. Load the page again to see how things are now.",
+	"person_unknown": {
+		"message": "Somebody who is no longer in the directory",
+		"description": "In place of a name."
+	},
+	"guest": {
+		"message": "Guest",
+		"description": "In place of the name of somebody who was invited by mail address without a name."
+	},
+	"slot": {
+		"message": "{$start :datetime dateStyle=full timeStyle=short}",
+		"description": "A date to choose."
+	},
+	"slot_until": {
+		"message": "{$start :datetime dateStyle=full timeStyle=short} to {$end :time timeStyle=short}",
+		"description": "A date to choose with its end on the same day."
+	},
+	"slot_over": {
+		"message": "{$start :datetime dateStyle=full timeStyle=short} to {$end :datetime dateStyle=full timeStyle=short}",
+		"description": "A date to choose that ends on another day."
+	},
+	"at": {
+		"message": "{$at :datetime dateStyle=medium timeStyle=short}",
+		"description": "A time, on its own."
+	},
+	"kind_dates": {
+		"message": "Find a date",
+		"description": "A kind of poll."
+	},
+	"kind_question": {
+		"message": "Ask a question",
+		"description": "A kind of poll."
+	},
+	"state_open": "Open",
+	"state_ended": "Over",
+	"state_decided": "Date chosen",
+	"list_new": "New poll",
+	"list_empty": "There is no poll that you started or are asked in.",
+	"list_waiting": "Your answer is missing",
+	"list_mine": "Started by you",
+	"list_more": "The list shows {$count :integer} polls. Older ones are left out.",
+	"column_poll": "Poll",
+	"column_state": "State",
+	"column_deadline": "Answer until",
+	"missing": "This poll does not exist, or you are not asked in it.",
+	"link_missing": "This link no longer works. Ask whoever gave it to you.",
+	"organiser": "Started by {$name}.",
+	"zone": "All times are in the time zone {$zone}.",
+	"until": "You can answer until {$deadline :datetime dateStyle=full timeStyle=short} ({$zone}).",
+	"who_sees_open": "Everybody who is asked sees your name and your answers.",
+	"who_sees_open_later": "Once the poll is over, everybody who is asked sees your name and your answers. {$organiser} sees them at once.",
+	"who_sees_organiser": "Only {$organiser} sees who answered what.",
+	"who_sees_nobody": "This poll is anonymous. Nobody can find out what you chose.",
+	"answer": {
+		"message": "Your answer",
+		"description": "Heading of the form."
+	},
+	"answer_yes": "Yes",
+	"answer_maybe": "Maybe",
+	"answer_no": "No",
+	"answer_one": "Choose one answer",
+	"answer_several": "Choose one or more answers",
+	"answer_name": "Your name",
+	"answer_name_hint": "This is how your answer is shown to the others who may see it.",
+	"answer_send": "Send answer",
+	"answer_change": "Change answer",
+	"answer_saved": "Your answer is saved. You can change it as long as the poll is open.",
+	"answer_link": {
+		"message": "Keep this link to change your answer later",
+		"description": "A link."
+	},
+	"problem_gone": "This poll no longer exists, or the link no longer works.",
+	"problem_over": "The poll is over. Your answer was not saved.",
+	"problem_incomplete_dates": "Answer for each date.",
+	"problem_incomplete_question": "Choose an answer.",
+	"problem_name": "Enter your name.",
+	"problem_full": "This poll cannot take more people.",
+	"problem_too_many": "Too many people answered in a short time. Try again in an hour.",
+	"preparing": "The poll is being prepared. Load the page again in a moment.",
+	"answers": {
+		"message": "Answers so far",
+		"description": "Heading."
+	},
+	"result": {
+		"message": "Result",
+		"description": "Heading."
+	},
+	"result_none": "Nobody has answered.",
+	"result_later": "The result is shown here once the poll is over.",
+	"result_organiser": "Only {$organiser} sees the answers.",
+	"column_date": "Date",
+	"column_option": "Answer",
+	"column_votes": "Votes",
+	"column_people": "People",
+	"most": {
+		"message": "Suits most",
+		"description": "A mark on the dates that most people can make."
+	},
+	"chosen_mark": {
+		"message": "Chosen",
+		"description": "A mark on the date that was chosen."
+	},
+	"people_yes": "Yes ({$count :integer}): {$names}",
+	"people_maybe": "Maybe ({$count :integer}): {$names}",
+	"people_no": "No ({$count :integer}): {$names}",
+	"people_link": {
+		"message": "{$name} (through the shared link)",
+		"description": "Somebody who entered the name themselves."
+	},
+	"people_missing": "No answer yet: {$names}",
+	"people_asked": {
+		"message": "Asked: {$names}",
+		"description": "In an anonymous poll, where nobody can see who has answered."
+	},
+	"people_unreachable": "These people have neither an account nor a mail address, so they do not know of the poll: {$names}",
+	"turnout": "{$answered :integer} of {$asked :integer} have answered.",
+	"decision": "The date is {$date}.",
+	"decision_meeting": "A meeting is planned for it.",
+	"decision_protocol": {
+		"message": "Open the planned protocol",
+		"description": "A link."
+	},
+	"decision_event": "It is in the calendar, and everybody who was invited to the poll is invited to it.",
+	"run": {
+		"message": "Run the poll",
+		"description": "Heading above what the organiser can do."
+	},
+	"link_heading": {
+		"message": "Link for everybody",
+		"description": "Heading."
+	},
+	"link_hint": "Whoever has this link can answer under any name, also more than once. The names they enter are not checked.",
+	"link_hint_open": "They also see the names and answers of the others.",
+	"link_none": "There is no link for everybody.",
+	"link_make": "Make a link",
+	"link_renew": "Replace the link",
+	"link_drop": "Switch off the link",
+	"link_renew_title": "Replace the link?",
+	"link_renew_text": "The present link stops working. Answers that came through it stay.",
+	"link_drop_title": "Switch off the link?",
+	"person_remove": {
+		"message": "Remove {$name}",
+		"description": "A button that removes somebody who came through the shared link."
+	},
+	"person_remove_title": "Remove {$name}?",
+	"person_remove_text": "The answer is deleted, and the personal link of this person stops working.",
+	"person_remove_confirm": "Remove",
+	"end": "End the poll",
+	"end_title": "End the poll?",
+	"end_text_dates": "Nobody can answer any more. You can choose a date afterwards.",
+	"end_text_question": "Nobody can answer any more. Everybody who was asked gets a mail and sees the result.",
+	"remove": "Delete the poll",
+	"remove_title": "Delete the poll?",
+	"remove_text": "The poll and all answers are deleted for good, and nobody is told. A meeting or event that came out of it stays.",
+	"decide_heading": {
+		"message": "Choose the date",
+		"description": "Heading."
+	},
+	"decide_option": "Date",
+	"decide_as": "What to make of it",
+	"decide_meeting": "A meeting: plan a protocol",
+	"decide_meeting_hint": "The meeting invites the people its meeting type expects. Everybody else from the poll gets a mail with the date.",
+	"decide_event": "A calendar event that invites everybody",
+	"decide_event_hint": "People who came through the shared link are not invited, because their mail addresses are not known.",
+	"decide_note": "Only tell everybody the date by mail",
+	"decide_no_mail": "Mail is not set up, so nobody is told by mail. The poll shows the date.",
+	"decide_type": "Meeting type",
+	"decide_calendar": "Calendar",
+	"decide": "Choose this date",
+	"decide_title": "Choose this date?",
+	"decide_text": "{$date}. The poll ends, and the choice cannot be changed here.",
+	"decide_problem_gone": "This poll no longer exists.",
+	"decide_problem_decided": "A date was chosen already.",
+	"decide_problem_option": "Choose a date.",
+	"decide_problem_type": "Choose a meeting type whose protocols you may create.",
+	"decide_problem_calendar": "Choose a calendar.",
+	"new_heading": "New poll",
+	"new_kind": "What is it about?",
+	"new_title": "Title",
+	"new_body": "Text",
+	"new_body_hint": "What people should know before they answer.",
+	"new_slots": "Dates to choose from",
+	"new_slots_hint": "The times are in the time zone {$zone}. An end before the beginning is on the next day.",
+	"new_slot": "Date {$number :integer}",
+	"new_slot_day": "Day",
+	"new_slot_from": "From",
+	"new_slot_to": "To (optional)",
+	"new_slot_add": "Add a date",
+	"new_slot_remove": "Remove date {$number :integer}",
+	"new_options": "Answers to choose from",
+	"new_options_hint": "One per line.",
+	"new_anonymous": "Anonymous",
+	"new_anonymous_hint": "Nobody can find out who chose what. Everybody has one vote and cannot change it. There is no link for everybody, because then nobody could tell who has answered already.",
+	"new_multiple": "Several answers are allowed",
+	"new_open_dates": "Everybody who is asked sees the names and answers",
+	"new_open_question": "Everybody who is asked sees who chose what once the poll is over",
+	"new_people": {
+		"message": "Who is asked",
+		"description": "Heading."
+	},
+	"new_people_hint": "Everybody gets a mail. Whoever has no account gets a personal link, and whoever has that link can answer in their name.",
+	"new_no_mail": "Mail is not set up, so nobody gets a mail. People with an account find the poll in their list; for others, make a link for everybody.",
+	"new_directory": "People and groups",
+	"new_addresses": "Mail addresses of others",
+	"new_addresses_hint": "One per line, with or without a name: Anna Example <anna@example.org>",
+	"new_addresses_wrong": "This line is not a mail address: {$line}",
+	"new_link": "Make a link for everybody",
+	"new_deadline": "Answer until (optional)",
+	"new_deadline_hint": "Afterwards nobody can answer any more. Whoever has not answered gets one reminder the day before. The time is in the time zone {$zone}.",
+	"new_deadline_day": "Day",
+	"new_deadline_time": "Time",
+	"new_start": "Start the poll",
+	"new_started": {
+		"message": "Open the poll",
+		"description": "A link."
+	},
+	"new_problem_title": "Enter a title.",
+	"new_problem_options_few": "Give at least two dates or answers to choose from.",
+	"new_problem_options_many": "These are too many dates or answers.",
+	"new_problem_slot": "Give each date a day and a time.",
+	"new_problem_slot_past": "One of the dates is over already.",
+	"new_problem_label": "An answer is empty or too long.",
+	"new_problem_twice": "A date or answer is there twice.",
+	"new_problem_deadline": "The last day and time to answer must be complete and still to come.",
+	"new_problem_nobody": "Choose who is asked, or make a link for everybody.",
+	"new_problem_person": "Somebody you chose is no longer in the directory.",
+	"new_problem_too_many_people": "These are too many people for one poll.",
+	"new_problem_too_many_polls": "You started many polls in a short time. Try again in an hour.",
+	"mail_invited_subject": {
+		"message": "Poll: {$title}",
+		"description": "Subject of a mail."
+	},
+	"mail_invited": "{$organiser} asks for your answer in a poll:",
+	"mail_reminder_subject": {
+		"message": "Your answer is missing: {$title}",
+		"description": "Subject of a mail."
+	},
+	"mail_reminder": "The poll of {$organiser} is open for one more day, and your answer is missing:",
+	"mail_chosen_subject": {
+		"message": "The date is fixed: {$title}",
+		"description": "Subject of a mail."
+	},
+	"mail_chosen": "{$organiser} chose the date for:",
+	"mail_over_subject": {
+		"message": "Result of the poll: {$title}",
+		"description": "Subject of a mail."
+	},
+	"mail_over": "The poll of {$organiser} is over, and the result is there:",
+	"mail_deadline_subject": {
+		"message": "Your poll is over: {$title}",
+		"description": "Subject of a mail to whoever started the poll."
+	},
+	"mail_deadline": {
+		"message": "The time to answer your poll is over. You can now see the answers and, if it is about a date, choose one:",
+		"description": "{$organiser} is also given."
+	},
+	"mail_date": {
+		"message": "{$date} ({$zone})",
+		"description": "The date that was chosen, with its time zone."
+	},
+	"mail_until": "Please answer by {$deadline :datetime dateStyle=full timeStyle=short} ({$zone}).",
+	"mail_personal": "This link is only for you. Whoever has it can answer in your name, so do not pass it on."
+}

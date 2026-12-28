@@ -13,6 +13,7 @@ The namespace `tingbok:` is only a convention. The app and the image builder hav
 | [`import`](import/docs/en/import.md) | Protocols of another instance and minutes in Markdown, brought into this one |
 | [`office-export`](office-export/docs/en/office-export.md) | Protocols as files for Word and LibreOffice, beside the PDF |
 | [`online-meetings`](online-meetings/docs/en/online-meetings.md) | Rooms for meetings on your own Jitsi or BigBlueButton server |
+| [`polls`](polls/docs/en/polls.md) | Finds a date that suits everybody and plans the meeting, and asks questions, also without accounts |
 
 ## Working on a plugin
 
