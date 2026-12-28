@@ -1,0 +1,72 @@
+{
+	"type": "diff",
+	"version": "10",
+	"dialect": "postgres",
+	"id": "e6b66a4d-a46e-44fd-aa84-6e27341dd441",
+	"prevIds": ["30439897-8ec1-4b89-8323-14f84772202f"],
+	"footprints": [
+		{
+			"statementType": "add_column",
+			"statementTarget": [
+				"column",
+				"plugin_tingbok_ballots",
+				"ballot",
+				"changeable"
+			],
+			"writes": [
+				"s|col|plugin_tingbok_ballots.ballot.changeable",
+				"n|col|plugin_tingbok_ballots.ballot.changeable",
+				"e|col|plugin_tingbok_ballots.ballot.changeable"
+			],
+			"reads": [
+				"n|tbl|plugin_tingbok_ballots.ballot",
+				"n|sch|plugin_tingbok_ballots"
+			]
+		},
+		{
+			"statementType": "add_check",
+			"statementTarget": ["table", "plugin_tingbok_ballots", "ballot"],
+			"writes": [
+				"s|ck|plugin_tingbok_ballots.ballot.ballot_changeable",
+				"n|ck|plugin_tingbok_ballots.ballot.ballot_changeable",
+				"e|ck|plugin_tingbok_ballots.ballot.ballot_changeable",
+				"n|con|plugin_tingbok_ballots.ballot.ballot_changeable"
+			],
+			"reads": [
+				"n|tbl|plugin_tingbok_ballots.ballot",
+				"n|sch|plugin_tingbok_ballots",
+				"n|col|plugin_tingbok_ballots.ballot.changeable",
+				"n|col|plugin_tingbok_ballots.ballot.mode",
+				"n|col|plugin_tingbok_ballots.ballot.subject_ref"
+			]
+		}
+	],
+	"deltas": [
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_tingbok_ballots",
+				"table": "ballot",
+				"name": "changeable",
+				"type": "boolean",
+				"typeSchema": null,
+				"notNull": true,
+				"dimensions": 0,
+				"default": "false",
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "plugin_tingbok_ballots",
+				"table": "ballot",
+				"name": "ballot_changeable",
+				"value": "NOT \"changeable\" OR (\"mode\" = 'named' AND \"subject_ref\" IS NOT NULL)",
+				"entityType": "checks"
+			}
+		}
+	]
+}

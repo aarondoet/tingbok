@@ -1035,6 +1035,37 @@ describe("the engine for other plugins", () => {
 		expect(await engine().open({ ...input, voters: [] })).toBeDefined();
 	});
 
+	it("lets voters replace a vote by name where the ballot allows it", async () => {
+		await start();
+		const input = {
+			ref: "poll/2",
+			question,
+			mode: "named",
+			changeable: true,
+			voters,
+		} as const;
+		const { ballotId } = (await engine().open(input))!;
+		const own = () => engine().forVoter({ ballotId, personId: "P-1" });
+		expect(await own()).toMatchObject({ status: "open", changeable: true });
+		expect(await own()).not.toHaveProperty("choice");
+		const vote = (option: string) =>
+			engine().vote({ ballotId, personId: "P-1", option });
+		expect(await vote("for")).toBe("counted");
+		expect(await vote("against")).toBe("counted");
+		expect(await own()).toMatchObject({ status: "done", choice: "against" });
+		// Nobody but the voter learns the vote before the end.
+		expect(await engine().get(ballotId)).toMatchObject({ changeable: true });
+		expect(await engine().get(ballotId)).not.toHaveProperty("result");
+		expect(await engine().close(ballotId)).toBe("closed");
+		expect(await vote("for")).toBe("closed");
+		const { result } = (await engine().get(ballotId))!;
+		expect(result!.counts).toMatchObject({ for: 0, abstain: 0 });
+		expect(result!.counts["against"]).toBeGreaterThan(0);
+		await expect(
+			engine().open({ ...input, ref: "poll/3", mode: "secret" }),
+		).rejects.toThrow("Only a vote by name can be changed");
+	});
+
 	it("runs a secret vote, whose papers come in at the same route", async () => {
 		await start();
 		const { ballotId } = (await engine().open({

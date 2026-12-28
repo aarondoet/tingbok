@@ -30,7 +30,7 @@
 				"forVoter": "(input: { ballotId: string; personId: string; }) => Promise<VoterBallot | undefined>",
 				"get": "(ballotId: string) => Promise<BallotSummary | undefined>",
 				"issue": "(input: { ballotId: string; personId: string; blinded: readonly string[]; }) => Promise<IssueOutcome>",
-				"open": "(input: { ref: string; question: string; options?: readonly BallotOption[] | undefined; mode: \"named\" | \"secret\"; voters: readonly Voter[]; closesAt?: Instant | undefined; }) => Promise<{ ballotId: string; } | undefined>",
+				"open": "(input: { ref: string; question: string; options?: readonly BallotOption[] | undefined; mode: \"named\" | \"secret\"; changeable?: boolean | undefined; voters: readonly Voter[]; closesAt?: Instant | undefined; }) => Promise<{ ballotId: string; } | undefined>",
 				"vote": "(input: { ballotId: string; personId: string; option: string; }) => Promise<VoteOutcome>"
 			}
 		},

@@ -1,0 +1,2 @@
+ALTER TABLE "plugin_tingbok_ballots"."ballot" ADD COLUMN "changeable" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "plugin_tingbok_ballots"."ballot" ADD CONSTRAINT "ballot_changeable" CHECK (NOT "changeable" OR ("mode" = 'named' AND "subject_ref" IS NOT NULL));
