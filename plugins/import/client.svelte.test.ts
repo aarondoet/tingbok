@@ -116,8 +116,8 @@ type Screen = Awaited<ReturnType<typeof open>>["screen"];
 const choose = (screen: Screen, ...files: File[]) =>
 	userEvent.upload(screen.getByLabelText("Files (.zip or .md)"), files);
 /** Waits until the element's text matches: the browser layer's own matcher compares whole strings only. */
-const shows = (locator: Locator, text: RegExp) =>
-	expect.poll(() => locator.element().textContent).toMatch(text);
+const shows = (locator: Locator, text: RegExp, timeout = 1000) =>
+	expect.poll(() => locator.element().textContent, { timeout }).toMatch(text);
 const status = (screen: Screen, text: string) =>
 	expect.element(screen.getByRole("status").getByText(text)).toBeVisible();
 const start = (screen: Screen, count: number) =>
@@ -234,7 +234,12 @@ describe("choosing files", () => {
 			screen,
 			...Array.from({ length: 2001 }, (_, n) => new File([`${n}`], `${n}.md`)),
 		);
-		await shows(screen.getByRole("alert"), /an import takes at most 2,000/);
+		// Only reading the files tells which of them are protocols, and that takes a slow machine some seconds.
+		await shows(
+			screen.getByRole("alert"),
+			/an import takes at most 2,000/,
+			10_000,
+		);
 	});
 });
 
