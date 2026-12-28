@@ -212,13 +212,21 @@ describe("pluginPdf", () => {
 	it("renders the public version by default, as a file named after the protocol", async () => {
 		const { id, slug } = await protocolWith(SOURCE);
 		const file = await pluginPdf(deps, id, {}, AS_MEMBER);
-		expect(file).toEqual({ bytes: PDF, filename: `${slug}.pdf` });
+		expect(file).toEqual({
+			bytes: PDF,
+			filename: `${slug}.pdf`,
+			stored: false,
+		});
 	});
 
 	it("renders the internal version for a reader with the internal permission", async () => {
 		const { id, slug } = await protocolWith(SOURCE);
 		const file = await pluginPdf(deps, id, { version: "internal" }, AS_READER);
-		expect(file).toEqual({ bytes: PDF, filename: `${slug}.pdf` });
+		expect(file).toEqual({
+			bytes: PDF,
+			filename: `${slug}.pdf`,
+			stored: false,
+		});
 	});
 
 	it("refuses the internal version to a user without the internal permission", async () => {
@@ -241,6 +249,7 @@ describe("pluginPdf", () => {
 		expect(await pluginPdf(deps, id, { blockRef: "N-1" }, AS_MEMBER)).toEqual({
 			bytes: PDF,
 			filename: `${slug}-N-1.pdf`,
+			stored: false,
 		});
 		expect(
 			await pluginPdf(deps, id, { blockRef: "N-9" }, AS_MEMBER),
@@ -326,8 +335,8 @@ describe("pluginHtml", () => {
 describe("pluginStoredExport", () => {
 	const KIND = "test:sheets/sheet:S-1";
 
-	/** A published protocol with one stored export of `KIND`. */
-	async function published() {
+	/** A published protocol with one stored export. */
+	async function published(kind = KIND) {
 		const made = await protocolWith(SOURCE);
 		const [file] = await db
 			.insert(storedFile)
@@ -343,7 +352,7 @@ describe("pluginStoredExport", () => {
 			.returning({ id: storedFile.id });
 		await db.insert(protocolExport).values({
 			protocolId: made.id,
-			kind: KIND,
+			kind,
 			access: "public",
 			fileId: file!.id,
 			templateVersion: 1,
@@ -379,6 +388,16 @@ describe("pluginStoredExport", () => {
 		expect(file?.filename).toBe(`${slug}-S-1.pdf`);
 		expect([...file!.bytes]).toEqual([...PDF]);
 		expect(await read(id, { kind: "test:sheets/sheet:S-2" })).toBeUndefined();
+	});
+
+	it("tells the PDF kept at publishing from one that is rendered now", async () => {
+		const { id } = await published("protocol");
+		const kept = await pluginPdf(holding, id, {}, { kind: "system" });
+		expect(kept?.stored).toBe(true);
+		expect([...kept!.bytes]).toEqual([...PDF]);
+		const version = "internal";
+		const other = await pluginPdf(holding, id, { version }, { kind: "system" });
+		expect(other?.stored).toBe(false);
 	});
 
 	it("gives nothing of another plugin, an unpublished or a missing protocol", async () => {

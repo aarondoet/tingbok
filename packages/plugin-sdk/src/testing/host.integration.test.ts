@@ -580,6 +580,56 @@ describe("the testkit's protocol reader", () => {
 	});
 });
 
+describe("the testkit's PDFs", () => {
+	const database = useTestDatabase();
+
+	it("serves the ones kept at publishing, and says when there is none", async () => {
+		const hello = await load("example-hello");
+		let captured: ServerContext | undefined;
+		const server = defineServer({
+			manifest: {},
+			actions: {},
+			setup: (ctx) => {
+				captured = ctx;
+			},
+		}) as never;
+		const texts = { publicText: "open", internalText: "open+secret" };
+		const publishedAt = "2027-01-02T10:00:00Z";
+		const kept = new Uint8Array([1, 2, 3]);
+		const host = await createTestHost({
+			plugins: [{ ...hello, server }],
+			database: databaseFromEnv((await database).env),
+			protocols: [
+				{ id: "draft", ...texts, pdfs: { public: kept } },
+				{ id: "plain", ...texts, publishedAt },
+				{ id: "given", ...texts, publishedAt, pdfs: { public: kept } },
+			],
+		});
+		try {
+			const read = async (
+				protocolId: string,
+				options: { version?: "internal"; blockRef?: string } = {},
+			) => {
+				const file = await captured!.protocols.exportPdf({
+					protocolId,
+					...options,
+				});
+				return [file!.stored, file!.bytes.length === kept.length];
+			};
+			expect(await read("given")).toEqual([true, true]);
+			expect(await read("given", { version: "internal" })).toEqual([
+				false,
+				false,
+			]);
+			expect(await read("given", { blockRef: "b" })).toEqual([false, false]);
+			expect(await read("plain")).toEqual([true, false]);
+			expect(await read("draft")).toEqual([false, false]);
+		} finally {
+			await host.close();
+		}
+	});
+});
+
 describe("the testkit's permission check", () => {
 	const database = useTestDatabase();
 

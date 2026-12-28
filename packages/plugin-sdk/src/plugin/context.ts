@@ -665,6 +665,9 @@ export interface ProtocolReader {
 	 * The same rules as the download: `version` is `public` by default, `internal` needs
 	 * `core:protocol.read-internal`, and a reader without `core:protocol.read` is refused. Returns `undefined` when the protocol or the
 	 * block does not exist.
+	 *
+	 * `stored` says that the file is the one kept when the protocol was published, which is the same each time. Any other
+	 * is printed anew for each call, so no two are equal byte by byte.
 	 */
 	exportPdf(input: {
 		protocolId: string;
@@ -676,7 +679,9 @@ export interface ProtocolReader {
 		 * stored PDF of a published protocol keeps the one it was made in.
 		 */
 		locale?: string;
-	}): Promise<{ bytes: Uint8Array; filename: string } | undefined>;
+	}): Promise<
+		{ bytes: Uint8Array; filename: string; stored: boolean } | undefined
+	>;
 	/**
 	 * The page that `exportPdf` prints, as an HTML document of its own: the meeting type's PDF template with the
 	 * text of the version, images as `data:` URLs, no scripts and nothing to load. For converting it to another format.

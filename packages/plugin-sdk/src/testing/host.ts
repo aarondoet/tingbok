@@ -240,6 +240,11 @@ export interface TestProtocol {
 	tree?: SyntaxRoot;
 	/** The agenda `readAgenda` serves; without it, the level-2 headings of the internal text. */
 	agenda?: AgendaEntry[];
+	/**
+	 * The PDFs kept when the protocol was published, by version, for a plugin that reads their content or needs them to
+	 * be the stored ones. Without it `exportPdf` serves a marked stand-in; with it, a version left out is not stored.
+	 */
+	pdfs?: Partial<Record<"public" | "internal", Uint8Array>>;
 	/** The files `readStoredExport` serves, by kind: the text of each. */
 	storedExports?: Record<string, string>;
 	/** The attachments `ctx.attachments` serves. */
@@ -791,11 +796,17 @@ function fakeProtocolReader(
 			if (readable(id) === undefined) refused("an export needs read");
 			if (version === "internal") internalVersion(version);
 			const suffix = blockRef === undefined ? "" : `-${blockRef}`;
+			const kept =
+				blockRef === undefined && summary(id)!.status === "published";
+			const given = found.pdfs?.[version ?? "public"];
 			return {
-				bytes: new TextEncoder().encode(
-					`%PDF-fake ${version ?? "public"} ${id}${suffix}`,
-				),
+				bytes:
+					(kept ? given : undefined) ??
+					new TextEncoder().encode(
+						`%PDF-fake ${version ?? "public"} ${id}${suffix}`,
+					),
 				filename: `${found.slug ?? id}${suffix}.pdf`,
+				stored: kept && (found.pdfs === undefined || given !== undefined),
 			};
 		},
 		// The testkit has no templates: the page shows the text of the version, or names the block.

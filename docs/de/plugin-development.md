@@ -1143,7 +1143,7 @@ Eine Übersicht zum Nachschlagen; genau beschreiben die Deklarationen im SDK jed
 | `ctx.protocols.find`, `ctx.protocols.listIds` | Protokolle nach Sitzungsart, Status und Datum, und die IDs aller, jeweils seitenweise |
 | `ctx.protocols.readText`, `ctx.protocols.readTree`, `ctx.protocols.readAgenda` | der Markdown-Text, der eingelesene Text mit dem `access` jedes Teils und die Tagesordnungspunkte. Die ersten beiden nehmen `version: "public"` oder `"internal"` |
 | `ctx.protocols.edit`, `ctx.protocols.editFrontMatter`, `ctx.protocols.editBlocks`, `ctx.protocols.appendToItem`, `ctx.protocols.issueIds`, `ctx.protocols.create`, `ctx.protocols.changeStatus`, `ctx.protocols.publish`, `ctx.protocols.unpublish`, `ctx.protocols.deletePlanned` | [Protokolle ändern](#protokolle-ändern) |
-| `ctx.protocols.exportPdf`, `ctx.protocols.exportHtml`, `ctx.protocols.readStoredExport` | das PDF eines Protokolls oder eines Blocks, die Seite, aus der es gedruckt wird, als HTML mit eingebetteten Bildern, und eine Datei, die du beim Veröffentlichen hinzugefügt hast |
+| `ctx.protocols.exportPdf`, `ctx.protocols.exportHtml`, `ctx.protocols.readStoredExport` | das PDF eines Protokolls oder eines Blocks (`stored` sagt, ob es die beim Veröffentlichen aufbewahrte Datei ist), die Seite, aus der es gedruckt wird, als HTML mit eingebetteten Bildern, und eine Datei, die du beim Veröffentlichen hinzugefügt hast |
 | `ctx.text.toPlainText` | Markdown ohne seine Syntax, so wie die Suche es liest |
 | `ctx.identity.assign` | gibt deinen Blöcken beim Kompilieren eines Protokolls ihre Nummern |
 | `ctx.views.define` | die Daten [deiner Blöcke für Lesende](#deine-blöcke-lesenden-zeigen) |
