@@ -5,19 +5,25 @@
  * Every function runs in the transaction it is given, and every change of a ballot takes the lock of its row first.
  * A vote therefore either counts or finds the ballot closed, and two instances never count one vote twice.
  */
-import type { PluginDb, Secrets } from "@tingbok/plugin-sdk";
+import type { PluginDb, PluginId, Secrets } from "@tingbok/plugin-sdk";
 import type { Temporal } from "@tingbok/plugin-sdk/time";
 import { and, desc, eq, isNull, notExists } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import {
+	type BallotOption,
+	checkOptions,
 	compactOf,
 	type Counts,
+	countsOfCompact,
 	isNamed,
 	type Mode,
+	noVotesOn,
 	type Option,
+	OPTIONS,
 	plus,
 	sumOf,
 	totalOf,
+	type Votes,
 } from "./model.ts";
 import { ballot, namedVote, spentToken, voter } from "./schema.ts";
 import { createKeys, digestOf, isSigned, signBlinded } from "./tokens.ts";
@@ -26,12 +32,40 @@ import type { Subject, Voter } from "./types.ts";
 export type BallotRow = typeof ballot.$inferSelect;
 export type VoterRow = typeof voter.$inferSelect;
 
+/** The ids of the options of a ballot, in their order. */
+const optionsOf = ({ options }: BallotRow): readonly string[] =>
+	options?.map(({ id }) => id) ?? OPTIONS;
+
+/** The database does not keep the order of the options. */
+const inOrder = (row: BallotRow, votes: Votes): Votes =>
+	plus(noVotesOn(optionsOf(row)), votes);
+
+/** The votes of a ballot so far, by option. */
+export const countsOf = (row: BallotRow): Votes =>
+	row.optionCounts === null
+		? { for: row.for, against: row.against, abstain: row.abstain }
+		: inOrder(row, row.optionCounts);
+
+/** The votes of a closed ballot by weight; undefined where nobody counted them. */
+export const weightsOf = (row: BallotRow): Votes | undefined => {
+	if (row.optionWeights !== null) return inOrder(row, row.optionWeights);
+	return row.weightedVotes === null
+		? undefined
+		: countsOfCompact(row.weightedVotes);
+};
+
+/** The columns that hold these votes: a ballot has either its own options or the three of a motion. */
+const countColumns = (row: BallotRow, votes: Votes) =>
+	row.options === null ? votes : { optionCounts: votes };
+
 /** What the private key of a ballot is sealed for. */
 const keyScope = (ballotId: string) => `ballot:${ballotId}`;
 
 export interface NewBallot {
 	subject: Subject;
 	question: string;
+	/** The options of another plugin's ballot; `for`, `against` and `abstain` without them. */
+	options?: readonly BallotOption[] | undefined;
 	mode: Mode;
 	voters: readonly Voter[];
 	weighted?: boolean;
@@ -47,6 +81,7 @@ export async function openBallot(
 	secrets: Secrets,
 	input: NewBallot,
 ): Promise<string | undefined> {
+	if (input.options !== undefined) checkOptions(input.options);
 	const id = randomUUID();
 	const keys = input.mode === "secret" ? await createKeys() : undefined;
 	const total = (of: "heads" | "weight") =>
@@ -60,7 +95,19 @@ export async function openBallot(
 						protocolId: input.subject.protocolId,
 						motionId: input.subject.motionId,
 					}
-				: { subjectRef: input.subject.ref }),
+				: {
+						subjectPlugin: input.subject.plugin,
+						subjectRef: input.subject.ref,
+					}),
+			...(input.options === undefined
+				? {}
+				: {
+						options: input.options.map(({ id: option, label }) => ({
+							id: option,
+							label,
+						})),
+						optionCounts: noVotesOn(input.options.map((entry) => entry.id)),
+					}),
 			question: input.question,
 			mode: input.mode,
 			weighted: input.weighted ?? false,
@@ -122,8 +169,12 @@ async function voterOf(tx: PluginDb, ballotId: string, personId: string) {
 	return found;
 }
 
-/** `counted` is the first vote; `already` is another one, which changes nothing. */
-export type VoteOutcome = "counted" | "already" | "closed" | "not-a-voter";
+/**
+ * `counted` is the first vote; `already` is another one, which changes nothing; `invalid` names no option of the
+ * ballot.
+ */
+export type VoteOutcome =
+	"counted" | "already" | "closed" | "not-a-voter" | "invalid";
 
 /** A voter's own vote in a named ballot. It is final. */
 export async function voteNamed(
@@ -132,10 +183,11 @@ export async function voteNamed(
 		ballotId,
 		personId,
 		option,
-	}: { ballotId: string; personId: string; option: Option },
+	}: { ballotId: string; personId: string; option: string },
 ): Promise<VoteOutcome> {
 	const found = await lockOpen(tx, ballotId, "share");
 	if (found?.mode !== "named") return "closed";
+	if (!optionsOf(found).includes(option)) return "invalid";
 	if ((await voterOf(tx, ballotId, personId)) === undefined) {
 		return "not-a-voter";
 	}
@@ -225,7 +277,7 @@ export async function issuePapers(
 	return { outcome: "issued", signatures };
 }
 
-/** `invalid`: the paper carries no signature of this ballot. */
+/** `invalid`: the paper carries no signature of this ballot, or the vote names no option of it. */
 export type CastOutcome = "counted" | "already" | "closed" | "invalid";
 
 /** Counts the vote on a paper of a secret ballot. Nobody knows whose it is; each paper counts once. */
@@ -236,7 +288,7 @@ export async function castPaper(
 		token,
 		signature,
 		option,
-	}: { ballotId: string; token: string; signature: string; option: Option },
+	}: { ballotId: string; token: string; signature: string; option: string },
 ): Promise<CastOutcome> {
 	// Checked before the ballot is locked: anybody can send something here, and only a real paper may hold others up.
 	const [{ publicKey } = { publicKey: null }] = await tx
@@ -247,15 +299,18 @@ export async function castPaper(
 	if (!isSigned(publicKey, { token, signature })) return "invalid";
 	const found = await lockOpen(tx, ballotId, "no key update");
 	if (found === undefined) return "closed";
+	// Before the paper is used up: with it, the vote can still be sent.
+	if (!optionsOf(found).includes(option)) return "invalid";
 	const spent = await tx
 		.insert(spentToken)
 		.values({ ballotId, token })
 		.onConflictDoNothing()
 		.returning({ ballotId: spentToken.ballotId });
 	if (spent.length === 0) return "already";
+	const votes = countsOf(found);
 	await tx
 		.update(ballot)
-		.set({ [option]: found[option] + 1 })
+		.set(countColumns(found, { ...votes, [option]: votes[option]! + 1 }))
 		.where(eq(ballot.id, ballotId));
 	return "counted";
 }
@@ -296,7 +351,11 @@ export async function closeBallot(
 ): Promise<CloseOutcome> {
 	const found = await lockOpen(tx, ballotId, "update");
 	if (found === undefined) return { outcome: "gone" };
-	let result: { heads: Counts; weightedVotes?: string | undefined };
+	let result: {
+		heads: Votes;
+		weightedVotes?: string | undefined;
+		optionWeights?: Votes;
+	};
 	if (isNamed(found.mode)) {
 		const votes = await tx
 			.select({
@@ -313,8 +372,13 @@ export async function closeBallot(
 				),
 			)
 			.where(eq(namedVote.ballotId, ballotId));
-		const { heads, weights } = sumOf(votes);
-		result = { heads, weightedVotes: compactOf(weights) };
+		const { heads, weights } = sumOf(optionsOf(found), votes);
+		result = {
+			heads,
+			...(found.options === null
+				? { weightedVotes: compactOf(weights) }
+				: { optionWeights: weights }),
+		};
 		await tx.delete(voter).where(
 			and(
 				eq(voter.ballotId, ballotId),
@@ -332,7 +396,7 @@ export async function closeBallot(
 			),
 		);
 	} else {
-		const room = counts ?? { for: 0, against: 0, abstain: 0 };
+		const room: Votes = counts ?? {};
 		if (
 			found.mode === "secret" &&
 			totalOf(room) > (await headsWithoutPapers(tx, ballotId))
@@ -340,7 +404,7 @@ export async function closeBallot(
 			return { outcome: "too-many" };
 		}
 		result = {
-			heads: plus(found, room),
+			heads: plus(countsOf(found), room),
 			...(found.mode === "counts" ? { weightedVotes } : {}),
 		};
 		await tx.delete(spentToken).where(eq(spentToken.ballotId, ballotId));
@@ -352,8 +416,9 @@ export async function closeBallot(
 			state: "closed",
 			closedAt: now,
 			closedBy: closedBy ?? null,
-			...result.heads,
+			...countColumns(found, result.heads),
 			weightedVotes: result.weightedVotes ?? null,
+			optionWeights: result.optionWeights ?? null,
 			publicKey: null,
 			sealedKey: null,
 			written: found.motionId === null ? null : "pending",
@@ -372,7 +437,8 @@ export async function cancelBallot(
 		now,
 	}: { ballotId: string; closedBy?: string | undefined; now: Temporal.Instant },
 ): Promise<boolean> {
-	if ((await lockOpen(tx, ballotId, "update")) === undefined) return false;
+	const found = await lockOpen(tx, ballotId, "update");
+	if (found === undefined) return false;
 	await tx.delete(spentToken).where(eq(spentToken.ballotId, ballotId));
 	await tx.delete(voter).where(eq(voter.ballotId, ballotId));
 	await tx
@@ -381,9 +447,7 @@ export async function cancelBallot(
 			state: "cancelled",
 			closedAt: now,
 			closedBy: closedBy ?? null,
-			for: 0,
-			against: 0,
-			abstain: 0,
+			...countColumns(found, noVotesOn(optionsOf(found))),
 			publicKey: null,
 			sealedKey: null,
 		})
@@ -394,13 +458,16 @@ export async function cancelBallot(
 /** A ballot with its voters and named votes, as the views are made from it. */
 export interface Loaded {
 	ballot: BallotRow;
-	voters: (VoterRow & { vote?: { option: Option; byEditor: boolean } })[];
+	voters: (VoterRow & { vote?: { option: string; byEditor: boolean } })[];
 }
 
 /** The ballots a condition picks, the newest first. */
 export async function loadBallots(
 	tx: PluginDb,
-	of: { ballotId: string } | { protocolId: string },
+	of:
+		| { ballotId: string }
+		| { protocolId: string }
+		| { subjectPlugin: PluginId; subjectRef: string },
 ): Promise<Loaded[]> {
 	const ballots = await tx
 		.select()
@@ -408,7 +475,12 @@ export async function loadBallots(
 		.where(
 			"ballotId" in of
 				? eq(ballot.id, of.ballotId)
-				: eq(ballot.protocolId, of.protocolId),
+				: "protocolId" in of
+					? eq(ballot.protocolId, of.protocolId)
+					: and(
+							eq(ballot.subjectPlugin, of.subjectPlugin),
+							eq(ballot.subjectRef, of.subjectRef),
+						),
 		)
 		.orderBy(desc(ballot.openedAt), ballot.id);
 	const loaded: Loaded[] = [];
@@ -445,4 +517,4 @@ export const votedHeads = ({ ballot: row, voters }: Loaded) =>
 				(sum, entry) => sum + (entry.vote === undefined ? 0 : entry.heads),
 				0,
 			)
-		: totalOf(row);
+		: totalOf(countsOf(row));

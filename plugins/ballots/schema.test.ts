@@ -36,9 +36,24 @@ it("holds one open ballot for each subject", () => {
 	]);
 	expect(shape.checks).toEqual([
 		"ballot_subject",
+		"ballot_options",
 		"ballot_mode",
 		"ballot_state",
 		"ballot_key",
+	]);
+});
+
+it("counts the votes in the one row of the ballot, also for options of another plugin", () => {
+	const { columns } = shapeOf(ballot);
+	expect(
+		columns.filter((name) => /option|for|against|abstain/.test(name)),
+	).toEqual([
+		"for",
+		"against",
+		"abstain",
+		"options",
+		"option_counts",
+		"option_weights",
 	]);
 });
 

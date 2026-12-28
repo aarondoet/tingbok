@@ -1,10 +1,9 @@
 <!--
 	Where a voter votes on their own device. In a secret ballot the device first collects the voter's papers, as soon
 	as the ballot is shown and not only when the vote is sent, so that the two do not follow each other. Each vote is
-	asked about once more, because it is final.
+	asked about once more, because it is final. Other plugins show it as well (`VoteBox` of the client exports).
 -->
 <script lang="ts">
-	import { usePluginActions } from "@tingbok/plugin-sdk/client";
 	import {
 		Alert,
 		Button,
@@ -14,10 +13,9 @@
 		requestConfirmation,
 	} from "@tingbok/plugin-sdk/ui";
 	import { onMount } from "svelte";
-	import type { BallotView } from "./actions.ts";
 	import { m } from "./i18n.gen.js";
 	import { optionLabel } from "./labels.ts";
-	import { type Option, OPTIONS } from "./model.ts";
+	import { type BallotOption, OPTIONS } from "./model.ts";
 	import {
 		blankPapers,
 		blindedOf,
@@ -27,24 +25,25 @@
 		readPapers,
 		signPapers,
 	} from "./papers.ts";
+	import type { VoteBoxProps } from "./types.ts";
 
-	type Props = {
-		protocolId: string;
-		ballot: BallotView;
-		mine: NonNullable<BallotView["mine"]>;
-		onvoted: () => Promise<void>;
-	};
-	const { protocolId, ballot, mine, onvoted }: Props = $props();
+	const { ballot, subject, vote, collect, onvoted }: VoteBoxProps = $props();
 
-	const actions = usePluginActions("tingbok:ballots");
+	const options = $derived<readonly BallotOption[]>(
+		ballot.options ?? OPTIONS.map((id) => ({ id, label: optionLabel(id) })),
+	);
 	const isSecret = $derived(ballot.mode === "secret");
 	let papers = $state.raw<Paper[]>([]);
-	let problem = $state<"elsewhere" | "papers" | "vote" | "closed">();
+	let problem = $state<
+		"elsewhere" | "papers" | "vote" | "closed" | "invalid"
+	>();
 	let busy = $state(false);
 
 	const ready = $derived(papers.filter((paper) => paper.state === "ready"));
 	const isDone = $derived(
-		isSecret ? papers.length > 0 && ready.length === 0 : mine.status === "done",
+		isSecret
+			? papers.length > 0 && ready.length === 0
+			: ballot.status === "done",
 	);
 	const canVote = $derived(isSecret ? ready.length > 0 : !isDone);
 
@@ -52,7 +51,7 @@
 	function keep(next: Paper[]) {
 		keepPapers(
 			localStorage,
-			{ ballot: ballot.id, personId: mine.personId },
+			{ ballot: ballot.ballotId, personId: ballot.personId },
 			next,
 		);
 		return next;
@@ -60,9 +59,9 @@
 
 	/** Two tabs of one browser must not make papers at the same time: only those of one would get signed. */
 	const alone = (work: () => Promise<void>) =>
-		navigator.locks.request(`tingbok-ballots:${ballot.id}`, work);
+		navigator.locks.request(`tingbok-ballots:${ballot.ballotId}`, work);
 
-	async function collect() {
+	async function collectOnce() {
 		problem = undefined;
 		busy = true;
 		try {
@@ -75,38 +74,34 @@
 	}
 
 	async function collectPapers() {
-		let found = readPapers(localStorage, ballot.id, mine.personId);
+		let found = readPapers(localStorage, ballot.ballotId, ballot.personId);
 		if (found === undefined) {
-			if (mine.status === "done") {
+			if (ballot.status === "done") {
 				problem = "elsewhere";
 				return;
 			}
-			found = keep(await blankPapers(mine.publicKey!, mine.heads));
+			found = keep(await blankPapers(ballot.publicKey!, ballot.heads));
 		}
 		const blinded = blindedOf(found);
 		if (blinded.length > 0) {
-			const answer = await actions.papers({
-				protocol: protocolId,
-				ballot: ballot.id,
-				blinded,
-			});
+			const answer = await collect!(blinded);
 			if (answer.outcome !== "issued") {
 				problem = answer.outcome === "already" ? "elsewhere" : "papers";
 				return;
 			}
-			found = keep(await signPapers(mine.publicKey!, found, answer.signatures));
+			found = keep(
+				await signPapers(ballot.publicKey!, found, answer.signatures),
+			);
 		}
 		papers = found;
 	}
 	onMount(() => {
-		if (isSecret) void collect();
+		if (isSecret) void collectOnce();
 	});
 
-	async function send(option: Option) {
-		if (!isSecret) {
-			return actions.vote({ protocol: protocolId, ballot: ballot.id, option });
-		}
-		const outcome = await castVote(ballot.id, ready[0]!, option);
+	async function send(option: string) {
+		if (!isSecret) return vote!(option);
+		const outcome = await castVote(ballot.ballotId, ready[0]!, option);
 		if (outcome === "counted" || outcome === "already") {
 			const rest: Paper[] = ready.slice(1);
 			papers = keep([
@@ -118,14 +113,17 @@
 		return { outcome };
 	}
 
-	async function vote(option: Option) {
+	async function choose(option: BallotOption) {
 		if (!(await requestConfirmation(confirmVote, option))) return;
 		busy = true;
 		problem = undefined;
 		try {
-			const { outcome } = await send(option);
-			if (outcome !== "counted" && outcome !== "already") problem = "closed";
-			await onvoted();
+			const { outcome } = await send(option.id);
+			if (outcome === "invalid") problem = "invalid";
+			else if (outcome !== "counted" && outcome !== "already") {
+				problem = "closed";
+			}
+			await onvoted?.();
 		} catch {
 			problem = "vote";
 		} finally {
@@ -138,11 +136,11 @@
 	confirm,
 	abort,
 	data: option,
-}: Parameters<ConfirmationSnippet<Option>>[0])}
+}: Parameters<ConfirmationSnippet<BallotOption>>[0])}
 	<ConfirmDialog
 		title={m.confirm_vote({
-			option: optionLabel(option),
-			id: ballot.motionId,
+			option: option.label,
+			id: subject,
 		})}
 		confirmLabel={m.confirm_vote_button()}
 		onconfirm={confirm}
@@ -160,26 +158,26 @@
 					number: papers.length - ready.length + 1,
 					count: papers.length,
 				})}
-			{:else if !isSecret && mine.heads > 1}
-				{m.vote_for_others({ heads: mine.heads })}
+			{:else if !isSecret && ballot.heads > 1}
+				{m.vote_for_others({ heads: ballot.heads })}
 			{:else}
 				{m.vote_prompt()}
 			{/if}
 		</P>
 		<div
 			role="group"
-			aria-label={m.your_vote({ id: ballot.motionId })}
+			aria-label={m.your_vote({ id: subject })}
 			class="flex flex-wrap gap-2"
 		>
-			{#each OPTIONS as option (option)}
+			{#each options as option (option.id)}
 				<Button
 					type="button"
 					color="secondary"
 					class="min-h-14 min-w-28 text-base"
 					disabled={busy}
-					onclick={() => vote(option)}
+					onclick={() => choose(option)}
 				>
-					{optionLabel(option)}
+					{option.label}
 				</Button>
 			{/each}
 		</div>
@@ -199,7 +197,12 @@
 	{:else if problem === "papers"}
 		<Alert kind="danger">
 			<p>{m.papers_failed()}</p>
-			<Button type="button" color="secondary" disabled={busy} onclick={collect}>
+			<Button
+				type="button"
+				color="secondary"
+				disabled={busy}
+				onclick={collectOnce}
+			>
 				{m.try_again()}
 			</Button>
 		</Alert>
@@ -207,5 +210,7 @@
 		<Alert kind="danger">{m.vote_failed()}</Alert>
 	{:else if problem === "closed"}
 		<Alert kind="warning">{m.vote_closed()}</Alert>
+	{:else if problem === "invalid"}
+		<Alert kind="danger">{m.vote_invalid()}</Alert>
 	{/if}
 </div>

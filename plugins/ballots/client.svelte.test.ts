@@ -20,6 +20,8 @@ import client from "./client.ts";
 import { problemText } from "./labels.ts";
 import { CAST_PATH } from "./paper-format.ts";
 import { keepPapers, readPapers } from "./papers.ts";
+import type { VoteBoxProps } from "./types.ts";
+import VoteBox from "./VoteBox.svelte";
 import VoteOnMotion from "./VoteOnMotion.svelte";
 import VotesPage from "./VotesPage.svelte";
 import VotesPanel from "./VotesPanel.svelte";
@@ -183,7 +185,8 @@ async function page(
 it("adds the page, the panel of a protocol and the link under a motion", () => {
 	const added: unknown[][] = [];
 	const add = (...args: unknown[]) => added.push(args);
-	client.setup({ ui: { route: add, slot: add } } as never);
+	const shared = client.setup({ ui: { route: add, slot: add } } as never);
+	expect(shared).toEqual({ VoteBox, forgetPapers: expect.any(Function) });
 	expect(added).toEqual([
 		["/votes", VotesPage, { title: expect.anything() }],
 		["protocol.sidebar", VotesPanel, { order: 12 }],
@@ -478,54 +481,54 @@ const decode = (text: string) =>
 		(char) => char.charCodeAt(0),
 	);
 
-describe("voting in secret", () => {
-	/** A server that signs papers and counts them, as `engine.ts` does. */
-	async function secretBallot(heads = 1) {
-		const keys = await suite.generateKey({
-			modulusLength: 2048,
-			publicExponent: Uint8Array.from([1, 0, 1]),
-		});
-		const publicKey = encode(
-			new Uint8Array(await crypto.subtle.exportKey("spki", keys.publicKey)),
-		);
-		const view = (status: "open" | "done"): BallotView => ({
-			...BALLOT,
-			mode: "secret",
-			mine: { personId: "P-1", heads, status, publicKey },
-		});
-		const sign = async ({ blinded }: { blinded: string[] }) => ({
-			outcome: "issued",
-			signatures: await Promise.all(
-				blinded.map(async (value) =>
-					encode(await suite.blindSign(keys.privateKey, decode(value))),
-				),
+/** A server that signs papers and counts them, as `engine.ts` does. */
+async function secretBallot(heads = 1) {
+	const keys = await suite.generateKey({
+		modulusLength: 2048,
+		publicExponent: Uint8Array.from([1, 0, 1]),
+	});
+	const publicKey = encode(
+		new Uint8Array(await crypto.subtle.exportKey("spki", keys.publicKey)),
+	);
+	const view = (status: "open" | "done"): BallotView => ({
+		...BALLOT,
+		mode: "secret",
+		mine: { personId: "P-1", heads, status, publicKey },
+	});
+	const sign = async ({ blinded }: { blinded: string[] }) => ({
+		outcome: "issued",
+		signatures: await Promise.all(
+			blinded.map(async (value) =>
+				encode(await suite.blindSign(keys.privateKey, decode(value))),
 			),
-		});
-		/** The votes that arrived at the public route. */
-		const cast: { token: string; signature: string; option: string }[] = [];
-		const route = { outcome: "counted", isDown: false };
-		const real = globalThis.fetch;
-		vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
-			if (url !== CAST_PATH) return real(url, init);
-			if (route.isDown) throw new TypeError("offline");
-			const vote = JSON.parse(init.body as string) as (typeof cast)[number];
-			expect(
-				await suite.verify(
-					keys.publicKey,
-					decode(vote.signature),
-					decode(vote.token),
-				),
-			).toBe(true);
-			cast.push(vote);
-			return Response.json({ outcome: route.outcome });
-		});
-		return { view, sign, cast, route };
-	}
-	const vote = async (screen: Screen, option: string) => {
-		await button(screen, option).click();
-		await button(screen, "Cast this vote").click();
-	};
+		),
+	});
+	/** The votes that arrived at the public route. */
+	const cast: { token: string; signature: string; option: string }[] = [];
+	const route = { outcome: "counted", isDown: false };
+	const real = globalThis.fetch;
+	vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+		if (url !== CAST_PATH) return real(url, init);
+		if (route.isDown) throw new TypeError("offline");
+		const vote = JSON.parse(init.body as string) as (typeof cast)[number];
+		expect(
+			await suite.verify(
+				keys.publicKey,
+				decode(vote.signature),
+				decode(vote.token),
+			),
+		).toBe(true);
+		cast.push(vote);
+		return Response.json({ outcome: route.outcome });
+	});
+	return { view, sign, cast, route };
+}
+const vote = async (screen: Screen, option: string) => {
+	await button(screen, option).click();
+	await button(screen, "Cast this vote").click();
+};
 
+describe("voting in secret", () => {
 	it("collects a paper when the ballot is shown, and votes with it later", async () => {
 		const { view, sign, cast } = await secretBallot();
 		const { screen, inputs } = await page(overview([view("open")]), {
@@ -646,6 +649,95 @@ describe("voting in secret", () => {
 			expect(readPapers(localStorage, "b1", "P-1")).toBeUndefined(),
 		);
 		expect(readPapers(localStorage, "b2", "P-1")).toEqual(used);
+	});
+});
+
+describe("the voting box in another plugin", () => {
+	const options = [
+		{ id: "red", label: "Red" },
+		{ id: "blue", label: "Light blue" },
+	];
+	const box = (over: Partial<VoteBoxProps>, own: object = {}) =>
+		show(VoteBox, {
+			ballot: {
+				ballotId: "b9",
+				mode: "named",
+				options,
+				personId: "P-1",
+				heads: 1,
+				status: "open",
+				...own,
+			},
+			subject: "The colour of the shed",
+			...over,
+		});
+
+	it("offers the options of that plugin and sends the vote through it", async () => {
+		await forEachPointer(async () => {
+			const votes: string[] = [];
+			const vote = vi.fn(async (option: string) => {
+				votes.push(option);
+				return { outcome: "counted" as const };
+			});
+			const onvoted = vi.fn();
+			const { screen } = await box({ vote, onvoted });
+			await expect
+				.element(
+					screen.getByRole("group", {
+						name: "Your vote on The colour of the shed",
+					}),
+				)
+				.toBeVisible();
+			expect(button(screen, "For").query()).toBeNull();
+			await expectNoAxeViolations(screen.container);
+			await button(screen, "Light blue").click();
+			await reads(
+				screen.getByRole("dialog"),
+				"Vote “Light blue” on The colour of the shed?",
+			);
+			await button(screen, "Cast this vote").click();
+			await vi.waitFor(() => expect(onvoted).toHaveBeenCalledOnce());
+			expect(votes).toEqual(["blue"]);
+			await screen.unmount();
+		});
+	});
+
+	it("says when the ballot does not have the option", async () => {
+		const { screen } = await box({
+			vote: async () => ({ outcome: "invalid" }),
+		});
+		await button(screen, "Red").click();
+		await button(screen, "Cast this vote").click();
+		await sees(screen, /does not have the option you chose/);
+	});
+
+	it("casts a secret vote without showing it to that plugin", async () => {
+		const { view, sign, cast } = await secretBallot();
+		const { publicKey } = view("open").mine!;
+		const seen: unknown[] = [];
+		const { screen } = await box(
+			{
+				collect: (blinded) => {
+					seen.push(blinded);
+					return sign({ blinded }) as never;
+				},
+				onvoted: (...args: unknown[]) => void seen.push(args),
+			},
+			{ mode: "secret", publicKey },
+		);
+		await vote(screen, "Red");
+		await sees(screen, "Your vote has been cast.");
+		expect(cast).toMatchObject([{ option: "red" }]);
+		const told = JSON.stringify(seen);
+		expect(told).not.toContain(cast[0]!.token);
+		expect(told).not.toContain("red");
+
+		const { forgetPapers } = client.setup({
+			ui: { route: () => {}, slot: () => {} },
+		} as never) as { forgetPapers: (ballotId: string) => void };
+		expect(readPapers(localStorage, "b9", "P-1")).toBeDefined();
+		forgetPapers("b9");
+		expect(readPapers(localStorage, "b9", "P-1")).toBeUndefined();
 	});
 });
 

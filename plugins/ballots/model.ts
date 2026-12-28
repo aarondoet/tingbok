@@ -1,9 +1,44 @@
 /* The rules of a ballot that need no database: its modes, its counts and what is written into the protocol. Pure. */
 import { Temporal } from "@tingbok/plugin-sdk/time";
 
-/** The options of a vote, in the order of the compact votes of a motion (`for/against/abstain`). */
+/**
+ * The options of a vote on a motion, in the order of its compact votes (`for/against/abstain`). Another plugin may
+ * give its ballots options of their own (`BallotOption`).
+ */
 export const OPTIONS = ["for", "against", "abstain"] as const;
 export type Option = (typeof OPTIONS)[number];
+
+/** An option of a ballot on a subject of another plugin. */
+export interface BallotOption {
+	/** What a vote names: letters, digits, `-` and `_`, at most 64, beginning with a letter or digit. */
+	id: string;
+	/** What the voters read. */
+	label: string;
+}
+
+/** The most options a ballot can have. */
+export const OPTIONS_MAX = 100;
+const OPTION_ID = /^[A-Za-z0-9][\w-]{0,63}$/;
+
+/** Checks the options another plugin gives: at least two, each with a label and an id of its own. */
+export function checkOptions(options: readonly BallotOption[]): void {
+	if (options.length < 2 || options.length > OPTIONS_MAX) {
+		throw new RangeError(`A ballot has 2 to ${OPTIONS_MAX} options`);
+	}
+	for (const { id, label } of options) {
+		if (!OPTION_ID.test(id)) {
+			throw new RangeError(
+				`The id of an option is letters, digits, - and _, beginning with a letter or digit: ${id}`,
+			);
+		}
+		if (label.trim() === "") {
+			throw new RangeError(`The option ${id} has no label`);
+		}
+	}
+	if (new Set(options.map(({ id }) => id)).size < options.length) {
+		throw new RangeError("Two options of a ballot have the same id");
+	}
+}
 
 /**
  * How a ballot is held. `counts`: the votes are counted in the room and typed in. `roll-call`: the minute taker
@@ -21,7 +56,14 @@ export const COUNT_MAX = 999_999;
 /** The names an option of a motion's votes can list. */
 export const NAMES_MAX = 200;
 
+/** The votes on a motion. */
 export type Counts = Record<Option, number>;
+
+/** The votes of any ballot, by the id of the option: every option is in it. */
+export type Votes = Record<string, number>;
+
+export const noVotesOn = (options: readonly string[]): Votes =>
+	Object.fromEntries(options.map((option) => [option, 0]));
 
 export const noVotes = (): Counts => ({ for: 0, against: 0, abstain: 0 });
 
@@ -44,28 +86,37 @@ export const nothingTyped = (): Record<Option, string> => ({
 	abstain: "",
 });
 
-export const totalOf = (counts: Counts) =>
-	counts.for + counts.against + counts.abstain;
+export const totalOf = (votes: Votes) =>
+	Object.values(votes).reduce((sum, count) => sum + count, 0);
 
-export const compactOf = (counts: Counts) =>
-	OPTIONS.map((option) => counts[option]).join("/");
+export const compactOf = (votes: Votes) =>
+	OPTIONS.map((option) => votes[option]).join("/");
 
-/** The counts of two parts of one vote. */
-export const plus = (a: Counts, b: Counts): Counts => ({
-	for: a.for + b.for,
-	against: a.against + b.against,
-	abstain: a.abstain + b.abstain,
-});
+/** The counts that `compactOf` wrote. */
+export const countsOfCompact = (compact: string): Counts => {
+	const [yes, no, abstain] = compact.split("/").map(Number);
+	return { for: yes!, against: no!, abstain: abstain! };
+};
+
+/** The votes of two parts of one vote. */
+export const plus = (a: Votes, b: Votes): Votes =>
+	Object.fromEntries(
+		Object.entries(a).map(([option, count]) => [
+			option,
+			count + (b[option] ?? 0),
+		]),
+	);
 
 /** Adds up the named votes, each with what its voter stands for. */
 export function sumOf(
-	votes: readonly { option: Option; heads: number; weight: number }[],
-): { heads: Counts; weights: Counts } {
-	const heads = noVotes();
-	const weights = noVotes();
-	for (const vote of votes) {
-		heads[vote.option] += vote.heads;
-		weights[vote.option] += vote.weight;
+	options: readonly string[],
+	votes: readonly { option: string; heads: number; weight: number }[],
+): { heads: Votes; weights: Votes } {
+	const heads = noVotesOn(options);
+	const weights = noVotesOn(options);
+	for (const { option, ...vote } of votes) {
+		heads[option] = heads[option]! + vote.heads;
+		weights[option] = weights[option]! + vote.weight;
 	}
 	return { heads, weights };
 }

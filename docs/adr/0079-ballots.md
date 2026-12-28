@@ -1,6 +1,6 @@
 # ADR 0079: Ballots and the secret vote
 
-- Status: accepted
+- Status: accepted, amended by ADR 0088 (options of other plugins, the shared voting box)
 - Date: 2026-12-26
 
 ## Context

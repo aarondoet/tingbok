@@ -53,6 +53,7 @@
 	"try_again": "Noch einmal versuchen",
 	"vote_failed": "Es kam keine Antwort, deshalb ist nicht sicher, ob Ihre Stimme gezählt wurde. Stimmen Sie noch einmal ab: Sie zählt nur einmal.",
 	"vote_closed": "Ihre Stimme wurde nicht gezählt, weil die Abstimmung beendet ist oder Sie nicht stimmberechtigt sind.",
+	"vote_invalid": "Ihre Stimme wurde nicht gezählt, weil es die gewählte Option in dieser Abstimmung nicht gibt. Laden Sie die Seite neu.",
 	"count_keys": "Auf einer der großen Schaltflächen fügen die Tasten 1, 2 und 3 eine Stimme hinzu, und die Rücktaste nimmt die letzte zurück.",
 	"add_one": "{$option} +1",
 	"undo": "Letzte zurücknehmen",

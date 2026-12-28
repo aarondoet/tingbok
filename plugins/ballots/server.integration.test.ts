@@ -265,7 +265,7 @@ async function collect(id: string, actor: Actor): Promise<Ready[]> {
 }
 
 /** Sends the vote on a paper to the public route, which gets no session. */
-function cast(id: string, { token, signature }: Ready, option: Option) {
+function cast(id: string, { token, signature }: Ready, option: string) {
 	const [{ path, route }] = host!.surfaces(ID).routes as unknown as [
 		{
 			path: string;
@@ -1026,7 +1026,7 @@ describe("the engine for other plugins", () => {
 			state: "closed",
 			result: {
 				counts: { for: 2, against: 0, abstain: 0 },
-				weightedVotes: "7/0/0",
+				weights: { for: 7, against: 0, abstain: 0 },
 			},
 		});
 		expect(await engine().close(ballotId)).toBe("gone");
@@ -1068,6 +1068,252 @@ describe("the engine for other plugins", () => {
 		expect(summary).not.toHaveProperty("publicKey");
 	});
 
+	const COLOURS = [
+		{ id: "red", label: "Red" },
+		{ id: "blue", label: "Light blue" },
+		{ id: "none", label: "None of them" },
+	];
+	/** The events the plugin told others of in all tests so far, the oldest first. */
+	const outbox = () =>
+		// raw-sql: the plugin's role may only insert into its outbox.
+		host!.admin<{ name: string; payload: unknown }[]>`
+			SELECT name, payload FROM plugin_tingbok_ballots._outbox ORDER BY id`;
+	/** Opens a ballot on colours. */
+	const poll = async (mode: "named" | "secret", ref = "poll/9") =>
+		(await engine().open({ ref, question, options: COLOURS, mode, voters }))!
+			.ballotId;
+	/** Collects the papers of a voter. */
+	const papersOf = async (
+		ballotId: string,
+		personId: string,
+		heads: number,
+	) => {
+		const { publicKey } = (await engine().forVoter({ ballotId, personId }))!;
+		const blank = await blankPapers(publicKey!, heads);
+		const issued = await engine().issue({
+			ballotId,
+			personId,
+			blinded: blindedOf(blank),
+		});
+		const { signatures } = issued as { signatures: string[] };
+		return (await signPapers(publicKey!, blank, signatures)) as Ready[];
+	};
+
+	it("counts options of their own by name, by heads and by weight", async () => {
+		await start();
+		const ballotId = await poll("named");
+		const vote = (personId: string, option: string) =>
+			engine().vote({ ballotId, personId, option });
+		// Neither the options of a motion nor a name that every object has.
+		for (const option of ["for", "constructor", "Red"]) {
+			expect(await vote("P-1", option)).toBe("invalid");
+		}
+		expect(await vote("P-1", "blue")).toBe("counted");
+		expect(await vote("P-2", "red")).toBe("counted");
+		expect(await engine().get(ballotId)).toMatchObject({
+			options: COLOURS,
+			voted: 3,
+		});
+		expect(await engine().close(ballotId)).toBe("closed");
+		const { result } = (await engine().get(ballotId))!;
+		expect(result).toEqual({
+			counts: { red: 1, blue: 2, none: 0 },
+			weights: { red: 1, blue: 7, none: 0 },
+		});
+		// In the order in which they were given.
+		expect(Object.keys(result!.counts)).toEqual(["red", "blue", "none"]);
+		expect(Object.keys(result!.weights!)).toEqual(["red", "blue", "none"]);
+	});
+
+	it("keeps a paper whose vote names no option", async () => {
+		await start();
+		const ballotId = await poll("secret");
+		const [paper] = (await papersOf(ballotId, "P-2", 1)) as [Ready];
+		expect(await cast(ballotId, paper, "for")).toEqual({ outcome: "invalid" });
+		expect(await db().select().from(spentToken)).toEqual([]);
+		expect(await cast(ballotId, paper, "red")).toEqual({ outcome: "counted" });
+		expect(await cast(ballotId, paper, "blue")).toEqual({ outcome: "already" });
+		await engine().close(ballotId);
+		expect((await engine().get(ballotId))!.result).toEqual({
+			counts: { red: 1, blue: 0, none: 0 },
+		});
+	});
+
+	it("counts all votes that arrive at the same moment", async () => {
+		await start();
+		const ballotId = await poll("secret");
+		const papers = [
+			...(await papersOf(ballotId, "P-1", 2)),
+			...(await papersOf(ballotId, "P-2", 1)),
+		];
+		// Each paper is sent twice, as by a browser that got no answer.
+		const sent = await Promise.all(
+			[...papers, ...papers].map((paper) => cast(ballotId, paper, "blue")),
+		);
+		const outcomes = sent.map(
+			(answer) => (answer as { outcome: string }).outcome,
+		);
+		expect(outcomes.sort()).toEqual([
+			...papers.map(() => "already"),
+			...papers.map(() => "counted"),
+		]);
+		await engine().close(ballotId);
+		expect((await engine().get(ballotId))!.result!.counts).toEqual({
+			red: 0,
+			blue: 3,
+			none: 0,
+		});
+	});
+
+	it("stores nothing that joins a person to a vote on such options", async () => {
+		await start();
+		const ballotId = await poll("secret");
+		const own = await papersOf(ballotId, "P-1", 2);
+		const [other] = (await papersOf(ballotId, "P-2", 1)) as [Ready];
+		await cast(ballotId, other, "red");
+		await cast(ballotId, own[1]!, "blue");
+		await cast(ballotId, own[0]!, "none");
+		const papers = [...own, other];
+		const voterRows = JSON.stringify(await db().select().from(voter));
+		const tokens = await db().select().from(spentToken);
+		// A used paper holds its token and its ballot, and not what was voted on it.
+		expect(tokens.map((row) => Object.keys(row))).toEqual(
+			papers.map(() => ["ballotId", "token"]),
+		);
+		expect(tokens.map(({ token }) => token).sort()).toEqual(
+			papers.map(({ token }) => token).sort(),
+		);
+		expect(JSON.stringify(tokens)).not.toMatch(/P-\d/);
+		for (const { token, signature } of papers) {
+			expect(voterRows).not.toContain(token);
+			expect(voterRows).not.toContain(signature);
+		}
+		expect(await db().select().from(namedVote)).toEqual([]);
+		// Only sums, in the one row of the ballot, and nobody is told of them before the end.
+		const [row] = await db().select().from(ballot);
+		expect(row!.optionCounts).toEqual({ red: 1, blue: 1, none: 1 });
+		expect(await engine().get(ballotId)).not.toHaveProperty("result");
+		// raw-sql: reads the system column that names the transaction which wrote a row.
+		const written = await host!.admin`
+			SELECT xmin::text FROM plugin_tingbok_ballots.voter WHERE issued IS NOT NULL
+			UNION ALL SELECT xmin::text FROM plugin_tingbok_ballots.spent_token`;
+		expect(new Set(written.map((entry) => entry["xmin"])).size).toBe(5);
+		expect(
+			JSON.stringify([host!.logs, host!.events, await outbox()]),
+		).not.toMatch(new RegExp(papers.map(({ token }) => token).join("|")));
+
+		await engine().close(ballotId);
+		expect(await db().select().from(voter)).toEqual([]);
+		expect(await db().select().from(spentToken)).toEqual([]);
+	});
+
+	it("shows a voter their own part, and nobody else", async () => {
+		await start();
+		const named = await poll("named");
+		const part = (ballotId: string, personId = "P-1") =>
+			engine().forVoter({ ballotId, personId });
+		expect(await part(named)).toEqual({
+			ballotId: named,
+			mode: "named",
+			options: COLOURS,
+			personId: "P-1",
+			heads: 2,
+			status: "open",
+		});
+		await engine().vote({ ballotId: named, personId: "P-1", option: "red" });
+		expect(await part(named)).toMatchObject({ status: "done" });
+		expect(await part(named, "P-3")).toBeUndefined();
+		await engine().close(named);
+		expect(await part(named)).toBeUndefined();
+		expect(await part(NOWHERE)).toBeUndefined();
+
+		const { ballotId } = (await engine().open({
+			ref: "poll/10",
+			question,
+			mode: "secret",
+			voters,
+		}))!;
+		const own = (await part(ballotId))!;
+		expect(own).toMatchObject({ mode: "secret", status: "open" });
+		expect(own.publicKey).toBeTruthy();
+		expect(own).not.toHaveProperty("options");
+		await papersOf(ballotId, "P-1", 2);
+		expect(await part(ballotId)).toMatchObject({ status: "done" });
+	});
+
+	it("shows no voting box for a vote that is held in the room", async () => {
+		await start();
+		present = [{ id: "P-1" }];
+		const { id } = await opened("roll-call");
+		expect(
+			await engine().forVoter({ ballotId: id, personId: "P-1" }),
+		).toBeUndefined();
+	});
+
+	it("finds the votes on a subject, the newest first, and only those of the plugin that asks", async () => {
+		await start();
+		const first = await poll("named", "poll/1");
+		await engine().cancel(first);
+		const second = await poll("named", "poll/1");
+		const other = await poll("named", "poll/2");
+		const ids = async (ref: string) =>
+			(await engine().find(ref)).map(({ ballotId }) => ballotId);
+		expect(await ids("poll/1")).toEqual([second, first]);
+		expect(await ids("poll/2")).toEqual([other]);
+		expect(await ids("poll/3")).toEqual([]);
+		expect((await engine().find("poll/1"))[1]).toEqual({
+			ballotId: first,
+			state: "cancelled",
+			mode: "named",
+			options: COLOURS,
+			heads: 3,
+			weight: 8,
+			voted: 0,
+		});
+		// Another plugin may use the same reference, for an open ballot of its own.
+		await db()
+			.update(ballot)
+			.set({ subjectPlugin: "acme:polls" as PluginId })
+			.where(eq(ballot.id, second));
+		expect(await ids("poll/1")).toEqual([first]);
+		expect(await poll("named", "poll/1")).toBeDefined();
+		await expect(poll("named", "poll/1")).rejects.toThrow();
+	});
+
+	it("tells of a vote with the plugin that runs it", async () => {
+		await start();
+		const ballotId = await poll("named");
+		await engine().close(ballotId);
+		const told = (await outbox()).filter(
+			({ payload }) => (payload as { ballotId: string }).ballotId === ballotId,
+		);
+		expect(told.map(({ name }) => name)).toEqual([
+			`${ID}/ballot.opened`,
+			`${ID}/ballot.closed`,
+		]);
+		for (const { payload } of told) {
+			expect(payload).toEqual({
+				ballotId,
+				plugin: expect.any(String),
+				ref: "poll/9",
+			});
+		}
+	});
+
+	it("refuses options that cannot be told apart", async () => {
+		await start();
+		const [red] = COLOURS;
+		await expect(
+			engine().open({
+				ref: "poll/9",
+				question,
+				options: [red!, red!],
+				mode: "named",
+				voters,
+			}),
+		).rejects.toThrow(RangeError);
+	});
+
 	it("cancels a vote, and knows nothing of others", async () => {
 		await start();
 		const { ballotId } = (await engine().open({
@@ -1094,7 +1340,9 @@ const KEY = `${ID}/votes`;
 async function seed(): Promise<DatasetSeed> {
 	await start([protocol(), protocol({ id: P2 })]);
 	const add = async (
-		subject: { protocolId: string; motionId: string } | { subjectRef: string },
+		subject:
+			| { protocolId: string; motionId: string }
+			| { subjectPlugin: PluginId; subjectRef: string },
 		closedAt: string | undefined,
 		entries: [personId: string, represented: string[]][],
 	) => {
@@ -1135,7 +1383,11 @@ async function seed(): Promise<DatasetSeed> {
 		["P-1", []],
 		["P-2", []],
 	]);
-	await add({ subjectRef: "poll/1" }, "2026-12-15T10:00:00Z", [["P-2", []]]);
+	await add(
+		{ subjectPlugin: "acme:polls" as PluginId, subjectRef: "poll/1" },
+		"2026-12-15T10:00:00Z",
+		[["P-2", []]],
+	);
 	await add(of(P1, "M-2"), undefined, [["P-1", []]]);
 	const seeded = host!;
 	// The check closes this host.
@@ -1166,6 +1418,43 @@ describe("the export of a person", () => {
 			timeZone: "UTC",
 		});
 	};
+
+	it("names the option of another plugin as the voter read it", async () => {
+		const { host: seeded } = await seed();
+		host = seeded;
+		await db()
+			.update(ballot)
+			.set({
+				options: [
+					{ id: "a", label: "The red one" },
+					{ id: "b", label: "The blue one" },
+				],
+				optionCounts: { a: 1, b: 0 },
+			})
+			.where(eq(ballot.subjectRef, "poll/1"));
+		const [poll] = await db()
+			.select()
+			.from(ballot)
+			.where(eq(ballot.subjectRef, "poll/1"));
+		await db()
+			.update(namedVote)
+			.set({ option: "a" })
+			.where(eq(namedVote.ballotId, poll!.id));
+		const { refs } = await seeded.datasets.list(KEY, {
+			limit: 10,
+			owner: { kind: "person", id: "P-2" },
+		});
+		const own = JSON.stringify(
+			await seeded.datasets.disclose(KEY, {
+				ids: refs.map(({ id }) => id),
+				subject: { person: ["P-2"] },
+				locale: "en",
+				timeZone: "UTC",
+			}),
+		);
+		expect(own).toContain("The red one");
+		expect(own).not.toContain("The blue one");
+	});
 
 	it("names their own votes, and that somebody voted for them", async () => {
 		const own = JSON.stringify(await disclose("P-2"));

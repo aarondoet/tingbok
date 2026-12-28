@@ -14,7 +14,7 @@ import { and, asc, eq, gt, inArray, lt } from "drizzle-orm";
 import * as v from "valibot";
 import { m } from "./i18n.gen.js";
 import { optionLabel } from "./labels.ts";
-import { OPTIONS } from "./model.ts";
+import type { Option } from "./model.ts";
 import { ballot, namedVote, voter } from "./schema.ts";
 
 const VoteData = v.object({
@@ -25,7 +25,9 @@ const VoteData = v.object({
 	question: v.string(),
 	/** Null in the export of a person who was only represented. */
 	personId: v.nullable(v.string()),
-	option: v.picklist(OPTIONS),
+	/** `for`, `against` or `abstain`, or the id of an option that another plugin gave, with its label. */
+	option: v.string(),
+	optionLabel: v.nullable(v.string()),
 	byEditor: v.boolean(),
 	heads: v.number(),
 	weight: v.number(),
@@ -107,6 +109,9 @@ export function registerDatasets(datasets: Datasets): void {
 					question: row.ballot.question,
 					personId: row.vote.personId,
 					option: row.vote.option,
+					optionLabel:
+						row.ballot.options?.find(({ id }) => id === row.vote.option)
+							?.label ?? null,
 					byEditor: row.vote.byEditor,
 					heads: row.voter.heads,
 					weight: row.voter.weight,
@@ -149,7 +154,10 @@ export function registerDatasets(datasets: Datasets): void {
 					: m.export_voted({ at }, options),
 				[
 					[m.export_question({}, options), data.question],
-					[m.export_option({}, options), optionLabel(data.option, options)],
+					[
+						m.export_option({}, options),
+						data.optionLabel ?? optionLabel(data.option as Option, options),
+					],
 					[m.export_motion({}, options), data.motionId],
 					[m.export_protocol({}, options), data.protocolId],
 					[m.export_weight({}, options), data.weight],
