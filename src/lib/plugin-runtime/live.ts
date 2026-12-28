@@ -28,6 +28,7 @@ import {
 	allowsPluginActor,
 	type PluginPermissionDeps,
 } from "../server/permissions/plugin-check.ts";
+import { resourceRefsOf } from "../server/permissions/resources.ts";
 import { attachmentSource } from "../server/pdf/attachment-source.ts";
 import { pdfPool } from "../server/pdf/index.ts";
 import {
@@ -500,8 +501,7 @@ export function livePluginAttachments(
 export function livePermissionsAllows(
 	deps: PluginPermissionDeps,
 ): ServerContext["permissions"]["allows"] {
-	return ({ permission, groups }) =>
-		allowsPluginActor(deps, permission, groups);
+	return (question) => allowsPluginActor(deps, question);
 }
 
 /** Who a plugin's code can act for on this instance. A user counts with their current groups. */
@@ -621,7 +621,10 @@ function contextFor(
 			settings: seoSettings,
 		}),
 		access: accessChecker(protocols),
-		permissionsAllows: livePermissionsAllows(protocols),
+		permissionsAllows: livePermissionsAllows({
+			...protocols,
+			...resourceRefsOf(db),
+		}),
 		types: typeReaderOf({
 			database: db,
 			actor: acting.current,

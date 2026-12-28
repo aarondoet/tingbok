@@ -14,6 +14,7 @@ import type {
 	CacheOptions,
 	OutboundHttp,
 	ProtocolReader,
+	RouteResource,
 	AgendaEntry,
 	ProtocolSummary,
 	Secrets,
@@ -180,6 +181,8 @@ export interface TestHostOptions {
 	permits?: (
 		actor: { kind: "user" | "token" | "system" | "anonymous"; id?: string },
 		permission: string,
+		/** What the question was about, when it named a protocol or a meeting type. */
+		resource?: RouteResource,
 	) => boolean;
 }
 
@@ -1168,9 +1171,9 @@ function fakePermissionsAllows(
 	permits: TestHostOptions["permits"],
 	acting: () => ActorRef,
 ): ServerContext["permissions"]["allows"] {
-	return async ({ permission, groups = [] }) => {
+	return async ({ permission, groups = [], resource }) => {
 		const actor = acting();
-		if (permits !== undefined && !permits(actor, permission)) return false;
+		if (permits?.(actor, permission, resource) === false) return false;
 		if (actor.kind === "system") return true;
 		if (actor.kind !== "user" || actor.id === undefined) return false;
 		if (groups.length === 0) return true;

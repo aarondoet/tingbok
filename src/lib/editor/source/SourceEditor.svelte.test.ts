@@ -16,6 +16,7 @@ import type { LintOptions } from "#lib/syntax/lint.ts";
 import EditorTools from "../../../../tests/helpers/plugin-client/EditorTools.svelte";
 import Provide from "../../../../tests/helpers/plugin-client/Provide.svelte";
 import {
+	callOf,
 	runtimeWithEditor,
 	runtimeWithSlots,
 } from "../../../../tests/helpers/plugin-client/slots.ts";
@@ -683,6 +684,11 @@ describe("SourceEditor, extended by plugins", () => {
 			timeZone: "UTC",
 		});
 		expect(context!.isReadOnly()).toBe(false);
+		await expect(callOf(context!)).resolves.toEqual([
+			"acme:notes",
+			"list",
+			{ of: "p-1" },
+		]);
 		context!.announce("Said by a plugin");
 		await expect
 			.element(screen.getByText("Said by a plugin"))

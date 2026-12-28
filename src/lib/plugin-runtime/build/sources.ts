@@ -39,6 +39,22 @@ export const TEST_PACKS = [
 export const SURFACE_PLUGIN = "tests/fixtures/plugins/example-surface";
 
 /**
+ * Small prototypes of planned plugins, written like those of external developers: they use only what the SDK's package
+ * offers. They are compiled into test builds only, and start disabled.
+ */
+export const ROADMAP_PLUGINS = [
+	"tests/fixtures/plugins/roadmap-import",
+	"tests/fixtures/plugins/roadmap-chat",
+	"tests/fixtures/plugins/roadmap-suggest",
+] as const;
+
+/**
+ * The prototype that builds on an official plugin. No build of this repository has that one, so the image builder
+ * installs both (`npm run official:install`), as it does for an operator.
+ */
+export const INSTALLED_ROADMAP_PLUGIN = "tests/fixtures/plugins/roadmap-poll";
+
+/**
  * The testkit's example plugins, fixtures of the repository's tests only. Their typed message modules
  * are written for type checking, as the sample's are, so the typecheck needs no build.
  */
@@ -71,7 +87,13 @@ export function pluginEntries(
 	env: Record<string, string | undefined>,
 ): string[] {
 	return env.TINGBOK_TEST_ROUTES === "1"
-		? [...configured, SAMPLE_PLUGIN, ...TEST_PACKS, SURFACE_PLUGIN]
+		? [
+				...configured,
+				SAMPLE_PLUGIN,
+				...TEST_PACKS,
+				SURFACE_PLUGIN,
+				...ROADMAP_PLUGINS,
+			]
 		: [...configured];
 }
 

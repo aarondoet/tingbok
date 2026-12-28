@@ -337,8 +337,24 @@ export class VisualBridge {
 			);
 		} else {
 			this.keepCaret(old, tr);
+			// The text did not take the change, such as one that the agenda lock refuses.
+			if (this.text.toString() === old) return this.notify();
 		}
+		this.tellPlugins(tr);
 		this.notify();
+	}
+
+	/**
+	 * Gives the plugins the metadata that `tr` carried for them. The view is taken from the text with transactions
+	 * of its own, so a plugin that sent `tr` would otherwise never hear of it.
+	 */
+	private tellPlugins(tr: Transaction): void {
+		const told = this.current.tr;
+		for (const plugin of this.current.plugins) {
+			const meta: unknown = tr.getMeta(plugin);
+			if (meta !== undefined) told.setMeta(plugin, meta);
+		}
+		this.current = this.current.apply(told);
 	}
 
 	/**

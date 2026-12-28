@@ -2,7 +2,7 @@
  * The pg-boss implementation of `Jobs` (docs/adr/0025-jobs-with-pg-boss.md). The only module that
  * imports pg-boss; everything else uses the `Jobs` interface.
  */
-import { sql } from "drizzle-orm";
+import { DrizzleQueryError, sql } from "drizzle-orm";
 import { fromDrizzle, PgBoss } from "pg-boss";
 import type { DbConnectionOptions } from "../config.ts";
 import type { Database } from "../db/client.ts";
@@ -102,6 +102,26 @@ export async function createQueues(
 	}
 }
 
+/**
+ * What the log says about a failed job: the error without its data. A failed query names the values it was run
+ * with, which can be personal, so the database's own error stands for it.
+ */
+export function failureOf(error: unknown): {
+	type?: string;
+	message: string;
+	code?: unknown;
+	stack?: string;
+} {
+	const reason = error instanceof DrizzleQueryError ? error.cause : error;
+	if (!(reason instanceof Error)) return { message: String(reason) };
+	return {
+		type: reason.name,
+		message: reason.message,
+		...("code" in reason ? { code: reason.code } : {}),
+		...(reason.stack === undefined ? {} : { stack: reason.stack }),
+	};
+}
+
 /** The listener for the queue's own errors (its background maintenance, its connection). */
 export function queueErrorListener(log: Pick<Logger, "error">) {
 	return (error: Error): void => {
@@ -119,7 +139,7 @@ export function createJobs({
 	/** The app's pool, which reads the live job states for `health()`. */
 	database: Database;
 	definitions: readonly JobDefinition[];
-	log: Pick<Logger, "error">;
+	log: Pick<Logger, "error" | "warn">;
 }): Jobs {
 	let boss: PgBoss | undefined;
 	const deadNames = new Set(
@@ -155,10 +175,25 @@ export function createJobs({
 					queueName(definition.name),
 					workOptions(definition),
 					async ([job]) => {
-						await definition.handler(job!.data as object, {
-							id: job!.id,
-							attempt: job!.retryCount,
-						});
+						const attempt = job!.retryCount;
+						try {
+							await definition.handler(job!.data as object, {
+								id: job!.id,
+								attempt,
+							});
+						} catch (error) {
+							const entry = {
+								err: failureOf(error),
+								job: definition.name,
+								attempt,
+							};
+							if (attempt < definition.retry.limit) {
+								log.warn(entry, "A job failed and runs again");
+							} else {
+								log.error(entry, "A job failed for the last time");
+							}
+							throw error;
+						}
 					},
 				);
 				if (definition.schedule) {

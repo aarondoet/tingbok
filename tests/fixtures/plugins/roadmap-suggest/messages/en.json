@@ -1,0 +1,8 @@
+{
+	"title": "Suggestions",
+	"description": "Suggests a summary of an attached transcript in the editor.",
+	"url": "Address of the service that writes summaries",
+	"ask": "Suggest a summary",
+	"nothing": "There is nothing to suggest.",
+	"suggested": "Suggestion: {$text} Press Tab to take it, or Escape to drop it."
+}

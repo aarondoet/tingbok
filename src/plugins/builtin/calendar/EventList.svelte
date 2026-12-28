@@ -5,7 +5,8 @@
 <script lang="ts">
 	import type { Component } from "svelte";
 	import { P } from "@tingbok/plugin-sdk/ui";
-	import EventRow, { type EventItem } from "./EventRow.svelte";
+	import EventRow from "./EventRow.svelte";
+	import type { EventItem } from "./types.ts";
 	import { m } from "./i18n.gen.js";
 
 	let {

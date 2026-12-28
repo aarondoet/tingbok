@@ -32,6 +32,9 @@ const copiesOf = (title: string) =>
 		.map(({ data }) => data.replaceAll("\r\n ", ""))
 		.filter((data) => data.includes(`SUMMARY:${title}`));
 
+/** An event reaches the calendar server through jobs, each of which may wait for the queue's next look. */
+const SYNCED = { timeout: 30_000 };
+
 test("a member creates a series, moves one date and cancels the later ones", async ({
 	page,
 	gotoHydrated,
@@ -83,7 +86,7 @@ test("a member creates a series, moves one date and cancels the later ones", asy
 	await expect(
 		page.getByText("Repeats: Every week on Monday", { exact: true }),
 	).toBeVisible();
-	await expect.poll(() => copiesOf(title)).toHaveLength(1);
+	await expect.poll(() => copiesOf(title), SYNCED).toHaveLength(1);
 	expect(copiesOf(title)[0]).toContain("RRULE:FREQ=WEEKLY;BYDAY=MO");
 
 	// The second date is an hour later, for once.
@@ -103,7 +106,7 @@ test("a member creates a series, moves one date and cancels the later ones", asy
 	await dialog.getByRole("button", { name: "Save changes" }).click();
 	await expect(page.getByText("The event was changed.")).toBeVisible();
 	await expect
-		.poll(() => copiesOf(title)[0])
+		.poll(() => copiesOf(title)[0], SYNCED)
 		.toMatch(new RegExp(`RECURRENCE-ID[^\r\n]*:${compact(1)}T180000`));
 
 	// From the fourth date on there is no choir any more.
@@ -118,7 +121,7 @@ test("a member creates a series, moves one date and cancels the later ones", asy
 	await expectAccessible();
 	await question.getByRole("button", { name: "Cancel event" }).click();
 	await expect(page.getByText("The event was cancelled.")).toBeVisible();
-	await expect.poll(() => copiesOf(title)[0]).toContain("UNTIL=");
+	await expect.poll(() => copiesOf(title)[0], SYNCED).toContain("UNTIL=");
 	await expect(
 		page.getByText(/Repeats: Every week on Monday, until/),
 	).toBeVisible();

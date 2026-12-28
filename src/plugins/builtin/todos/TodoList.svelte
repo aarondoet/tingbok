@@ -1,7 +1,7 @@
 <!-- A list of todos as every place of the plugin shows it. Another plugin may replace it as a whole. -->
 <script lang="ts">
 	import { Replaceable } from "@tingbok/plugin-sdk/client";
-	import type { TodoDto } from "./server.ts";
+	import type { TodoDto } from "./dto.ts";
 	import TodoItems from "./TodoItems.svelte";
 
 	const {

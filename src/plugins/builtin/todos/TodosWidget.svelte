@@ -5,7 +5,7 @@
 	import { onMount } from "svelte";
 	import { UNRESOLVED } from "./block.ts";
 	import { m } from "./i18n.gen.js";
-	import type { TodoDto } from "./server.ts";
+	import type { TodoDto } from "./dto.ts";
 	import TodoList from "./TodoList.svelte";
 
 	const SHOWN = 5;

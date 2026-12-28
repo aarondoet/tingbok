@@ -1,0 +1,8 @@
+{
+	"title": "Vorschläge",
+	"description": "Schlägt im Editor eine Zusammenfassung eines angehängten Transkripts vor.",
+	"url": "Adresse des Dienstes, der Zusammenfassungen schreibt",
+	"ask": "Zusammenfassung vorschlagen",
+	"nothing": "Es gibt nichts vorzuschlagen.",
+	"suggested": "Vorschlag: {$text} Tab übernimmt ihn, Escape verwirft ihn."
+}

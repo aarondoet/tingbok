@@ -2,24 +2,11 @@
 	One event of a list: its title, its times (or its days) and the calendar it is written to, as text. Consumers
 	that list events with `EventList` may give their own row component instead.
 -->
-<script module lang="ts">
-	/** One event as a list shows it. Times are wall-clock text in the reader's time zone. */
-	export type EventItem = {
-		id: string;
-		title: string;
-		start: string;
-		end?: string;
-		allDay: boolean;
-		calendar?: { name: string; scope: "user" | "shared" };
-		/** Changed in the calendar and overwritten by the app. */
-		flagged?: boolean;
-	};
-</script>
-
 <script lang="ts">
 	import { Badge } from "@tingbok/plugin-sdk/ui";
 	import { Temporal } from "@tingbok/plugin-sdk/time";
 	import { m } from "./i18n.gen.js";
+	import type { EventItem } from "./types.ts";
 
 	let { event }: { event: EventItem } = $props();
 

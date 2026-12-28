@@ -2,7 +2,7 @@ import * as Y from "@y/y";
 import { describe, expect, it } from "vitest";
 import * as v from "valibot";
 import { createSyntaxRegistry } from "#lib/syntax/registry.ts";
-import { TextSelection } from "@tiptap/pm/state";
+import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import { VisualBridge } from "./bridge.ts";
 import { projectDocument } from "./projection.ts";
 
@@ -447,6 +447,47 @@ describe("VisualBridge edge cases", () => {
 		);
 		expect(bridge.source).toBe("## One");
 		expectInSync(bridge);
+	});
+});
+
+describe("what a transaction tells a plugin", () => {
+	const key = new PluginKey<string>("note");
+
+	/** A bridge with a plugin that keeps what the last transaction told it. */
+	function noted(text: string) {
+		const { bridge } = client(text);
+		bridge.setPlugins([
+			new Plugin<string>({
+				key,
+				state: {
+					init: () => "",
+					apply: (tr, note) => (tr.getMeta(key) as string | undefined) ?? note,
+				},
+			}),
+		]);
+		return { bridge, note: () => key.getState(bridge.state) };
+	}
+
+	it("arrives when the transaction changes the text as well", () => {
+		const { bridge, note } = noted("Body");
+		bridge.dispatch(bridge.state.tr.insertText("x", 1).setMeta(key, "typed"));
+		expect(bridge.source).toBe("xBody");
+		expect(note()).toBe("typed");
+	});
+
+	it("arrives when the text gives the block another form", () => {
+		const { bridge, note } = noted("Body");
+		bridge.dispatch(bridge.state.tr.insertText("## ", 1).setMeta(key, "made"));
+		expect(bridge.view.child(0).type.name).toBe("heading");
+		expect(note()).toBe("made");
+	});
+
+	it("does not arrive with a change that is refused", () => {
+		const { bridge, note } = noted("## One");
+		bridge.setAgendaLock({ locked: true, override: false });
+		bridge.dispatch(bridge.state.tr.insertText("x", 1).setMeta(key, "typed"));
+		expect(bridge.source).toBe("## One");
+		expect(note()).toBe("");
 	});
 });
 

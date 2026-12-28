@@ -25,7 +25,7 @@ describe("the gallery's load", () => {
 			"ThemeToggle",
 		]);
 		// The first import transforms every example; under a full run that takes longer than the default.
-	}, 30_000);
+	}, 120_000);
 
 	it("answers 404 in builds without test routes", async () => {
 		vi.stubGlobal("__TEST_ROUTES__", false);

@@ -4,7 +4,7 @@
 	import { Alert, P } from "@tingbok/plugin-sdk/ui";
 	import { untrack } from "svelte";
 	import { m } from "./i18n.gen.js";
-	import type { TodoDto } from "./server.ts";
+	import type { TodoDto } from "./dto.ts";
 	import TodoList from "./TodoList.svelte";
 
 	const actions = usePluginActions("builtin:todos");

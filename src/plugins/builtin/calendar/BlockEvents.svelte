@@ -11,7 +11,7 @@
 	import { capturedLines } from "./captured.ts";
 	import EventForm from "./EventForm.svelte";
 	import EventList from "./EventList.svelte";
-	import type { EventItem } from "./EventRow.svelte";
+	import type { EventItem } from "./types.ts";
 	import { errorText } from "./errors.ts";
 	import { m } from "./i18n.gen.js";
 

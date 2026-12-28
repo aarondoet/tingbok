@@ -5,7 +5,7 @@
 	import { onMount } from "svelte";
 	import CarryOver from "./CarryOver.svelte";
 	import { m } from "./i18n.gen.js";
-	import type { TodoDto } from "./server.ts";
+	import type { TodoDto } from "./dto.ts";
 	import TodoList from "./TodoList.svelte";
 
 	const {

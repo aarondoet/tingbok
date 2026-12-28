@@ -15,7 +15,12 @@ afterAll(async () => {
 	await stopDatabase();
 });
 
-const log = { fatal: vi.fn(), info: vi.fn(), error: vi.fn() };
+const log = {
+	fatal: vi.fn(),
+	info: vi.fn(),
+	error: vi.fn(),
+	warn: vi.fn(),
+};
 
 async function until(check: () => Promise<boolean>, timeout = 20_000) {
 	const deadline = performance.now() + timeout;

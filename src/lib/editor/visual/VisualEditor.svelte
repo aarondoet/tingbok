@@ -59,7 +59,11 @@
 		tagContextAt,
 		tagOptions,
 	} from "./tag-completion.ts";
-	import { RUNTIME_CONTEXT, Slot } from "@tingbok/plugin-sdk/client";
+	import {
+		actionsClientOf,
+		RUNTIME_CONTEXT,
+		Slot,
+	} from "@tingbok/plugin-sdk/client";
 	import type { ClientRuntime } from "#lib/plugin-runtime/client/runtime.ts";
 	import { addEach, loadVisualExtensions, logFailure } from "../extensions.ts";
 	import { writeFrontMatterKey } from "./front-matter-form.ts";
@@ -1311,6 +1315,7 @@
 					locale,
 					timeZone,
 					isReadOnly: () => readOnly,
+					actions: (id) => actionsClientOf(runtime, id),
 					announce,
 					setField: (getPos, key, value) =>
 						writeFrontMatterKey(

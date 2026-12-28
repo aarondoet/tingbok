@@ -49,6 +49,26 @@ describe("Navbar", () => {
 		expect(screen.container.textContent).not.toContain("sparkles");
 	});
 
+	it("shows links to the same page, as two plugins may add them", async () => {
+		const twice = [
+			{ label: "Minutes", href: "/protocols" },
+			{ label: "Archive", href: "/protocols" },
+		];
+		const screen = await render(Navbar, {
+			items: twice,
+			more: { label: "More", items: twice, current: false },
+		});
+		for (const { label } of twice) {
+			await expect
+				.element(screen.getByRole("link", { name: label }))
+				.toBeVisible();
+		}
+		await screen.getByRole("button", { name: "More" }).click();
+		await expect
+			.element(screen.getByRole("menuitem", { name: "Archive" }))
+			.toBeVisible();
+	});
+
 	it("stacks the links when vertical", async () => {
 		const screen = await render(Navbar, { items, vertical: true });
 		expect(screen.container.querySelector("ul")?.className).toContain(

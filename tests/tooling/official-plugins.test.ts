@@ -321,7 +321,11 @@ describe("the installation as an operator does it", () => {
 		expect(specifiers).toContain(
 			"https://official.invalid/tingbok:plugins/sample@v0.0.0",
 		);
-		expect(specifiers).toHaveLength(testedPlugins(REPO).length);
+		// The last one is no official plugin, but builds on one, as a plugin of somebody else would.
+		expect(specifiers).toHaveLength(testedPlugins(REPO).length + 1);
+		expect(specifiers.at(-1)).toBe(
+			"https://official.invalid/tingbok:plugins/roadmap-poll@v0.1.0",
+		);
 		const tags = execFileSync("git", ["tag"], { cwd: dir, encoding: "utf8" });
 		expect(tags.split("\n")).toContain("plugins/sample/v0.0.0");
 		expect(tags.split("\n")).toContain("v999.0.0");

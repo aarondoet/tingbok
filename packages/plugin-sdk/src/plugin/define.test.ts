@@ -98,3 +98,29 @@ describe("ctx.env", () => {
 		});
 	});
 });
+
+describe("ctx.settings", () => {
+	it("is typed by the schemas of the manifest, with their defaults", () => {
+		defineServer({
+			manifest: {
+				settings: {
+					global: v.object({
+						url: v.optional(v.string()),
+						limit: v.optional(v.number(), 5),
+					}),
+				},
+			},
+			actions: {},
+			setup: ({ settings }) => {
+				expectTypeOf(settings.global.get).returns.resolves.toEqualTypeOf<{
+					url?: string | undefined;
+					limit: number;
+				}>();
+				// Nothing is known about a scope the manifest does not declare.
+				expectTypeOf(settings.type("t-1").get).returns.resolves.toEqualTypeOf<
+					Record<string, unknown>
+				>();
+			},
+		});
+	});
+});

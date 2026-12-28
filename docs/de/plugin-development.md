@@ -235,25 +235,41 @@ ctx.hooks.before("protocol.create", (_payload, context) => {
 | `protocol.create` | before, after | das Anlegen eines Protokolls | `typeId`, `date`; eine `before`-Änderung darf `date` ändern (ein Datum, keine Uhrzeit). Das `after`-Ereignis ergänzt `protocolId` |
 | `protocol.update-meta` | after | den Indexer, wenn sich der Termin in den Angaben geändert hat (`date` fehlt, wenn er entfernt wurde) | `protocolId`, `typeId`, `date?`. Einen `before`-Schritt gibt es nicht: Der Text ist schon gespeichert |
 | `protocol.status-change` | after | jeden Statuswechsel eines Protokolls (Start, Kompilieren beim ersten Entwurf, Wiederöffnen, Veröffentlichen, eine gescheiterte Veröffentlichung und ihre Rücknahme) | `protocolId`, `from`, `to`. Das Ereignis heißt `core:protocol.status-change`; auch Webhooks bekommen es |
+| `protocol.before-compile` | before | jedes Kompilieren eines Protokolls, auch das beim Veröffentlichen, vor dessen Transaktion | `protocolId`, `typeId`. Der Ort für Änderungen, die das Kompilieren lesen soll. Er läuft bei jedem Kompilieren wieder; mach ihn also wiederholbar |
+| `protocol.compiled` | after | ein abgeschlossenes Kompilieren: Die IDs stehen im Text | `protocolId`, `typeId` |
 | `protocol.before-publish` | before | den ersten Schritt des Veröffentlichens, vor dem Kompilieren | `protocolId`, `typeId`. Hier gehören Änderungen des Systems hin, die in den eingefrorenen Text sollen (das Kalender-Plugin hält hier seine Termine fest); ein Veto beendet das Veröffentlichen. Ein Handler, der den Text ändert, geht dafür über den Schreibweg der Zusammenarbeit |
 | `protocol.publish` | before, after | das Veröffentlichen: `before` nach der Prüfung des Textes und bevor der Status zu `publishing` wechselt (ein Veto beendet es, das Protokoll bleibt ein Entwurf); `after` im Commit der Veröffentlichung | `protocolId`, `typeId`. Die Plugins für Aufgaben und Anträge nehmen in ihren `after`-Handlern die Entwurfskennzeichnung weg |
 | `protocol.unpublish` | before, after | die Rücknahme einer Veröffentlichung | `protocolId`, `typeId`. Handler kennzeichnen die Einträge des Protokolls wieder als Entwürfe |
 | `export.publish.extra` | before | das Veröffentlichen, wenn die PDFs entstehen | `protocolId`, `typeId`, `extras`: Füge Einträge `{ kind, filename, html }` hinzu; jede Seite wird unter der Content Security Policy des Exports gedruckt (kein Skript, kein Netz) und im Commit der Veröffentlichung als öffentlicher Export der angegebenen `kind` gespeichert |
 | `export.pdf.section` | collect | jeder PDF-Export eines Protokolls | `protocolId`, `typeId`, `version` (`public` oder `internal`), `locale`; antworte mit einer Liste von `{ id, title?, html }`. Vorlagen drucken die Abschnitte als `sections`, die eingebaute nach der Tagesordnung. Die Seite führt kein Skript aus und lädt nichts aus dem Netz. Maskiere, was von Nutzenden kommt, und zeige interne Teile nur, wenn `version` gleich `internal` ist |
+| `export.pdf.context` | before | jeder PDF-Export eines Protokolls | `protocolId`, `typeId`, `version`, `variables`: Gib `{ variables: { ...payload.variables, name: value } }` zurück, um Vorlagen eine Variable aus einfachen Daten zu geben. Die der App lassen sich nicht ersetzen |
+| `export.pdf.block` | wrap | jeder Block eines Plugin-Typs in einem PDF | `protocolId`, `typeId`, `block` (sein `lang`), `attributes`, `body`, `version`; gib das HTML des Blocks zurück oder rufe `next()` für das der App auf. Für das HTML gelten die Regeln von `export.pdf.section` |
 | `protocol.delete` | before, after | das Löschen eines Protokolls | `protocolId`, `typeId` |
 | `document.before-store` | before | jede Änderung, die eine Person an den Editor schickt (nicht die eigenen Änderungen des Servers, etwa die Nummern des Indexers) | `protocolId`, `typeId`, `text` (der Text, der daraus entstünde). Ein geänderter `text` wird als weitere Änderung des Servers gespeichert; `HookAbort` lehnt die Änderung ab, sie bleibt dann im Editor ungespeichert |
 | `document.indexed` | after | das Ende eines Indexlaufs | `protocolId`, `typeId`, `upToId` |
+| `document.draft-saved` | after | Änderungen von Personen an einem Entwurf, sobald sie im Index sind. Änderungen von Plugins lösen es nicht aus; ein Handler, der ändert, startet sich also nicht selbst wieder | `protocolId`, `typeId` |
+| `agenda.lock` | before | eine Regel, die gleich die Tagesordnung sperrt; `HookAbort` lässt sie offen | `protocolId`, `typeId` |
+| `rule.fire` | before, after | eine fällige Regel einer Sitzungsart. `HookAbort` lässt ihre Aktion endgültig aus, und der Verlauf der Regel zeigt deine Meldung | `protocolId`, `typeId`, `ruleId` |
 | `type.save` | before, after | das Speichern der Einstellungen einer Sitzungsart (`before` läuft bei einer Änderung; beim Anlegen gibt es nur das `after`-Ereignis) | `typeId` |
 | `type.access-changed` | after | eine Änderung der Zugriffslisten einer Sitzungsart (nicht, wenn dieselben Gruppen erneut gespeichert werden) | `typeId`. `ctx.types.readers(typeId)` antwortet mit den neuen Lesenden |
 | `attachment.upload` | before, after | das Hochladen eines Anhangs | `protocolId`, `typeId`, `name`; eine `before`-Änderung darf die Datei umbenennen. Das `after`-Ereignis ergänzt `attachmentId` |
 | `attachment.delete` | after | das Entfernen eines Anhangs | `protocolId`, `attachmentId` |
+| `mention.resolve` | collect | eine Erwähnung wie `@anna`, die die App verstehen muss | `name`, `protocolId`, `typeId`, `field?` (das Feld, in dem sie steht, etwa `assignees`); antworte mit einem Anspruch `{ tier, kind, id, label, pluginId }` oder nichts. Der beste `tier` gewinnt: `field`, `protocol`, `registry`, `directory` |
+| `mention.suggest` | collect | die Eingabe von `@` in den Editoren | `query`, `protocolId`, `typeId`, `field?`; antworte mit einer Liste solcher Ansprüche |
+| `webhook.dispatch` | before | jede Zustellung an einen Webhook; `HookAbort` verwirft sie, und ihr Protokoll sagt das | `event`, `webhookId` |
 | `settings.changed` | after | eine Änderung der Einstellungen eines Plugins in einem Geltungsbereich, in der Transaktion, die sie speichert; das Ereignis heißt `core:settings.changed` | `pluginId`, `scope` (`global`, `user` oder `meetingType`), `scopeId?`, `changed` (die Namen der Schlüssel, nie ihre Werte). Ein Plugin bekommt es für seine eigenen Einstellungen und die der Plugins, die es als Abhängigkeit erklärt |
 | `protocol.badges` | collect | die Protokollseite (für die angemeldete Person) und die öffentliche Seite (für den anonymen Akteur, weil sie für alle gleich ist), bei jedem Aufruf | `protocolId`, `typeId`, `actor`; antworte mit einer Liste von `{ label, tone, protocolId? }`: `label` trägt die ganze Bedeutung in der Sprache der lesenden Person, `tone` (`neutral`, `success`, `warning`) unterstützt sie nur. Der Kern zeigt die Abzeichen auf dem Server unter dem Titel. Zu `protocolId` setzt der Kern einen Link mit der öffentlichen Bezeichnung dieses Protokolls, nur wenn die lesende Person es dort lesen darf. Ein Abzeichen ist öffentliche Metadaten, nie interner Text; halte den Handler schnell |
 | `auth.login` | before, after | eine Anmeldung: `before` vor der Sitzung (`HookAbort` lehnt sie ab, und die Anmeldeseite zeigt deine Meldung), `after`, sobald es sie gibt | `userId` |
+| `user.created` | after | die erste Anmeldung eines Kontos | `userId`, `username?`, `name`, `email`, `locale` |
+| `user.updated` | after | eine Anmeldung mit geänderten Angaben | `userId`, `changed` (`name`, `email`, `locale` oder `username`) |
+| `user.deleted` | after | das Löschen eines Kontos. Lösche, was du darüber speicherst | `userId` |
+| `group.changed` | after | eine Änderung der SSO-Gruppen eines Kontos | `userId`, `groups`, `added`, `removed` |
 | `plugin.enable` | before, after | das Aktivieren eines Plugins; `HookAbort` lehnt es ab | `pluginId` |
 | `plugin.disable` | before, after | das Deaktivieren eines Plugins. Nach einer Ablehnung sieht die Administration deine Meldung und kann das Plugin trotzdem deaktivieren. Zu sich selbst wird ein Plugin nicht gefragt | `pluginId` |
 | `time.timezone` | resolve | `getTimezone()` | `protocolId?`, `typeId?`, `userId?`; gib eine IANA-Zeitzone zurück oder nichts, um die Frage dem nächsten Handler und der Zeitzone der Instanz zu überlassen |
 | `seo.head` | wrap | den Kopf einer öffentlichen Seite sowie der Start- und der Anmeldeseite der App | `page` (`protocol`, `plugin-page` oder `app-page`), `locale`; rufe `next()` auf und gib dessen Kopf mit deinen Änderungen zurück, etwa mit `links` zu einem Feed (`rel: "alternate"`, ein Medientyp, eine absolute Adresse und ein Titel). Der Kern prüft das Ergebnis und nimmt seinen eigenen Kopf, wenn es ungültig ist. Ob eine Seite indexiert wird, gehört nicht dazu |
+| `seo.indexing` | resolve | die Entscheidung, ob Suchmaschinen eine öffentliche Seite aufnehmen dürfen | `page`, `core` (die Entscheidung der Einstellungen); gib `index` oder `noindex` zurück, oder nichts, um sie zu lassen |
+| `seo.robots-txt` | wrap | `robots.txt` | `groups` (`userAgents`, `allow`, `disallow`), `sitemaps`; rufe `next()` auf und gib dessen Antwort mit deinen Änderungen zurück. Was die App erlaubt und die Sitemap bleiben |
 | `seo.indexing-changed` | after | eine Änderung der Einstellungen für Suchmaschinen: eines Protokolls, einer Sitzungsart oder der Website | `scope` (`protocol`, `type` oder `settings`), `id?` |
 
 **Ein Fehler sperrt niemanden aus.** Bei `auth.login` und `plugin.disable` lehnt nur ein `HookAbort` ab. Ein `before`-Handler, der dort anders scheitert oder zu lange braucht, wird protokolliert und übersprungen.
@@ -422,6 +438,7 @@ Solange dein Plugin ausgeschaltet ist, warten Regeln mit einem seiner Auslöser 
 - `ctx.protocols.readAgenda(protocolId)` listet die Tagesordnungspunkte mit ihren öffentlich unbedenklichen Titeln, und `ctx.protocols.appendToItem({ protocolId, anchor, markdown })` fügt an einen davon Markdown als strukturierte Änderung an.
 - `ctx.time.getTimezone({ protocolId, typeId, userId })` gibt die Zeitzone eines Protokolls, einer Sitzungsart oder eines Benutzers zurück. Jede ID ist optional; gib alle an, die du kennst, denn der Hook `time.timezone` eines anderen Plugins entscheidet danach. Antwortet kein Hook, ist es die Zeitzone der Instanz.
 - `ctx.languages()` nennt die Sprachen der Instanz, auch die aus Sprach-Plugins.
+- **Texte außerhalb einer Anfrage brauchen eine Sprache.** In einer Aktion, einer Route oder einer Seite erscheint eine Nachricht in der Sprache dessen, der gefragt hat. Ein Job, ein Event-Handler oder ein Hook hat vielleicht niemanden, den er fragen kann, und `m.done()` wirft dort einen Fehler. Gib die Sprache deshalb an: `m.done({}, { locale })`. Nimm sie aus dem, was du über den Leser weißt, oder biete eine Einstellung an, wenn der Text an eine Gruppe geht, etwa als Nachricht in einen Chat.
 - `ProtocolSummary.draftedAt` ist der Zeitpunkt, zu dem ein Protokoll erstmals ein Entwurf wurde.
 - `ctx.protocols.find({ publicOnly: true, order: "published", limit })` listet die Protokolle mit öffentlicher Seite nach ihrer letzten Veröffentlichung, das neueste zuerst. Rufe es für eine öffentliche Liste in `ctx.asAnonymous` auf: Dann fehlt, was ein `permission.check`-Hook Besuchern verweigert.
 - `ctx.seo.indexing(page)` ist die Entscheidung, ob Suchmaschinen eine Seite aufnehmen dürfen, nach allen Einstellungen und Hooks. Lass in einer öffentlichen Liste weg, was nicht aufgenommen werden darf. `ctx.seo.site()` gibt den Namen der Website.
@@ -437,6 +454,31 @@ Solange dein Plugin ausgeschaltet ist, warten Regeln mit einem seiner Auslöser 
 - `builtin:search` sucht für denjenigen, für den dein Code handelt (`query`), mit den Arten, Sitzungsarten, Daten und Facetten, die du nennst. Die Suchen eines Benutzers zählen zu seinen Suchen pro Minute. Eigenes nimmst du auf Systemebene in den Index auf, in Hooks, Ereignissen und Jobs: `registerSourceKind`, dann `upsertEntry` und `removeEntry`, und ein voller Abgleich (`beginSync`, `endSync`) in `ctx.hooks.after("builtin:search/rebuild", …)`. Einen Eintrag finden diejenigen, die `access` und `audience` nennen; übergib den öffentlichen und den internen Text deshalb als zwei Einträge. `ResultRow` zeichnet ein Ergebnis: `ui.override("builtin:search/ResultRow", …)` zeichnet deine eigene Art und zeigt für alle anderen das Original. `registerExtractor` liest den Text von Anhängen, siehe unten.
 - `builtin:calendar` schreibt die Termine deines Plugins in die Kalender derjenigen, für die sie sind (`upsertEvent`, `removeEvent`), unter einer Art, die du mit `registerSourceKind` meldest, und legt Termine in einem Kalender an (`createEvent`), für denjenigen, für den dein Code handelt. `recurrence` macht aus einem Termin eine Serie; `changeEvent` und `cancelEvent` ändern, was `createEvent` angelegt hat, bei einer Serie auch einen Termin oder einen mit allen folgenden (`listDates` nennt sie). Termine können Erinnerungen (`reminders`) und Teilnehmende (`attendees`) haben: Personen oder Mailadressen, die eine Einladung per Mail bekommen und über deren Links antworten. `attendeesOf` nennt die Antworten, und `builtin:calendar/attendee.replied` meldet jede. Ein Handler von `builtin:calendar/event.before-write` sieht jeden Termin und jede neue Fassung, bevor sie geschrieben wird, und ändert sie oder lehnt sie ab. `registerProvider` ergänzt einen Kalenderdienst, siehe unten.
 - Offizielle Plugins, die getrennt installiert werden, beschreiben in ihren eigenen Anleitungen, was sie anderen Plugins anbieten.
+
+### Typen anderer Plugins und deines eigenen
+
+`ctx.plugins.get`, `usePlugin`, `ctx.hooks`, Slots und `usePluginActions` kennen die Typen eines Plugins, sobald seine Deklarationen zu deiner Typprüfung gehören. Importiere sie nur für ihre Typen:
+
+```ts
+import type {} from "@tingbok/plugin-sdk/builtin/todos";
+
+const todos = ctx.plugins.get("builtin:todos"); // typisiert, oder undefined, solange das Plugin aus ist
+```
+
+- **Eingebaute Plugins:** Das SDK hat für jedes einen Einstieg, `@tingbok/plugin-sdk/builtin/<name>`, mit allem, was dessen `types.ts` deklariert. Sie passen zu dem Release, aus dem das SDK stammt.
+- **Plugins, die getrennt installiert werden,** bringen keine Typen mit; `ctx.plugins.get` antwortet dann mit `unknown`. Schreibe den Teil, den du nutzt, nach der Anleitung des Plugins als eigenes Interface auf und nenne es dort, wo du die Exporte holst: `ctx.plugins.get("acme:budget") as Budget | undefined`.
+- **Dein eigenes Plugin:** Deklariere deine Aktionen, damit `usePluginActions` sie kennt, und was andere von dir nutzen (`PluginExports`, `PluginClientExports`, `PluginEvents`, `PluginHookPoints`, `PluginSlots`, `PluginComponents`, `PluginLiveTopics`):
+
+```ts
+// types.ts, von client.ts mit `import type {} from "./types.ts";` importiert
+import type { declared } from "./actions.ts";
+
+declare module "@tingbok/plugin-sdk" {
+	interface PluginActions {
+		"acme:budget": typeof declared;
+	}
+}
+```
 
 ### Etwas bei einem anderen Plugin registrieren
 
@@ -927,10 +969,10 @@ export default setup;
 ```
 
 - **Importiere die Bibliotheken aus `@tingbok/plugin-sdk/editor`** (`pmState`, `pmView`, `cmState`, `cmView` und weitere) und nur in diesen Modulen. ProseMirror und CodeMirror vergleichen Klassen; eine zweite Kopie funktioniert deshalb nicht. In einem eigenen Repository installiert das Plugin sie als Entwicklungsabhängigkeiten für seine Typen und Tests: `@tiptap/pm` und `@codemirror/autocomplete`, `commands`, `language`, `lint`, `state` und `view`, denn dieser Einstieg braucht alle. Der Build der App verwendet immer die Kopien der App vom SDK und seinen Peer-Abhängigkeiten, nie die des Plugins.
-- **Die Funktion bekommt** `protocolId`, `locale`, `timeZone`, `isReadOnly()` (frage jedes Mal, es ändert sich), `announce(message)` für Screenreader und im visuellen Editor `setField(getPos, key, value)`, das ein Feld des Blocks schreibt, den eine Knotenansicht zeigt.
+- **Die Funktion bekommt** `protocolId`, `locale`, `timeZone`, `isReadOnly()` (frage jedes Mal, es ändert sich), `announce(message)` für Screenreader, `actions(id)` für die Aktionen deines Plugins (wie `usePluginActions` sie einer Komponente gibt) und im visuellen Editor `setField(getPos, key, value)`, das ein Feld des Blocks schreibt, den eine Knotenansicht zeigt.
 - **Der visuelle Teil liefert** `plugins` (ProseMirror-Plugins: Tasten, Dekorationen, eigener Zustand) und `nodeViews` (deine eigene Ansicht eines Blocktyps, nach seinem `lang`, anstelle des erzeugten Formulars).
 - **Der Quelltextteil liefert** eine CodeMirror-Erweiterung. Sie kommt nach denen der App; umgib sie mit `cmState.Prec`, wenn sie zuerst kommen muss.
-- **Der Markdown-Text ist das Dokument.** Eine Erweiterung kann keine Knoten- oder Auszeichnungstypen hinzufügen, und ein ProseMirror-Plugin mit `appendTransaction` oder `filterTransaction` wird abgelehnt. Um den Text zu ändern, sende eine Transaktion über die Ansicht; sie wird wie eine Eingabe in den Text geschrieben, und das Rückgängigmachen der App nimmt sie zurück.
+- **Der Markdown-Text ist das Dokument.** Eine Erweiterung kann keine Knoten- oder Auszeichnungstypen hinzufügen, und ein ProseMirror-Plugin mit `appendTransaction` oder `filterTransaction` wird abgelehnt. Um den Text zu ändern, sende eine Transaktion über die Ansicht; sie wird wie eine Eingabe in den Text geschrieben, und das Rückgängigmachen der App nimmt sie zurück. Danach wird die Ansicht neu aus dem Text gezeichnet; `apply` deines Plugins sieht also zuerst die Änderung und danach die Metadaten, die du für dein Plugin gesetzt hast. Eine abgelehnte Änderung, etwa bei gesperrter Tagesordnung, kommt ohne Metadaten an.
 - **Eine Erweiterung, die sich nicht laden oder einfügen lässt, wird weggelassen**, mit einem Fehler in der Konsole des Browsers, und der Editor funktioniert ohne sie. Ein Plugin, das erst später scheitert, während jemand schreibt, wird nicht abgefangen; teste es also.
 
 `ctx.ui.editor.fieldWidget(lang, field, component)` ersetzt das Bedienelement eines Felds in dem Formular, das der visuelle Editor für einen Blocktyp zeigt, deinen oder den eines anderen Plugins. Die Komponente bekommt `FieldWidgetProps`: Gib deinem Eingabefeld die `id`, damit die Beschriftung des Formulars zu ihm gehört, zeige `value` und rufe `onchange` mit dem neuen Wert auf (`undefined` entfernt das Feld). Der Wert kommt aus dem Text und kann deshalb jeden Typ haben. Scheitert die Komponente, zeigt das Formular sein eigenes Bedienelement.
@@ -1002,9 +1044,76 @@ for (const check of datasetChecks({
 
 Sie prüfen das Blättern ohne Wiederholungen, die Filter nach Alter und Eigentümer, den Export gegen das Schema, dass Probeläufe nichts ändern und dasselbe melden wie der echte Lauf, die Wirkung des Bereinigens und ein zweites Bereinigen, und dass ein Export unverändert wieder importiert wird.
 
+## Alles, was der Kontext bietet
+
+Eine Übersicht zum Nachschlagen; genau beschreiben die Deklarationen im SDK jeden Aufruf. Was von Rechten abhängt, antwortet für den, [für den dein Code handelt](#mit-wessen-rechten-dein-code-läuft); ihn meint unten „dieser“.
+
+**Auf dem Server**, in `setup(ctx)` von `defineServer`:
+
+| Teil | Wofür |
+| --- | --- |
+| `ctx.id`, `ctx.version` | ID und Version deines Plugins |
+| `ctx.config` | Angaben zur Instanz, etwa `baseUrl` |
+| `ctx.env` | deine [Umgebungsvariablen](#umgebungsvariablen), wie ihre Schemas sie lesen |
+| `ctx.logger` | das Protokoll der App nach Stufe (`info`, `warn`, `error` und weitere); schreibe nie Geheimnisse oder persönliche Daten hinein |
+| `ctx.actor`, `ctx.asSystem`, `ctx.asUser`, `ctx.asAnonymous` | [mit wessen Rechten dein Code läuft](#mit-wessen-rechten-dein-code-läuft) |
+| `ctx.permissions.allows` | ob dieser eine Berechtigung hat; mit `resource: { protocolId }` oder `{ typeId }` für ein Protokoll oder eine Sitzungsart, was Berechtigungen wie `core:protocol.create` brauchen |
+| `ctx.access.canRead`, `ctx.access.canReadInternal`, `ctx.access.canEdit` | was dieser mit einem Protokoll darf |
+| `ctx.db` | deine eigenen Tabellen, mit Drizzle; die des Kerns sind nicht erreichbar |
+| `ctx.settings.global`, `ctx.settings.user`, `ctx.settings.type` | deine Einstellungen für die Instanz, einen Benutzer und eine Sitzungsart, jeweils mit `get()` und `set(patch)` |
+| `ctx.actions.define` | eine Aktion, die deine Komponenten aufrufen, in `actions.ts` mit ihren Schemas deklariert |
+| `ctx.routes.add` | eine [HTTP-Route](#http-routen) |
+| `ctx.jobs.define`, `ctx.jobs.enqueue`, `ctx.jobs.cancel` | Arbeit im Hintergrund, auf irgendeiner Instanz. Mit einem `key` wartet ein Job nur einmal, `startAfter` verschiebt ihn, und ein fehlgeschlagener läuft noch einmal; er muss also wiederholbar sein. Jeder Fehlschlag steht mit dem Namen des Jobs im Log der Instanz |
+| `ctx.hooks.before`, `ctx.hooks.after`, `ctx.hooks.wrap`, `ctx.hooks.resolve`, `ctx.hooks.collect` | Handler für die [Hook-Punkte](#hook-punkte-des-kerns) der App und anderer Plugins |
+| `ctx.hooks.defineHook`, `ctx.hooks.run` | einen eigenen Hook-Punkt festlegen und seine Handler ausführen |
+| `ctx.events.define` | ein eigenes Ereignis; `emit(tx, payload)` auf dem Ergebnis sendet es, sobald die Transaktion abgeschlossen ist, auch an Webhooks |
+| `ctx.audit.write` | ein Eintrag im Audit-Protokoll, in deiner Transaktion |
+| `ctx.cache.cached`, `ctx.cache.invalidate` | [ein Zwischenspeicher](#zwischenspeichern), den alle Instanzen gemeinsam leeren |
+| `ctx.rateLimit.consume` | zählt eine Anfrage unter einem Schlüssel über alle Instanzen und sagt, ob sie im Rahmen liegt |
+| `ctx.storage.put`, `ctx.storage.get`, `ctx.storage.read`, `ctx.storage.list`, `ctx.storage.delete` | [eigene Dateien](#dateien) |
+| `ctx.attachments.list`, `ctx.attachments.read`, `ctx.attachments.add`, `ctx.attachments.remove` | die [Dateien von Protokollen](#dateien) |
+| `ctx.secrets.seal`, `ctx.secrets.open` | verschlüsseln einen Wert vor dem Speichern, etwa ein Passwort, und entschlüsseln ihn. `scope` nennt den Ort, zu dem er gehört |
+| `ctx.http.fetch` | Anfragen an andere Server: nur `https:` und öffentliche Adressen, sofern keine deiner Umgebungsvariablen mehr erlaubt |
+| `ctx.plugins.get`, `ctx.plugins.version`, `ctx.plugins.satisfies`, `ctx.plugins.extend` | [andere Plugins](#protokolle-zugriff-und-andere-plugins): ihre Exporte, ihre Version und die Anmeldung bei ihnen |
+| `ctx.users.get`, `ctx.users.list`, `ctx.users.search`, `ctx.users.withGroups` | die Konten: eines, alle seitenweise, nach einem Teil des Namens und die aus SSO-Gruppen |
+| `ctx.auth.localeOf` | die Sprache, die ein Benutzer gespeichert hat |
+| `ctx.types.readable`, `ctx.types.readers` | die Sitzungsarten, die dieser lesen darf, und auf Systemebene, wer eine lesen darf |
+| `ctx.protocols.get`, `ctx.protocols.getType` | ein Protokoll ohne seinen Text und eine Sitzungsart |
+| `ctx.protocols.find`, `ctx.protocols.listIds` | Protokolle nach Sitzungsart, Status und Datum, und die IDs aller, jeweils seitenweise |
+| `ctx.protocols.readText`, `ctx.protocols.readTree`, `ctx.protocols.readAgenda` | der Markdown-Text, der eingelesene Text mit dem `access` jedes Teils und die Tagesordnungspunkte. Die ersten beiden nehmen `version: "public"` oder `"internal"` |
+| `ctx.protocols.edit`, `ctx.protocols.editFrontMatter`, `ctx.protocols.editBlocks`, `ctx.protocols.appendToItem`, `ctx.protocols.create`, `ctx.protocols.changeStatus`, `ctx.protocols.publish`, `ctx.protocols.unpublish`, `ctx.protocols.deletePlanned` | [Protokolle ändern](#protokolle-ändern) |
+| `ctx.protocols.exportPdf`, `ctx.protocols.readStoredExport` | das PDF eines Protokolls oder eines Blocks und eine Datei, die du beim Veröffentlichen hinzugefügt hast |
+| `ctx.text.toPlainText` | Markdown ohne seine Syntax, so wie die Suche es liest |
+| `ctx.identity.assign` | gibt deinen Blöcken beim Kompilieren eines Protokolls ihre Nummern |
+| `ctx.views.define` | die Daten [deiner Blöcke für Lesende](#deine-blöcke-lesenden-zeigen) |
+| `ctx.live.define`, `ctx.live.notify` | [offene Seiten aktualisieren](#offene-seiten-aktualisieren) |
+| `ctx.rules.fire` | startet die [Regeln](#regeln-von-sitzungsarten), die auf einen deiner Auslöser warten |
+| `ctx.datasets.register`, and with `datasetAccess` `ctx.datasets.all`, `ctx.datasets.list`, `ctx.datasets.export`, `ctx.datasets.titles`, `ctx.datasets.disclose`, `ctx.datasets.purge` | [Datenbestände](#datenbestände): deine und die aller Plugins |
+| `ctx.availability.define` | Antworten für das `when` eines [Navigationseintrags](#verfügbarkeit-in-der-navigation) |
+| `ctx.time.getTimezone`, `ctx.languages` | die Zeitzone eines Protokolls, einer Sitzungsart oder eines Benutzers und die Sprachen der Instanz |
+| `ctx.seo.site`, `ctx.seo.indexing`, `ctx.seo.registerSitemapSource` | der Name der Website, ob Suchmaschinen eine Seite aufnehmen dürfen, und deine öffentlichen Seiten für die Sitemap |
+
+**Im Browser**, in der Funktion von `defineClient`:
+
+| Teil | Wofür |
+| --- | --- |
+| `ctx.id`, `ctx.version`, `ctx.plugins.get`, `ctx.plugins.version`, `ctx.plugins.satisfies` | wie auf dem Server; die Exporte sind die aus der `client.ts` des anderen Plugins |
+| `ctx.ui.route` | eine Seite unter `/x/<ns>/<name>/…` oder mit `public: true` eine unter `/p/x/…` für alle |
+| `ctx.ui.navItem` | ein Link in der Navigation, mit Symbol und Bedingung. `href` ist ein Pfad der App, deine eigene Seite also `/x/<ns>/<name>` |
+| `ctx.ui.slot`, `ctx.ui.override` | in die [Slots](#slots) von Seiten einfügen und [Teile ersetzen](#teile-der-app-ersetzen) |
+| `ctx.ui.render` | zeigt deine Blöcke in der Vorschau und mit `view` auch [Lesenden](#deine-blöcke-lesenden-zeigen) |
+| `ctx.ui.editor.extension`, `ctx.ui.editor.fieldWidget` | [die Editoren erweitern](#die-editoren-erweitern) und ein Feld im Formular eines Blocks selbst darstellen |
+| `ctx.ui.settingsPanel`, `ctx.ui.settingWidget` | ein Abschnitt auf der Einstellungsseite der Benutzer oder Admins und ein Bedienelement für die [Einstellungsformulare](#einstellungsformulare) |
+| `ctx.ui.dashboardWidget` | ein Kasten auf der Startseite |
+| `ctx.availability` | die Antwort einer Bedingung deines Servers, für `when` |
+
+Komponenten nehmen statt des Kontexts die Helfer aus `@tingbok/plugin-sdk/client`: `usePlugin`, `usePluginAccess` und `usePluginVersion` für andere Plugins, `usePluginActions` für die Aktionen des Servers, `useLive` für Änderungen sowie `Slot` und `Replaceable` für Seiten, die andere ergänzen können.
+
+**Seiten werden zuerst auf dem Server dargestellt**, wo sich keine Aktion aufrufen lässt: Ein Aufruf dort endet in einer Fehlerseite. Lade in `onMount`, was eine Seite zeigt; auch Handler und `$effect` laufen nur im Browser. Für ein Formular, das ohne JavaScript funktioniert, nenne unter `pages` in `defineServer` eine Aktion: Der Server führt sie mit den Parametern der URL aus und übergibt der Seite die Antwort als `data`.
+
 ## Signaturen
 
-Das SDK nimmt ein Optionenobjekt statt drei oder mehr einzelner Argumente; so lässt sich später ein Parameter ergänzen, ohne dass ein Aufruf bricht. Ein Aufruf nennt, was er übergibt, zum Beispiel `ctx.protocols.editFrontMatter({ protocolId, key, change })` und `ctx.permissions.allows({ permission, groups })`. Zwei einzelne Argumente gibt es nur, wenn beide nötig und verschiedener Art sind, etwa ein Name und Nutzdaten.
+Das SDK nimmt ein Optionenobjekt statt drei oder mehr einzelner Argumente; so lässt sich später ein Parameter ergänzen, ohne dass ein Aufruf bricht. Ein Aufruf nennt, was er übergibt, zum Beispiel `ctx.protocols.editFrontMatter({ protocolId, key, change })` und `ctx.permissions.allows({ permission, resource })`. Zwei einzelne Argumente gibt es nur, wenn beide nötig und verschiedener Art sind, etwa ein Name und Nutzdaten.
 
 ## Einstellungsformulare
 
@@ -1179,4 +1288,6 @@ In `tests/fixtures/plugins/` des Hosts liegen Beispiel-Plugins, die seine Tests 
 - `example-hello`: eine Aktion mit Berechtigung, eine Route, eine Einstellung, eine Seite und ein Bestätigungsdialog;
 - `example-lib-v1` und `example-lib-v2`: ein Plugin in zwei Versionen mit verschiedenen Exporten;
 - `example-consumer`: liest ein anderes Plugin über dessen Exporte, mit einer optionalen Abhängigkeit;
-- `example-lang-fr` und `example-ja-only`: Übersetzungen der Texte eines anderen Plugins und ein Plugin mit nur einer Sprache.
+- `example-lang-fr` und `example-ja-only`: Übersetzungen der Texte eines anderen Plugins und ein Plugin mit nur einer Sprache;
+- `example-surface`: jeder Erweiterungspunkt einmal, so klein wie möglich;
+- `roadmap-import`, `roadmap-chat`, `roadmap-poll` und `roadmap-suggest`: kleine Fassungen ganzer Plugins, nur mit dem Paket des SDK geschrieben: ein Import von Dateien, ein signierter Webhook, eine Abstimmung auf Grundlage eines anderen Plugins und Vorschläge im Editor.

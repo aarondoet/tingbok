@@ -53,7 +53,7 @@ type StartOptions = {
 	/** The jobs of the plugins that run on this instance, added to the core's. */
 	pluginJobs?: readonly JobDefinition[];
 	exit?: (code: number) => never;
-	log?: Pick<Logger, "fatal" | "info" | "error">;
+	log?: Pick<Logger, "fatal" | "info" | "error" | "warn">;
 };
 
 /**

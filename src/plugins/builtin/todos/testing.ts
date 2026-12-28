@@ -1,5 +1,6 @@
 /* What the component tests of this plugin share: todos, places and changes as the server answers them. */
-import type { ChangeDto, PlaceDto, TodoDto } from "./server.ts";
+import type { TodoDto } from "./dto.ts";
+import type { ChangeDto, PlaceDto } from "./server.ts";
 
 export const todoDto = (over: Partial<TodoDto> = {}): TodoDto => ({
 	id: "T-1",

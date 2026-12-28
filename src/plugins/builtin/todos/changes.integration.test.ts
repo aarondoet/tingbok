@@ -32,7 +32,8 @@ import peopleManifest from "../people/manifest.ts";
 import peopleServer from "../people/server.ts";
 import manifest from "./manifest.ts";
 import { todoChange } from "./schema.ts";
-import server, { type ChangeDto, type TodoDto } from "./server.ts";
+import type { TodoDto } from "./dto.ts";
+import server, { type ChangeDto } from "./server.ts";
 import { changeTodo, forgetChanges, load } from "./service.ts";
 import type { TodosExports } from "./types.ts";
 

@@ -1,6 +1,7 @@
 import { getTableConfig } from "drizzle-orm/pg-core";
 import { describe, expect, it, vi } from "vitest";
-import { PRINT_JOB_STATES, FINAL_STATES, printJob } from "./schema.ts";
+import { printJob } from "./schema.ts";
+import { FINAL_STATES, PRINT_JOB_STATES } from "./states.ts";
 
 vi.mock("./i18n.gen.js", () => ({
 	m: { title: () => "", description: () => "" },

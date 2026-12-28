@@ -23,13 +23,15 @@ export function definePlugin<
 	return validateManifest(manifest);
 }
 
-/** The part of a manifest that `defineServer` reads to type `ctx.env`: its `env` and `secrets` schemas. */
+/** The part of a manifest that `defineServer` reads to type `ctx.env` and `ctx.settings`: the schemas of both. */
 export interface PluginEnvDeclaration<
 	Env extends PluginEnvSchemas,
 	Secrets extends PluginEnvSchemas,
+	S extends SettingsSchemas = SettingsSchemas,
 > {
 	readonly env?: Env;
 	readonly secrets?: Secrets;
+	readonly settings?: S;
 }
 
 /** What `setup` may return: the plugin's public API, or nothing. */
@@ -82,7 +84,7 @@ export interface ServerEntry<
 
 /**
  * A plugin's server entry. `manifest` is the plugin's manifest: its `env` and `secrets` type `ctx.env`, and a name
- * it does not declare is a type error. The host reads the manifest itself, so the entry does not need it to run.
+ * it does not declare is a type error. Its `settings` type `ctx.settings`. The host reads the manifest itself, so the entry does not need it to run.
  */
 // No constraint on `E`: a setup that returns nothing must infer `void`, not the union of every plugin's exports
 // (the constraint's fallback, which would leak into every plugin's API snapshot).
@@ -93,7 +95,7 @@ export function defineServer<
 	Env extends PluginEnvSchemas = Record<never, never>,
 	Secrets extends PluginEnvSchemas = Record<never, never>,
 >(options: {
-	manifest: PluginEnvDeclaration<Env, Secrets>;
+	manifest: PluginEnvDeclaration<Env, Secrets, S>;
 	actions: A;
 	pages?: PageLoads<A>;
 	setup: Setup<ServerContext<S, A, PluginEnvOf<Env, Secrets>>, E>;

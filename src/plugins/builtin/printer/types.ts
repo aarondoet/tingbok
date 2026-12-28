@@ -1,9 +1,9 @@
 import type { HookSpec, I18nKey, PluginId } from "@tingbok/plugin-sdk";
 import type { OptionChoice, PrintOptions } from "./options.ts";
-import type { PrintJobState } from "./schema.ts";
+import type { PrintJobState } from "./states.ts";
 
 export type { OptionChoice, PrintOptions } from "./options.ts";
-export type { PrintJobState } from "./schema.ts";
+export type { PrintJobState } from "./states.ts";
 
 /** A printer a caller may choose: its id, its name, and whether it is the instance's default. */
 export type PrinterChoice = { id: string; name: string; isDefault: boolean };

@@ -50,20 +50,33 @@ export function usePluginVersion(id: PluginId): string | undefined {
 }
 
 /**
+ * The typed client of a plugin's actions on a host's runtime, for code that is no component, such as an extension of
+ * the editors. Without a host a call rejects.
+ */
+export function actionsClientOf<Id extends keyof PluginActions & string>(
+	runtime: ClientAccess | undefined,
+	id: Id,
+): ActionsClient<PluginActions[Id]> {
+	return createActionsClient(id, (plugin, name, input) =>
+		runtime?.callAction === undefined
+			? Promise.reject(new Error("No host runs this component"))
+			: runtime.callAction(plugin as PluginId, name, input),
+	);
+}
+
+/**
  * The typed client of a plugin's actions, for a component of that plugin (or of a dependant): each call
- * is validated and permission-checked on the server. Call it while the component initialises. Outside a
+ * is validated and permission-checked on the server. Call it while the component initialises, and the actions
+ * only in the browser: in `onMount`, an effect or a handler, not while the page is rendered. Outside a
  * host (a component test that renders a component alone) a call rejects.
  */
 export function usePluginActions<Id extends keyof PluginActions & string>(
 	id: Id,
 ): ActionsClient<PluginActions[Id]> {
-	const runtime = getContext<ClientAccess | undefined>(RUNTIME_CONTEXT);
-	return createActionsClient(id, (plugin, name, input) => {
-		if (!runtime?.callAction) {
-			return Promise.reject(new Error("No host runs this component"));
-		}
-		return runtime.callAction(plugin as PluginId, name, input);
-	});
+	return actionsClientOf(
+		getContext<ClientAccess | undefined>(RUNTIME_CONTEXT),
+		id,
+	);
 }
 
 /** Every plugin is absent: the access outside a host. */

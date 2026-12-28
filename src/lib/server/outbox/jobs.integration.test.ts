@@ -68,7 +68,7 @@ it("delivers committed events, never rolled-back ones, and records a failing han
 		connection: dbConnectionOptions(config.db, "pool"),
 		database: pool.db,
 		definitions,
-		log: { error: vi.fn() },
+		log: { error: vi.fn(), warn: vi.fn() },
 	});
 	await queue.start(true);
 

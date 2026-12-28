@@ -1,0 +1,14 @@
+{
+	"title": "Protokolle importieren",
+	"description": "Macht aus einer Markdown-Datei und ihren Anhängen ein Protokoll.",
+	"permission_use": "Protokolle importieren",
+	"type": "Sitzungsart",
+	"files": "Die Markdown-Datei und ihre Anhänge",
+	"send": "Importieren",
+	"imported": "Das Protokoll wurde importiert.",
+	"known": "Dieses Protokoll wurde schon importiert.",
+	"open": "Protokoll öffnen",
+	"no_minutes": "Wähle eine Markdown-Datei (.md).",
+	"no_date": "Die Datei sagt nicht, wann die Sitzung war.",
+	"failed": "Der Import ist fehlgeschlagen."
+}

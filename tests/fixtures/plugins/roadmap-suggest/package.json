@@ -1,0 +1,12 @@
+{
+	"name": "tingbok-roadmap-suggest",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"tingbokPlugin": {
+		"id": "roadmap:suggest",
+		"manifest": "./manifest.ts",
+		"server": "./server.ts",
+		"client": "./client.ts"
+	}
+}

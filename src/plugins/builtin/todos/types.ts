@@ -7,7 +7,7 @@ import type { HookSpec, I18nKey } from "@tingbok/plugin-sdk";
 import type { Component } from "svelte";
 import type { TodoStatus } from "./block.ts";
 import type { TodoChange } from "./model.ts";
-import type { TodoDto } from "./server.ts";
+import type { TodoDto } from "./dto.ts";
 
 export type { TodoChange, TodoDto, TodoStatus };
 

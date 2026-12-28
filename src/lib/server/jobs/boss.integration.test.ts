@@ -11,7 +11,7 @@ const database = await useTestDatabase();
 const config = configFor(database);
 const connection = dbConnectionOptions(config.db, "pool");
 const pool = connect(connection, 2);
-const log = { error: vi.fn() };
+const log = { error: vi.fn(), warn: vi.fn() };
 const started: Jobs[] = [];
 afterAll(async () => {
 	await Promise.all(started.map((jobs) => jobs.stop(1_000)));
@@ -131,6 +131,22 @@ describe("the pg-boss job queue", () => {
 		await until(() => seen.failing === 2);
 		await until(async () => (await jobs.health()).dead === 1);
 		expect(seen.failing).toBe(2);
+		// Without this, nobody learns why the work of a job was not done.
+		const entry = (attempt: number) =>
+			expect.objectContaining({
+				err: expect.objectContaining({ message: "always fails" }),
+				job: definitions.failing.name,
+				attempt,
+			});
+		expect(log.warn).toHaveBeenCalledWith(
+			entry(0),
+			"A job failed and runs again",
+		);
+		expect(log.error).toHaveBeenCalledExactlyOnceWith(
+			entry(1),
+			"A job failed for the last time",
+		);
+		log.error.mockClear();
 	});
 
 	it("deduplicates a keyed job while one with the same key is queued", async () => {

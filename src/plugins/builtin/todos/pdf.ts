@@ -4,7 +4,7 @@
  */
 import { m } from "./i18n.gen.js";
 import { day, statusLabel } from "./labels.ts";
-import type { TodoDto } from "./server.ts";
+import type { TodoDto } from "./dto.ts";
 
 const escape = (text: string): string =>
 	text.replace(/[&<>"']/g, (found) => `&#${found.charCodeAt(0)};`);

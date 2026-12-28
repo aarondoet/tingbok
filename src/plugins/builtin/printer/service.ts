@@ -26,7 +26,8 @@ import {
 	type PrinterSummary,
 } from "./requests.ts";
 import type { PrintOptions } from "./options.ts";
-import { FINAL_STATES, printJob, type PrintJobState } from "./schema.ts";
+import { printJob } from "./schema.ts";
+import { FINAL_STATES, type PrintJobState } from "./states.ts";
 import type { PrintOutcome, PrintProgress } from "./types.ts";
 
 /** The attempts a job gets before a refused send is final: the queue's five retries and the first try. */
