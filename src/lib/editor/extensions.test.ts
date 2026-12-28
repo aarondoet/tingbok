@@ -18,6 +18,7 @@ const context: VisualEditorContext = {
 	locale: "en",
 	timeZone: "UTC",
 	isReadOnly: () => false,
+	actions: () => ({}) as never,
 	announce: () => {},
 	setField: () => {},
 };

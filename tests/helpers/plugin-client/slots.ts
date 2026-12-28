@@ -3,6 +3,7 @@
  * the tests of what renders a slot or a replaceable component.
  */
 import type { Component } from "svelte";
+import type { EditorExtensionContext } from "@tingbok/plugin-sdk/editor";
 import type {
 	ReplaceableComponent,
 	SlotName,
@@ -33,7 +34,8 @@ function runtimeOf(register: (ui: Ui) => void): ClientRuntime {
 				},
 			},
 		] as never,
-		undefined,
+		// An action answers with what it was called with.
+		async (...call) => call,
 	);
 }
 
@@ -61,3 +63,11 @@ export const runtimeWithOverrides = (
 export const runtimeWithEditor = (
 	register: (editor: UiExtensions["editor"]) => void,
 ): ClientRuntime => runtimeOf((ui) => register(ui.editor));
+
+/** Calls an action of a plugin as an extension of an editor does, and answers what arrived. */
+export const callOf = (context: EditorExtensionContext): Promise<unknown> => {
+	const actions = context.actions as unknown as (id: string) => {
+		list(input: object): Promise<unknown>;
+	};
+	return actions("acme:notes").list({ of: context.protocolId });
+};

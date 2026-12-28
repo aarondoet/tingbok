@@ -13,6 +13,7 @@
  * ```
  */
 export {
+	actionsClientOf,
 	usePlugin,
 	usePluginAccess,
 	usePluginActions,

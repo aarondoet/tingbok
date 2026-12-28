@@ -6,6 +6,7 @@
 import type { Extension } from "@codemirror/state";
 import type { Plugin } from "@tiptap/pm/state";
 import type { NodeViewConstructor } from "@tiptap/pm/view";
+import type { ActionsClient, PluginActions } from "../plugin/actions-client.ts";
 
 /** What the host tells an extension about the editor it is loaded into. */
 export interface EditorExtensionContext {
@@ -17,6 +18,13 @@ export interface EditorExtensionContext {
 	timeZone: string;
 	/** Whether the text cannot be changed now. Ask each time: it changes while the editor is open. */
 	isReadOnly(): boolean;
+	/**
+	 * The actions of a plugin, yours or one you depend on, as `usePluginActions` gives them to a component. The user's
+	 * rights are checked on the server with each call.
+	 */
+	actions<Id extends keyof PluginActions & string>(
+		id: Id,
+	): ActionsClient<PluginActions[Id]>;
 	/** Says a message, already translated, to users of a screen reader. */
 	announce(message: string): void;
 }
