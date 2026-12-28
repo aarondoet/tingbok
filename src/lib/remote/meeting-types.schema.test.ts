@@ -357,9 +357,9 @@ describe("recurrence", () => {
 	it("rethrows a bug in the recurrence code instead of reporting it as a field problem", async () => {
 		// Form values cannot reach a non-rule error, so the recurrence module is replaced for this test.
 		vi.resetModules();
-		vi.doMock("#lib/time/recurrence-form.ts", async (importOriginal) => ({
+		vi.doMock("@tingbok/plugin-sdk/recurrence", async (importOriginal) => ({
 			...(await importOriginal<
-				typeof import("#lib/time/recurrence-form.ts")
+				typeof import("@tingbok/plugin-sdk/recurrence")
 			>()),
 			recurrenceFromForm: () => {
 				throw new TypeError("a bug");
@@ -381,7 +381,7 @@ describe("recurrence", () => {
 				}),
 			),
 		).toThrow(TypeError);
-		vi.doUnmock("#lib/time/recurrence-form.ts");
+		vi.doUnmock("@tingbok/plugin-sdk/recurrence");
 	});
 
 	it("is null when the repeat is not ticked", () => {

@@ -1,6 +1,6 @@
 import { render } from "svelte/server";
 import { expect, it } from "vitest";
-import { useLocale } from "../../../tests/helpers/i18n.ts";
+import { useLocale } from "../../../../tests/helpers/i18n.ts";
 import Example from "./RecurrenceBuilder.example.svelte";
 
 useLocale("en");

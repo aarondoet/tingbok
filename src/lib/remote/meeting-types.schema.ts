@@ -26,13 +26,11 @@ import {
 	offsetOfMinutes,
 } from "#lib/rules/values.ts";
 import {
+	RecurrenceError,
 	type RecurrenceForm,
 	recurrenceFromForm,
-} from "#lib/time/recurrence-form.ts";
-import {
-	RecurrenceError,
 	type StoredRecurrence,
-} from "#lib/time/recurrence.ts";
+} from "@tingbok/plugin-sdk/recurrence";
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DIGITS = /^\d{1,6}$/;
@@ -211,7 +209,8 @@ const Fields = v.pipe(
 const RecurrenceFields = v.pipe(
 	v.object({
 		enabled: checkbox,
-		freq: v.optional(v.string(), "WEEKLY"),
+		// Meetings repeat by weeks or months; the rules also know days and years.
+		freq: v.optional(v.picklist(["WEEKLY", "MONTHLY"]), "WEEKLY"),
 		interval: v.optional(v.string(), "1"),
 		weekdays: v.optional(v.array(v.string()), []),
 		ordinal: v.optional(v.string(), "1"),

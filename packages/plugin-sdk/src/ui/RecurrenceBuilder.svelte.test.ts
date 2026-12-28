@@ -1,11 +1,14 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
-import { expectNoAxeViolations } from "../../../tests/helpers/axe.ts";
-import { forEachPointer } from "../../../tests/helpers/pointer.ts";
-import { useLocale } from "../../../tests/helpers/i18n.ts";
-import "../../app.css";
+import { expectNoAxeViolations } from "../../../../tests/helpers/axe.ts";
+import { forEachPointer } from "../../../../tests/helpers/pointer.ts";
+import { useLocale } from "../../../../tests/helpers/i18n.ts";
+import "../../../../src/app.css";
+import { newRecurrenceForm, type RecurrenceForm } from "../recurrence/index.ts";
+import { Temporal } from "../time/index.ts";
 import Example from "./RecurrenceBuilder.example.svelte";
+import RecurrenceBuilder from "./RecurrenceBuilder.svelte";
 
 useLocale("en");
 
@@ -164,6 +167,48 @@ describe("RecurrenceBuilder", () => {
 			span.textContent?.trim(),
 		);
 		expect(units).toContain("week");
+	});
+
+	it("repeats every few days or years", async () => {
+		const screen = await render(Example);
+		await screen.getByRole("radio", { name: "Daily" }).click();
+		expect(previewItems(screen.container)[1]).toMatch(/January 5, 2027/);
+		await expect
+			.element(screen.getByText("day", { exact: true }))
+			.toBeVisible();
+		await screen.getByRole("radio", { name: "Yearly" }).click();
+		expect(previewItems(screen.container)[1]).toMatch(/January 4, 2028/);
+		await expect
+			.element(screen.getByText("year", { exact: true }))
+			.toBeVisible();
+	});
+
+	it("repeats on the same day of the month, without a weekday to choose", async () => {
+		const screen = await render(Example);
+		await screen.getByRole("radio", { name: "Monthly" }).click();
+		await screen
+			.getByRole("combobox", { name: "Occurrence in the month" })
+			.selectOptions("The same day of the month");
+		expect(previewItems(screen.container)[1]).toMatch(/February 4, 2027/);
+		expect(
+			screen.getByRole("combobox", { name: "Weekday" }).query(),
+		).toBeNull();
+	});
+
+	it("leaves the start to its form, for whole days and with fewer repeats", async () => {
+		const form: RecurrenceForm = newRecurrenceForm({
+			date: Temporal.PlainDate.from("2027-01-04"),
+			time: "00:00",
+		});
+		const screen = await render(RecurrenceBuilder, {
+			form,
+			startFields: false,
+			allDay: true,
+			frequencies: ["WEEKLY"],
+		});
+		expect(screen.getByRole("textbox", { name: "Starts" }).query()).toBeNull();
+		expect(screen.getByRole("radio", { name: "Monthly" }).query()).toBeNull();
+		expect(previewItems(screen.container)[0]).toBe("Monday, January 4, 2027");
 	});
 
 	it("works with the keyboard: arrow keys move between the repeat options", async () => {

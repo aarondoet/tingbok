@@ -19,6 +19,7 @@
 		Input,
 		P,
 		Radio,
+		RecurrenceBuilder,
 		Select,
 		TimePicker,
 	} from "@tingbok/plugin-sdk/ui";
@@ -28,7 +29,6 @@
 	import { namerOf } from "#lib/remote/field-names.ts";
 	import AgendaEditor from "#lib/components/AgendaEditor.svelte";
 	import FieldsEditor from "#lib/components/FieldsEditor.svelte";
-	import RecurrenceBuilder from "#lib/components/RecurrenceBuilder.svelte";
 	import { namedLanguages } from "#lib/i18n/language-names.ts";
 	import RulesEditor from "#lib/components/RulesEditor.svelte";
 	import { Slot } from "@tingbok/plugin-sdk/client";
@@ -243,6 +243,7 @@
 			<RecurrenceBuilder
 				bind:form={recurrenceForm}
 				name="recurrence"
+				frequencies={["WEEKLY", "MONTHLY"]}
 				{named}
 				today={data.today}
 			/>
