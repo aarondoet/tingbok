@@ -3,7 +3,7 @@
  * action that answers a page (`defineServer({ manifest, pages })`); the host runs it with the page's query
  * parameters as input, through the same checks as a call from the client (the input's schema, the
  * action's permission, one transaction on the plugin's connection), and hands the output to the page.
- * A page with no query gets its parameters only, so its first visit runs nothing. A refusal with a reason
+ * A visit without a query runs the page's `initial` action, if it names one, and nothing otherwise. A refusal with a reason
  * (`ActionAbort`) is a notice on the page; any other refusal ends the request as it does for an action.
  */
 import { isHttpError } from "@sveltejs/kit";
@@ -35,15 +35,34 @@ export interface PageDataOptions extends Omit<
 	entries?: Entries;
 }
 
-/** The action a page of a plugin loads its data with, or `undefined` when the page loads none. */
+/**
+ * The action a page of a plugin loads its data with, or `undefined` when the page loads none: `load` for a
+ * request with parameters, `initial` for one without.
+ */
 export function pageLoadOf(
 	entries: Entries,
 	plugin: PluginId,
 	path: string,
+	hasParams: boolean,
 ): string | undefined {
 	const entry = entries.find((candidate) => candidate.id === plugin);
-	return entry?.entry.pages?.[path]?.load;
+	const page = entry?.entry.pages?.[path];
+	return hasParams ? page?.load : page?.initial;
 }
+
+/** The parameters of a URL; one that is there several times (ticked boxes) becomes a text with commas. */
+const paramsOf = (search: URLSearchParams): Record<string, string> =>
+	Object.fromEntries(
+		[...new Set(search.keys())].map((key) => {
+			const values = search.getAll(key);
+			return [
+				key,
+				values.length === 1
+					? values[0]!
+					: values.filter((value) => value !== "").join(","),
+			];
+		}),
+	);
 
 /** The data of a page, from its query parameters and the action that answers them. */
 export async function loadPageData({
@@ -53,10 +72,9 @@ export async function loadPageData({
 	path,
 	...call
 }: PageDataOptions): Promise<PageData> {
-	const params = Object.fromEntries(search);
-	const load = pageLoadOf(entries, call.plugin, path);
+	const params = paramsOf(search);
+	const load = pageLoadOf(entries, call.plugin, path, search.size > 0);
 	if (load === undefined || !active.includes(call.plugin)) return { params };
-	if (search.size === 0) return { params };
 	try {
 		const output = await callAction({ ...call, name: load, input: params });
 		return { params, output };

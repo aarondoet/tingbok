@@ -50,11 +50,16 @@ export type NoActions = Record<never, never>;
  * The data a client page of the plugin gets from the server, with no script needed: `pages` maps a page's
  * route path (the path `ctx.ui.route` registers, `/` for the page itself) to the declared action that
  * answers it. The host runs that action with the page's query parameters as its input, under the action's
- * own permission, and hands the output to the page as its `data`. The action runs only when the URL has
- * query parameters; a refusal with a reason (`ActionAbort`) is shown on the page as a notice.
+ * own permission, and hands the output to the page as its `data`. A parameter that the URL has several times,
+ * such as ticked boxes with one name, arrives as one text with commas. `load` runs only when the URL has query
+ * parameters; `initial` may name another action, which gets `{}` and answers a visit without any, for example
+ * with the choices of a form. A refusal with a reason (`ActionAbort`) is shown on the page as a notice.
  */
 export type PageLoads<A extends ActionDeclarations = ActionDeclarations> = {
-	readonly [path: string]: { readonly load: keyof A & string };
+	readonly [path: string]: {
+		readonly load: keyof A & string;
+		readonly initial?: keyof A & string;
+	};
 };
 
 /**
@@ -112,11 +117,13 @@ export function defineServer(
 		pages?: PageLoads;
 		setup: never;
 	};
-	for (const [path, { load }] of Object.entries(pages)) {
-		if (!Object.hasOwn(actions, load)) {
-			throw new Error(
-				`The page ${path} loads ${load}, which is not a declared action`,
-			);
+	for (const [path, { load, initial = load }] of Object.entries(pages)) {
+		for (const action of [load, initial]) {
+			if (!Object.hasOwn(actions, action)) {
+				throw new Error(
+					`The page ${path} loads ${action}, which is not a declared action`,
+				);
+			}
 		}
 	}
 	return { kind: "server", actions, pages, setup };

@@ -8,12 +8,20 @@ import { loadPageData, pageLoadOf, pathOfPage } from "./pages.ts";
 vi.mock("./actions.ts", () => ({ callAction: vi.fn() }));
 
 const SEARCH = "builtin:search" as PluginId;
+const FORM = "builtin:form" as PluginId;
 const entries = [
 	{
 		id: SEARCH,
 		entry: { actions: {}, pages: { "/": { load: "query" } } },
 	},
 	{ id: "builtin:plain" as PluginId, entry: { actions: {} } },
+	{
+		id: FORM,
+		entry: {
+			actions: {},
+			pages: { "/": { load: "query", initial: "filters" } },
+		},
+	},
 ] as never;
 
 const options = (search: string, extra: Record<string, unknown> = {}) =>
@@ -46,14 +54,20 @@ const refusal = (message: string) => {
 
 describe("pageLoadOf", () => {
 	it("names the action of a declared page and nothing else", () => {
-		expect(pageLoadOf(entries, SEARCH, "/")).toBe("query");
-		expect(pageLoadOf(entries, SEARCH, "/other")).toBeUndefined();
+		expect(pageLoadOf(entries, SEARCH, "/", true)).toBe("query");
+		expect(pageLoadOf(entries, SEARCH, "/other", true)).toBeUndefined();
 		expect(
-			pageLoadOf(entries, "builtin:plain" as PluginId, "/"),
+			pageLoadOf(entries, "builtin:plain" as PluginId, "/", true),
 		).toBeUndefined();
 		expect(
-			pageLoadOf(entries, "builtin:none" as PluginId, "/"),
+			pageLoadOf(entries, "builtin:none" as PluginId, "/", true),
 		).toBeUndefined();
+	});
+
+	it("names the initial action, if there is one, for a request without parameters", () => {
+		expect(pageLoadOf(entries, FORM, "/", false)).toBe("filters");
+		expect(pageLoadOf(entries, FORM, "/", true)).toBe("query");
+		expect(pageLoadOf(entries, SEARCH, "/", false)).toBeUndefined();
 	});
 });
 
@@ -71,6 +85,24 @@ describe("loadPageData", () => {
 				name: "query",
 				input: { q: "rat", kind: "" },
 			}),
+		);
+	});
+
+	it("joins a parameter that is there several times, without its empty values", async () => {
+		vi.mocked(callAction).mockResolvedValueOnce({});
+		const data = await loadPageData(
+			options("kind=a&q=x%2Cy&kind=&kind=b&tag=&tag="),
+		);
+		expect(data.params).toEqual({ kind: "a,b", q: "x,y", tag: "" });
+	});
+
+	it("runs the initial action for a visit without query parameters", async () => {
+		vi.mocked(callAction).mockResolvedValueOnce({ kinds: [] });
+		expect(
+			await loadPageData(options("", { plugin: FORM, active: [FORM] })),
+		).toEqual({ params: {}, output: { kinds: [] } });
+		expect(callAction).toHaveBeenLastCalledWith(
+			expect.objectContaining({ plugin: FORM, name: "filters", input: {} }),
 		);
 	});
 

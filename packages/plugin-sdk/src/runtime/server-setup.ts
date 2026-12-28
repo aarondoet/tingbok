@@ -35,7 +35,12 @@ export type SetupEntry = {
 	entry: {
 		actions: ActionDeclarations;
 		/** The action that loads the data of each client page (see `PageLoads`). */
-		pages?: { readonly [path: string]: { readonly load: string } };
+		pages?: {
+			readonly [path: string]: {
+				readonly load: string;
+				readonly initial?: string;
+			};
+		};
 		setup(ctx: ServerContext): unknown;
 	};
 };
