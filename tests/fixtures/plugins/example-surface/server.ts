@@ -89,6 +89,7 @@ export default defineServer({
 		hooks.resolve("builtin:attendance/voter.eligible", () => undefined);
 		hooks.after("builtin:attendance/attendance.changed", () => {});
 		hooks.after("builtin:attendance/quorum.changed", () => {});
+		hooks.after("builtin:attendance/expected.changed", () => {});
 		// Minutes are approved without an objection, and what happens to a meeting is only watched.
 		hooks.collect("builtin:meetings/protocol.before-approve", () => undefined);
 		hooks.after("builtin:meetings/meeting.planned", () => {});
@@ -157,7 +158,12 @@ export default defineServer({
 			}),
 		);
 		/** A calendar can be a shelf too: one file for each event. It never reports a change. */
-		plugins.extend("builtin:calendar", (calendar) =>
+		plugins.extend("builtin:calendar", (calendar) => {
+			calendar.registerSourceKind({
+				id: "tea",
+				label: m.title,
+				defaultEnabled: true,
+			});
 			calendar.registerProvider({
 				id: "shelf",
 				label: m.shelf,
@@ -172,10 +178,11 @@ export default defineServer({
 					return { id };
 				},
 				remove: async (_account, { id }) => storage.delete(id),
-			}),
-		);
+			});
+		});
 		// Events are written as they are.
 		hooks.before("builtin:calendar/event.before-write", () => undefined);
+		hooks.after("builtin:calendar/attendee.replied", () => {});
 		/** Plain text files are found by what they say. */
 		plugins.extend("builtin:search", (search) =>
 			search.registerExtractor({
@@ -344,6 +351,29 @@ export default defineServer({
 				)?.at(0),
 			minutesOf: async (protocolId: string) =>
 				(await plugins.get("builtin:meetings")?.approvalOf(protocolId))?.state,
+			/** Invites the people a type expects at its meetings to a cup of tea, and says who comes. */
+			tea: (typeId: string, day: Temporal.PlainDate) =>
+				asSystem(async () => {
+					const calendar = plugins.get("builtin:calendar");
+					const expected =
+						(await plugins.get("builtin:attendance")?.expectedPeople(typeId)) ??
+						[];
+					const sourceKey = `example:surface/tea:${typeId}`;
+					await calendar?.upsertEvent({
+						sourceKey,
+						title: "Tea",
+						start: day,
+						audience: {},
+						attendees: expected.map(({ personId }) => ({ personId })),
+					});
+					const attendees = (await calendar?.attendeesOf(sourceKey)) ?? [];
+					return attendees.filter(({ reply }) => reply === "accepted");
+				}),
+			/** How many members said that they will not come to a meeting. */
+			absentFrom: async (protocolId: string) =>
+				(await plugins.get("builtin:meetings")?.repliesOf(protocolId))?.filter(
+					({ reply }) => reply === "declined",
+				).length,
 			/** How many things the calling code's user finds with some words. */
 			countOf: async (text: string) =>
 				(await plugins.get("builtin:search")?.query({ text }))?.total,
