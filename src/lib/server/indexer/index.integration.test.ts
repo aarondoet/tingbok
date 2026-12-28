@@ -191,15 +191,22 @@ describe("indexing a protocol", () => {
 		expect((await agenda(id)).map((a) => a.title)).toEqual(["Two", "Three"]);
 	});
 
-	it("leaves the times empty while the protocol is planned", async () => {
+	it("stores the date of a planned protocol, and the new one when the meeting moves", async () => {
 		const id = await newProtocol(
 			"---\ndate: 2026-12-24 18:30\n---\n\n## A\n",
 			"planned",
 		);
 		await indexProtocol(deps(), id);
-		const row = await read(id);
-		expect(row?.startsAtLocal).toBeNull();
+		expect((await read(id))?.startsAtLocal?.toString()).toBe(
+			"2026-12-24T18:30:00",
+		);
 		expect((await agenda(id)).length).toBe(1);
+
+		await type_(id, "---\ndate: 2027-01-07 19:00\n---\n\n## A\n");
+		await indexProtocol(deps(), id);
+		expect((await read(id))?.startsAtLocal?.toString()).toBe(
+			"2027-01-07T19:00:00",
+		);
 	});
 
 	it("sets has_internal and the agenda flags without putting the internal heading in the title", async () => {

@@ -5,6 +5,7 @@
  * nothing. The runtime is a plain value: the host builds one per request (on the server) or per
  * page (in the browser), so no state is shared between requests or instances.
  */
+import { untrack } from "svelte";
 import {
 	type ClientContext,
 	type ClientEntry,
@@ -206,7 +207,8 @@ export class ClientRuntime implements ClientAccess {
 		reports: RuntimeReports = {},
 		readonly live?: LiveSource,
 	) {
-		this.#call = call;
+		// The caller counts its open calls in reactive state: an effect that calls an action would run again and again.
+		this.#call = call && ((...args) => untrack(() => call(...args)));
 		this.#availability = availability;
 		this.#reports = reports;
 		for (const plugin of plugins) this.#enable(plugin);

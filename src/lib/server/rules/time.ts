@@ -13,6 +13,8 @@ export type FireFacts = {
 	startsAtLocal: Temporal.PlainDateTime | null;
 	/** The protocol has a date and no time of day. */
 	dateOnly: boolean;
+	/** Somebody started the meeting: it is no longer planned. */
+	started: boolean;
 	/** The meeting type's usual start, used for a date-only protocol. */
 	defaultStartTime: Temporal.PlainTime | null;
 	createdAt: Temporal.Instant;
@@ -41,9 +43,34 @@ export function startOf(
 		.toPlainDateTime(facts.defaultStartTime);
 }
 
+/** How long after its instant a rule still counts as on time: a queue, a retry or a restart takes a while. */
+const ON_TIME = Temporal.Duration.from({ minutes: 15 });
+
 /**
- * The instant a rule fires for a protocol, or `undefined` when the protocol does not give one yet (no start, or
- * not published). `before-start` subtracts the offset, the others add it. Any kind but core's is a plugin's trigger.
+ * Whether a rule before the start has missed its moment. One that is late, as for a meeting planned at short notice,
+ * runs as long as the meeting is ahead; an invitation to a meeting that is over helps nobody. `at` is the rule's
+ * instant.
+ */
+export function isTooLate(
+	trigger: FireTrigger,
+	facts: FireFacts,
+	at: Temporal.Instant,
+	now: Temporal.Instant,
+): boolean {
+	const start = startOf(facts);
+	if (trigger.kind !== "before-start" || start === undefined) return false;
+	const over =
+		Temporal.Instant.compare(
+			now,
+			start.toZonedDateTime(facts.zone).toInstant(),
+		) >= 0;
+	return over && Temporal.Instant.compare(now, at.add(ON_TIME)) > 0;
+}
+
+/**
+ * The instant a rule fires for a protocol, or `undefined` when the protocol does not give one yet (no start, not
+ * started or not published). `before-start` subtracts the offset, the others add it. Any kind but core's is a
+ * plugin's trigger.
  */
 export function fireInstant(
 	trigger: FireTrigger,
@@ -59,6 +86,7 @@ export function fireInstant(
 		case "after-start": {
 			const start = startOf(facts);
 			if (!start) return undefined;
+			if (trigger.kind === "after-start" && !facts.started) return undefined;
 			base = start.toZonedDateTime(facts.zone);
 			break;
 		}

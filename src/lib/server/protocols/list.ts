@@ -1,7 +1,7 @@
 /*
  * The protocol list (P6-4): the protocols the reader may read, filtered and paged. The filters are the
  * query parameters of the list page's GET form. Protocols are ordered by their date, newest first; a
- * planned protocol has no start in its front matter yet, so its date is the one in its slug.
+ * protocol whose text gives none (or that is not indexed yet) has the date in its slug.
  */
 import { and, count, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
@@ -41,7 +41,7 @@ export type ListedProtocol = {
  * table as an argument, because the relational query aliases it.
  */
 function dateSqlOf(table: typeof protocol) {
-	// raw-sql: the date of a protocol is its start, or the date in its slug while it is planned; Drizzle has no expression for it.
+	// raw-sql: the date of a protocol is its start, or the date in its slug while the text gives none; Drizzle has no expression for it.
 	return sql<string>`COALESCE(${table.startsAtLocal}::date, substring(${table.slug} from '[0-9]{4}-[0-9]{2}-[0-9]{2}')::date)`;
 }
 

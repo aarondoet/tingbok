@@ -1,7 +1,8 @@
 /*
  * The actions and routes of `builtin:search`, with their schemas. The query takes the same flat parameters
  * whether a page calls the action or the API reads the query string: `q`, comma-separated `kind` and `type`
- * lists, `from` and `to` dates, `page`, and `facet.<key>` with comma-separated values.
+ * lists, `from` and `to` dates, `page`, and `facet.<key>` with comma-separated values. A date facet takes its first
+ * and last day that way, or as `facet.<key>.from` and `facet.<key>.to`, the two fields of a form.
  */
 import * as v from "valibot";
 import { languageSchema } from "./language.ts";
@@ -60,6 +61,15 @@ const kindView = v.object({
 	),
 });
 
+/** What the filters offer: the kinds, and the meeting types whose entries the reader may find. */
+export const filtersView = v.object({
+	kinds: v.array(kindView),
+	types: v.array(v.object({ id: v.string(), name: v.string() })),
+});
+
+export type FiltersDto = v.InferOutput<typeof filtersView>;
+export type FacetDto = FiltersDto["kinds"][number]["facets"][number];
+
 /** One page of results. */
 export const resultsView = v.object({
 	rows: v.array(resultRow),
@@ -67,7 +77,7 @@ export const resultsView = v.object({
 	page: v.number(),
 	pages: v.number(),
 	counts: v.record(v.string(), v.number()),
-	kinds: v.array(kindView),
+	...filtersView.entries,
 });
 
 export type ResultsDto = v.InferOutput<typeof resultsView>;
@@ -77,6 +87,11 @@ export const declared = {
 	query: {
 		input: queryParams,
 		output: resultsView,
+	},
+	/** The filters alone, for the page before there is something to look for. */
+	filters: {
+		input: v.object({}),
+		output: filtersView,
 	},
 	overview: {
 		input: v.object({}),

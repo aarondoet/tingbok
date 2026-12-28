@@ -70,20 +70,6 @@ type StoredSchedule = {
 	dateOnly: boolean;
 };
 
-/** The schedule columns a status stores: a planned protocol has none. */
-function scheduleOf(
-	status: string,
-	projection: StoredSchedule,
-): StoredSchedule {
-	return status === "planned"
-		? { startsAtLocal: null, endsAtLocal: null, dateOnly: false }
-		: {
-				startsAtLocal: projection.startsAtLocal,
-				endsAtLocal: projection.endsAtLocal,
-				dateOnly: projection.dateOnly,
-			};
-}
-
 function sameTime(
 	a: Temporal.PlainDateTime | null,
 	b: Temporal.PlainDateTime | null,
@@ -156,8 +142,11 @@ export async function indexProtocol(
 
 		const tree = parse(source.toString(), registry.parseOptions);
 		const projection = projectTree(tree);
-		// A planned protocol has no times yet (its date is in the slug).
-		const schedule = scheduleOf(row.status, projection);
+		const schedule: StoredSchedule = {
+			startsAtLocal: projection.startsAtLocal,
+			endsAtLocal: projection.endsAtLocal,
+			dateOnly: projection.dateOnly,
+		};
 		await tx
 			.update(protocol)
 			.set({

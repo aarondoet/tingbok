@@ -35,6 +35,34 @@ beforeEach(() =>
 );
 afterEach(() => setContextProvider(() => undefined));
 
+const KINDS: ResultsDto["kinds"] = [
+	{ id: "builtin:search/protocol", label: "Protocol", icon: "", facets: [] },
+	{
+		id: "builtin:todos/todo",
+		label: "Todo",
+		icon: "",
+		facets: [
+			{
+				key: "status",
+				label: "Status",
+				type: "enum",
+				options: [
+					{ value: "open", label: "Open" },
+					{ value: "done", label: "Done" },
+				],
+			},
+			{ key: "assignees", label: "Assignees", type: "handle", options: [] },
+			{ key: "tags", label: "Tags", type: "tags", options: [] },
+			{ key: "due", label: "Due date", type: "date", options: [] },
+			{ key: "draft", label: "Draft", type: "boolean", options: [] },
+		],
+	},
+];
+const TYPES = [
+	{ id: "board", name: "Board" },
+	{ id: "club", name: "Club" },
+];
+
 const results = (over: Partial<ResultsDto> = {}): ResultsDto => ({
 	rows: [
 		{
@@ -71,9 +99,8 @@ const results = (over: Partial<ResultsDto> = {}): ResultsDto => ({
 	page: 2,
 	pages: 2,
 	counts: { "builtin:search/protocol": 1 },
-	kinds: [
-		{ id: "builtin:search/protocol", label: "Protocol", icon: "", facets: [] },
-	],
+	kinds: KINDS,
+	types: TYPES,
 	...over,
 });
 
@@ -189,8 +216,8 @@ describe("the search page", () => {
 		await expect.element(screen.getByText("Known kind").last()).toBeVisible();
 		// The filter names the kind the same way.
 		await expect
-			.element(screen.getByRole("option", { name: "Known kind" }))
-			.toBeInTheDocument();
+			.element(screen.getByRole("checkbox", { name: "Known kind (0)" }))
+			.toBeVisible();
 	});
 
 	it("has no accessibility violations in light and dark themes", async () => {
@@ -211,11 +238,116 @@ describe("the search page", () => {
 		expect(document.querySelector('[role="status"]')).toBeNull();
 	});
 
-	it("offers only 'any kind' when the results name no kinds", async () => {
-		await mount({ params: { q: "rat" }, output: results({ kinds: [] }) });
+	it("offers a visitor no kinds, and no meeting type when none may be read", async () => {
+		const { screen } = await mount({
+			params: { q: "rat" },
+			output: results({ kinds: [], types: [] }),
+		});
 		await settle();
-		expect(document.querySelectorAll('select[name="kind"] option').length).toBe(
-			1,
-		);
+		expect(screen.getByRole("checkbox").all()).toEqual([]);
+		expect(screen.getByRole("combobox").all()).toEqual([]);
+	});
+
+	it("offers the filters before there is a search, without counts and results", async () => {
+		const { screen } = await mount({
+			params: {},
+			output: { kinds: KINDS, types: TYPES },
+		});
+		await settle();
+		await expect
+			.element(screen.getByRole("checkbox", { name: "Todo", exact: true }))
+			.not.toBeChecked();
+		await expect
+			.element(screen.getByRole("combobox", { name: "Meeting type" }))
+			.toHaveValue("");
+		expect(document.querySelector('p[role="status"]')).toBeNull();
+	});
+
+	it("ticks the kinds of the request, and names the number of results of each", async () => {
+		const { screen } = await mount({
+			params: {
+				q: "rat",
+				kind: "builtin:search/protocol,builtin:todos/todo",
+				type: "club",
+			},
+			output: results(),
+		});
+		await expect
+			.element(screen.getByRole("checkbox", { name: "Protocol (1)" }))
+			.toBeChecked();
+		await expect
+			.element(screen.getByRole("checkbox", { name: "Todo (0)" }))
+			.toBeChecked();
+		await expect
+			.element(screen.getByRole("combobox", { name: "Meeting type" }))
+			.toHaveValue("club");
+		// Two kinds have no filters in common.
+		expect(screen.getByText("More filters: Todo").query()).toBeNull();
+	});
+
+	it("shows the filters of a kind while it is the only one ticked", async () => {
+		const { screen } = await mount({
+			params: { q: "rat" },
+			output: results(),
+		});
+		const filters = screen.getByRole("group", { name: "More filters: Todo" });
+		await screen.getByRole("checkbox", { name: "Todo (0)" }).click();
+		await expect.element(filters).toBeVisible();
+		await screen.getByRole("checkbox", { name: "Protocol (1)" }).click();
+		await expect.element(filters).not.toBeInTheDocument();
+		await screen.getByRole("checkbox", { name: "Todo (0)" }).click();
+		// Protocols declare no filters here, so there is no empty group.
+		await settle();
+		expect(screen.getByText(/More filters/).query()).toBeNull();
+	});
+
+	it("sends the filters of the kind as it received them, and keeps them on the other pages", async () => {
+		const params = {
+			q: "rat",
+			kind: "builtin:todos/todo",
+			"facet.status": "open",
+			"facet.assignees": "anna",
+			"facet.tags": "budget,garden",
+			"facet.due.from": "2026-01-01",
+			"facet.due.to": "2026-02-01",
+			"facet.draft": "false",
+			page: "2",
+		};
+		const { screen } = await mount({ params, output: results() });
+		await settle();
+		const form = screen.getByRole("search").element() as HTMLFormElement;
+		const sent = [...new FormData(form)].filter(([, value]) => value !== "");
+		expect(Object.fromEntries(sent)).toEqual({
+			q: "rat",
+			kind: "builtin:todos/todo",
+			"facet.status": "open",
+			"facet.assignees": "anna",
+			"facet.tags": "budget,garden",
+			"facet.due.from": "2026-01-01",
+			"facet.due.to": "2026-02-01",
+			"facet.draft": "false",
+		});
+		const href = screen
+			.getByRole("link", { name: "Previous page" })
+			.element()
+			.getAttribute("href")!;
+		expect(Object.fromEntries(new URLSearchParams(href))).toEqual({
+			...params,
+			page: "1",
+		});
+		await expectNoAxeViolationsInBothThemes(document.body);
+	});
+
+	it("shows a date range that a link gives in one parameter", async () => {
+		const { screen } = await mount({
+			params: { kind: "builtin:todos/todo", "facet.due": "2026-01-01," },
+			output: results(),
+		});
+		await expect
+			.element(screen.getByRole("textbox", { name: "Due date, from" }))
+			.toHaveValue("2026-01-01");
+		await expect
+			.element(screen.getByRole("textbox", { name: "Due date, to" }))
+			.toHaveValue("");
 	});
 });

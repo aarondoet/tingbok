@@ -75,6 +75,15 @@ describe("GroupsPage", () => {
 		await expectNoAxeViolations(screen.container);
 	});
 
+	it("says that a new group needs a handle, and not that it is optional", async () => {
+		const { screen } = await open();
+		await expect
+			.element(screen.getByRole("textbox", { name: /Handle/ }))
+			.toHaveAccessibleDescription(
+				"Used for @mentions and cannot be changed later.",
+			);
+	});
+
 	it("shows a message when loading fails", async () => {
 		const fake = createPeopleFake();
 		fake.failWith(500);

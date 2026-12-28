@@ -2,6 +2,7 @@
 	"api": {
 		"actions": {
 			"availability": "builtin:search.use",
+			"filters": "builtin:search.use",
 			"overview": "builtin:search.manage",
 			"query": "builtin:search.use",
 			"rebuild": "builtin:search.manage",
@@ -9,6 +10,9 @@
 			"typeSettings": "core:meeting-type.manage"
 		},
 		"components": {
+			"HandleField": {
+				"name": "HandleField"
+			},
 			"ResultRow": {
 				"name": "ResultRow"
 			}
@@ -120,5 +124,5 @@
 		"syntax": {}
 	},
 	"id": "builtin:search",
-	"version": "0.3.0"
+	"version": "0.4.0"
 }

@@ -81,7 +81,7 @@ describe("migrateDatabase from the previous migration", async () => {
 		// raw-sql: a meeting type and a protocol indexed up to an update, as the previous schema left them.
 		const [type] =
 			await database.sql`INSERT INTO meeting_type (name, short_name) VALUES ('Board', 'BM') RETURNING id`;
-		await database.sql`INSERT INTO protocol (slug, type_id, status, indexed_up_to_id) VALUES ('bm-2026-12-24', ${type!.id}, 'in-progress', 7)`;
+		await database.sql`INSERT INTO protocol (slug, type_id, status, indexed_up_to_id) VALUES ('bm-2026-12-24', ${type!.id}, 'in-progress', 7), ('bm-2027-01-07', ${type!.id}, 'planned', 8)`;
 		expect(await migrateDatabase(config)).toEqual({
 			applied: 1,
 			version: migrations.length,
@@ -94,10 +94,10 @@ describe("migrateDatabase from the previous migration", async () => {
 		expect(
 			await database.sql`SELECT g.name, (SELECT count(*)::int FROM meeting_type) AS types, (SELECT count(*)::int FROM meeting_type_access) AS lists FROM user_group ug JOIN "group" g ON g.id = ug.group_id`,
 		).toEqual([{ name: "board", types: 1, lists: 0 }]);
-		// raw-sql: the newest migration only adds the exports' table, so the protocol stays indexed.
-		expect(await database.sql`SELECT indexed_up_to_id FROM protocol`).toEqual([
-			{ indexed_up_to_id: "7" },
-		]);
+		// raw-sql: the newest migration has the planned protocols indexed again, for the date in their text, and no others.
+		expect(
+			await database.sql`SELECT indexed_up_to_id FROM protocol ORDER BY slug`,
+		).toEqual([{ indexed_up_to_id: "7" }, { indexed_up_to_id: null }]);
 		expect(await database.sql`SELECT id FROM instance_export`).toEqual([]);
 	});
 });

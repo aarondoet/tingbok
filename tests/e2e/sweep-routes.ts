@@ -276,6 +276,11 @@ export const PLUGIN_PAGES: Record<string, readonly SweepPage[]> = {
 			path: "/x/builtin/search?q=shed",
 			noJs: true,
 		},
+		{
+			name: "the search with the filters of one kind",
+			path: "/x/builtin/search?q=shed&kind=builtin%3Atodos%2Ftodo",
+			noJs: true,
+		},
 	],
 	"todos /": [{ name: "the reader's todos", path: "/x/builtin/todos" }],
 	"todos /all": [{ name: "all todos", path: "/x/builtin/todos/all" }],

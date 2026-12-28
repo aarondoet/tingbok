@@ -53,7 +53,7 @@ export const typeSettings = v.object({
 
 export default definePlugin({
 	id: "builtin:search",
-	version: "0.3.0",
+	version: "0.4.0",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,
@@ -75,6 +75,6 @@ export default definePlugin({
 	settings: { global: globalSettings, meetingType: typeSettings },
 	// Providers answer this point with a full sync of their entries: the index is rebuilt from scratch.
 	hookPoints: [{ name: "rebuild", modes: ["after"] }],
-	components: [{ name: "ResultRow" }],
+	components: [{ name: "ResultRow" }, { name: "HandleField" }],
 	docs: { dir: "docs" },
 });

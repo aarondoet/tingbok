@@ -4,7 +4,7 @@
  *
  * - `scheduleProtocol` enqueues one keyed fire job per rule that has an instant and has not fired yet. The
  *   singleton key holds the instant, so a changed date or zone queues a new job and leaves the old one to find it
- *   stale.
+ *   stale. A rule before the start that is late runs only while the meeting is ahead (`isTooLate`).
  * - `fireRule` recomputes the instant when the job runs; a job whose instant no longer matches, or whose rule is
  *   gone or disabled, does nothing. Otherwise it writes the `rule_run` row (unique per rule and protocol) and runs
  *   the action in the same transaction, so two instances firing one rule run it once.
@@ -30,7 +30,7 @@ import { isCoreTrigger, StoredRule } from "#lib/rules/values.ts";
 import { Temporal } from "#lib/time/temporal.ts";
 import type { TimezoneContext } from "#lib/time/timezone.ts";
 import { coreActionHandlers } from "./actions.ts";
-import { type FireFacts, fireInstant } from "./time.ts";
+import { type FireFacts, fireInstant, isTooLate } from "./time.ts";
 
 export const FIRE_JOB = "core:rules/fire";
 export const RECONCILE_PROTOCOL_JOB = "core:rules/reconcile-protocol";
@@ -51,7 +51,7 @@ export type FireData = {
 };
 
 /**
- * What a fire job did. `stale` covers a rule that is gone, disabled, or rescheduled. `waiting` is a rule whose
+ * What a fire job did. `stale` covers a rule that is gone, disabled, rescheduled, or too late for its meeting. `waiting` is a rule whose
  * trigger or action belongs to a plugin that does not run now: nothing is recorded, so a later reconcile fires it.
  */
 export type FireResult = "fired" | "vetoed" | "done" | "stale" | "waiting";
@@ -124,6 +124,7 @@ async function loadProtocol(database: Database, protocolId: string) {
 		columns: {
 			id: true,
 			typeId: true,
+			status: true,
 			startsAtLocal: true,
 			dateOnly: true,
 			createdAt: true,
@@ -148,6 +149,7 @@ async function factsOf(
 		}),
 		startsAtLocal: row.startsAtLocal,
 		dateOnly: row.dateOnly,
+		started: row.status !== "planned",
 		defaultStartTime: row.type.defaultStartTime,
 		createdAt: row.createdAt,
 		publishedAt: row.publishedAt,
@@ -209,7 +211,7 @@ const isOf = (occurrence: Occurrence, rule: RunnableRule) =>
 
 /**
  * Queues the fire job of a rule, for an occasion or by the protocol's own facts. False when the rule has no instant
- * yet, or when a job for the same instant is queued already.
+ * yet or has missed its moment, or when a job for the same instant is queued already.
  */
 async function queueFire(
 	deps: Pick<RulesDeps, "jobs" | "clock">,
@@ -222,7 +224,7 @@ async function queueFire(
 		...facts,
 		...(occurrence ? { occurredAt: occurrence.occurredAt } : {}),
 	});
-	if (!at) return false;
+	if (!at || isTooLate(rule.trigger, facts, at, deps.clock())) return false;
 	const instant = at.toString();
 	const data: FireData = { protocolId, ruleId: rule.id, at: instant };
 	const key = [protocolId, rule.id, occurrence?.id, instant]
@@ -310,12 +312,14 @@ export async function fireRule(
 					where: { id: data.occurrenceId },
 				});
 	if (occurrence && !isOf(occurrence, rule)) return "stale";
-	const at = fireInstant(rule.trigger, {
+	const facts: FireFacts = {
 		...(await factsOf(deps, row)),
 		...(occurrence ? { occurredAt: occurrence.occurredAt } : {}),
-	});
+	};
+	const at = fireInstant(rule.trigger, facts);
 	if (!at || at.toString() !== data.at) return "stale";
 	const now = deps.clock();
+	if (isTooLate(rule.trigger, facts, at, now)) return "stale";
 	if (Temporal.Instant.compare(now, at) < 0) {
 		// The job ran before its instant (a clock that disagrees): fail the attempt, so the retry comes later.
 		throw new Error(`Rule ${rule.id} fires at ${at.toString()}, not yet`);

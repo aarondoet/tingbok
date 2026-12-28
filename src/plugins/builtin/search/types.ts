@@ -154,6 +154,12 @@ declare module "@tingbok/plugin-sdk" {
 	interface PluginComponents {
 		/** A result on the search page. Replace it for your own kind and show the original for all others. */
 		"builtin:search/ResultRow": { result: SearchResult };
+		/**
+		 * The field of the search form for a facet of the type `handle`: people and groups by their handles. `name`
+		 * is the form's parameter; it may be sent several times, or once with commas. `value` holds the handles
+		 * with commas between them.
+		 */
+		"builtin:search/HandleField": { name: string; value: string };
 	}
 }
 

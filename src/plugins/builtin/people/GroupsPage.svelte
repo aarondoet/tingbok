@@ -265,7 +265,11 @@
 			<Field label={m.field_display_name()} required>
 				<Input bind:value={draft.displayName} required />
 			</Field>
-			<Field label={m.group_field_handle()} hint={m.hint_handle()} required>
+			<Field
+				label={m.group_field_handle()}
+				hint={m.group_hint_handle()}
+				required
+			>
 				<Input bind:value={draft.handle} required />
 			</Field>
 			<Field label={m.group_field_description()}>

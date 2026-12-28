@@ -226,7 +226,9 @@ function candidatesOf(
 	if (input.to !== undefined && input.to !== "") {
 		where.push(dateAtMost(input.to));
 	}
-	for (const filter of input.facets) where.push(facetCondition(filter));
+	for (const filter of input.facets) {
+		where.push(facetOfKinds(input.kinds, facetCondition(filter)));
+	}
 	return { from, where: whereOf(where) };
 }
 
@@ -243,6 +245,10 @@ const dateAtMost = (to: string): SQL => sql`c.date <= ${to}`;
 // raw-sql: the kind filter: a result has one of the requested kinds.
 const kindFilter = (kinds: readonly string[]): SQL =>
 	sql`c.kind IN (${idList(kinds)})`;
+
+// raw-sql: a facet holds for the entries of its own kind, so it leaves the counts of the other kinds alone.
+const facetOfKinds = (kinds: readonly string[], condition: SQL): SQL =>
+	sql`(NOT ${kindFilter(kinds)} OR ${condition})`;
 
 /** The results per kind over the matching candidates. */
 async function countsOf(

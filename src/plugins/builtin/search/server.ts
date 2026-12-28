@@ -13,6 +13,7 @@ import { eq, inArray, isNull, sql } from "drizzle-orm";
 import * as v from "valibot";
 import {
 	declared,
+	type FiltersDto,
 	queryParams,
 	type QueryParams,
 	type ResultsDto,
@@ -52,6 +53,7 @@ import {
 } from "./entries.ts";
 import type { SearchLanguage } from "./language.ts";
 import manifest, { globalSettings, typeSettings } from "./manifest.ts";
+import { listOf } from "./page.ts";
 import {
 	type FacetFilter,
 	PAGE_SIZE,
@@ -104,16 +106,10 @@ const OWN_KINDS: SearchSourceKind[] = [
 	{ id: ATTACHMENT_KIND, label: m.kind_attachment, icon: "paperclip" },
 ];
 
-/** A list of comma-separated values, without the empty ones. */
-const listOf = (text: string): string[] =>
-	text
-		.split(",")
-		.map((part) => part.trim())
-		.filter((part) => part !== "");
-
 /** A kind as the index knows it. */
 interface KnownKind {
 	id: string;
+	pluginId: string;
 	label: string;
 	icon: string;
 	facets: StoredFacet[];
@@ -136,17 +132,28 @@ function facetsOf(
 	params: QueryParams,
 	declaredFacets: readonly StoredFacet[],
 ): FacetFilter[] {
+	const text = (name: string): string => {
+		const value = params[`facet.${name}`];
+		return typeof value === "string" ? value : "";
+	};
 	return declaredFacets.flatMap((facet) => {
-		const raw = params[`facet.${facet.key}`];
-		if (typeof raw !== "string") return [];
-		// A date range keeps its two bounds in place, so an open end stays an empty value.
-		const values =
-			facet.type === "date"
-				? raw
-						.split(",")
-						.slice(0, 2)
-						.map((part) => part.trim())
-				: listOf(raw);
+		const raw = text(facet.key);
+		let values = listOf(raw);
+		if (facet.type === "date") {
+			// A date range keeps its two bounds in place, so an open end stays an empty value.
+			const [from = "", to = ""] = raw.split(",").map((part) => part.trim());
+			values = [
+				from || text(`${facet.key}.from`),
+				to || text(`${facet.key}.to`),
+			];
+		} else if (facet.type === "handle") {
+			// People write handles as they do in a text: `@anna`.
+			values = values.map((value) => value.replace(/^@/, "").toLowerCase());
+		} else if (facet.type === "enum") {
+			// Kinds share the names of their facets: a form without JavaScript still sends the choices of the last kind.
+			const known = new Set(facet.options?.map((option) => option.value));
+			values = values.filter((value) => known.has(value));
+		}
 		return values.every((value) => value === "")
 			? []
 			: [{ key: facet.key, type: facet.type, values }];
@@ -198,8 +205,8 @@ function wantedByPlugin(
 export default defineServer({
 	manifest,
 	actions: declared,
-	// The search page reads its data from the `query` action, so it works without JavaScript.
-	pages: { "/": { load: "query" } },
+	// The search page reads its data from these actions, so it works without JavaScript.
+	pages: { "/": { load: "query", initial: "filters" } },
 	setup: (ctx) => {
 		const now = () => Temporal.Now.instant().toString();
 
@@ -227,11 +234,13 @@ export default defineServer({
 				await db
 					.select({
 						id: searchSourceKind.id,
+						pluginId: searchSourceKind.pluginId,
 						label: searchSourceKind.label,
 						icon: searchSourceKind.icon,
 						facets: searchSourceKind.facets,
 					})
 					.from(searchSourceKind)
+					.orderBy(searchSourceKind.id)
 			).map((kind) => ({ ...kind, facets: kind.facets as StoredFacet[] }));
 
 		/** Which entries a reader may find, from the policy: the types it reads, and whether it is anonymous. */
@@ -313,7 +322,36 @@ export default defineServer({
 			};
 		};
 
-		/** The answer for the page and the API: the results and the kinds the filters offer. */
+		/**
+		 * What the filters offer whoever the code acts for: the kinds of the enabled plugins, and none for a visitor,
+		 * who finds only protocols.
+		 */
+		const filtersOf = async (
+			kinds: readonly KnownKind[],
+		): Promise<FiltersDto> => ({
+			kinds: kinds
+				.filter(
+					(kind) =>
+						ctx.actor().kind !== "anonymous" &&
+						ctx.plugins.version(kind.pluginId as PluginId) !== undefined,
+				)
+				.map((kind) => ({
+					id: kind.id,
+					label: kind.label,
+					icon: kind.icon,
+					facets: kind.facets.map((facet) => ({
+						key: facet.key,
+						label: facet.label,
+						type: facet.type,
+						options: facet.options ?? [],
+					})),
+				})),
+			types: (await ctx.types.readable({ level: "public" })).map(
+				({ id, name }) => ({ id, name }),
+			),
+		});
+
+		/** The answer for the page and the API: the results and what the filters offer. */
 		const answer = async (
 			db: PluginDb,
 			params: QueryParams,
@@ -327,18 +365,17 @@ export default defineServer({
 			return {
 				rows: results,
 				...page,
-				kinds: kinds.map((kind) => ({
-					id: kind.id,
-					label: kind.label,
-					icon: kind.icon,
-					facets: kind.facets.map((facet) => ({
-						key: facet.key,
-						label: facet.label,
-						type: facet.type,
-						options: facet.options ?? [],
-					})),
-				})),
+				...(await filtersOf(kinds)),
 			};
+		};
+
+		/** Refuses a visitor while anonymous search is off; answers the settings. */
+		const requireOffered = async (actor: { kind: string }) => {
+			const settings = await globalValues();
+			if (actor.kind === "anonymous" && !settings.anonymousSearch) {
+				throw new ActionAbort(m.error_search_anonymous_off);
+			}
+			return settings;
 		};
 
 		/**
@@ -350,11 +387,8 @@ export default defineServer({
 			actor: { kind: string; id?: string },
 			clientAddress?: string,
 		) => {
-			const settings = await globalValues();
+			const settings = await requireOffered(actor);
 			const anonymous = actor.kind === "anonymous";
-			if (anonymous && !settings.anonymousSearch) {
-				throw new ActionAbort(m.error_search_anonymous_off);
-			}
 			const decision = await ctx.rateLimit.consume({
 				key: anonymous
 					? `anonymous:${clientAddress ?? "unknown"}`
@@ -607,6 +641,14 @@ export default defineServer({
 			handler: async (input, { db, actor, clientAddress }) => {
 				await consume(actor, clientAddress);
 				return answer(db, input);
+			},
+		});
+		ctx.actions.define("filters", {
+			...declared.filters,
+			permission: PERMISSION_USE,
+			handler: async (_input, { db, actor }) => {
+				await requireOffered(actor);
+				return filtersOf(await kindsOf(db));
 			},
 		});
 		ctx.routes.add({

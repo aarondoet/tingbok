@@ -59,6 +59,14 @@ describe("defineServer pages", () => {
 				setup: () => undefined,
 			}),
 		).toThrow("The page / loads query, which is not a declared action");
+		expect(() =>
+			defineServer({
+				manifest: {},
+				actions: { query: { input: {}, output: {} } as never },
+				pages: { "/": { load: "query", initial: "filters" } } as never,
+				setup: () => undefined,
+			}),
+		).toThrow("The page / loads filters, which is not a declared action");
 	});
 });
 

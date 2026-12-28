@@ -48,7 +48,7 @@ const notesPlugin = {
 		apiVersion: "^0.0.0",
 		title: message,
 		description: message,
-		dependencies: { optional: { [SEARCH]: "^0.3.0" } },
+		dependencies: { optional: { [SEARCH]: "^0.4.0" } },
 	}),
 	server: defineServer({
 		manifest: {},
@@ -626,17 +626,20 @@ describe("anonymous search", () => {
 			settings: { [SEARCH]: { anonymousSearch: false } },
 		});
 		try {
-			const action = closed.action(SEARCH, "query")!;
-			await expect(
-				closed
-					.db(SEARCH)
-					.transaction(async (tx) =>
-						action.def.handler(
-							v.parse(declared.query.input, { q: "rats" }) as never,
-							{ db: tx, actor: ANONYMOUS as never },
-						),
+			for (const [name, input] of [
+				["query", v.parse(declared.query.input, { q: "rats" })],
+				["filters", {}],
+			] as const) {
+				const action = closed.action(SEARCH, name)!;
+				await expect(
+					closed.db(SEARCH).transaction(async (tx) =>
+						action.def.handler(input as never, {
+							db: tx,
+							actor: ANONYMOUS as never,
+						}),
 					),
-			).rejects.toBeInstanceOf(ActionAbort);
+				).rejects.toBeInstanceOf(ActionAbort);
+			}
 		} finally {
 			await closed.close();
 		}
@@ -875,6 +878,34 @@ describe("the push API, facets, paging and settings", () => {
 		expect(rows(done)).toEqual(["Task 2"]);
 	});
 
+	it("takes the two days of a form, and handles as people write them", async () => {
+		const byDays = (days: Record<string, string>) =>
+			call<{ rows: { title: string }[] }>(
+				"query",
+				{ kind: "builtin:notes/task", q: "", ...days },
+				ANNA,
+			);
+		expect(rows(await byDays({ "facet.due.from": "2026-02-01" }))).toEqual([
+			"Task 2",
+		]);
+		expect(rows(await byDays({ "facet.due.to": "2026-01-31" }))).toEqual([
+			"Task 1",
+		]);
+		expect(rows(await byDays({ "facet.owner": "@Anna, nobody" }))).toEqual([
+			"Task 1",
+		]);
+	});
+
+	it("counts the other kinds without the facets of the chosen one", async () => {
+		const counted = await call<{ counts: Record<string, number> }>(
+			"query",
+			{ kind: "builtin:notes/task", q: "", "facet.owner": "anna" },
+			ANNA,
+		);
+		expect(counted.counts["builtin:notes/task"]).toBe(1);
+		expect(counted.counts["builtin:notes/note"]).toBeGreaterThan(0);
+	});
+
 	it("ignores facet filters when more than one kind is selected, and empty facet values", async () => {
 		const several = await call<{ rows: { title: string }[] }>(
 			"query",
@@ -907,6 +938,37 @@ describe("the push API, facets, paging and settings", () => {
 			ANNA,
 		);
 		expect(none.rows).toEqual([]);
+		// A form without JavaScript still sends the choice made for another kind.
+		const foreign = await call<{ rows: unknown[] }>(
+			"query",
+			{ kind: "builtin:search/protocol", q: "", "facet.status": "open" },
+			ANNA,
+		);
+		expect(foreign.rows.length).toBeGreaterThan(0);
+	});
+
+	it("offers the kinds and the readable meeting types before there is a search", async () => {
+		const offered = await call<{
+			kinds: { id: string; facets: { key: string }[] }[];
+			types: { id: string; name: string }[];
+		}>("filters", {}, ANNA);
+		expect(offered.kinds.map((kind) => kind.id)).toEqual(
+			expect.arrayContaining(["builtin:notes/task", "builtin:search/protocol"]),
+		);
+		expect(
+			offered.kinds
+				.find((kind) => kind.id === "builtin:notes/task")
+				?.facets.map((facet) => facet.key),
+		).toEqual(["due", "owner", "done"]);
+		expect(offered.types).toEqual([
+			{ id: "board", name: "Board" },
+			{ id: "club", name: "Club" },
+		]);
+	});
+
+	it("offers a visitor no kinds, as visitors find protocols only", async () => {
+		const offered = await call<{ kinds: unknown[] }>("filters", {}, ANONYMOUS);
+		expect(offered.kinds).toEqual([]);
 	});
 
 	it("pages results of 20 and clamps the page number", async () => {
