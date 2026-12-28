@@ -45,6 +45,10 @@ Changes made while the export runs may or may not be included.
 - The logs (audit, mail and print) and the earlier versions of protocols and PDF templates.
 - The data of plugins that are switched off.
 
+## Importing an export
+
+Administrators can bring the protocols of an export into another instance with the official plugin **Import**. It takes the protocols and their attachments, not the other data.
+
 ## For operators
 
 - The instance that builds the export writes the file to its temporary directory first (`TMPDIR`, usually `/tmp`). It needs room for the whole file.

@@ -314,6 +314,7 @@ Every write runs for whoever your code acts for (see [Whose rights your code has
 | --- | --- | --- | --- |
 | `edit({ protocolId, change })` | changes the text: front matter, agenda items, blocks or all of it | `core:protocol.edit` and `core:protocol.read-internal` | `"edit"` |
 | `editFrontMatter`, `editBlocks`, `appendToItem` | change one key, the blocks of one type, or add to one agenda item | `core:protocol.edit` | `"edit"` |
+| `issueIds({ protocolId, namespace, count })` | gives new IDs, such as `M-12`, for items you are about to write | `core:protocol.edit` | `"edit"` |
 | `create({ typeId, date, … })` | creates a planned protocol from the type's agenda, or from your `markdown` | `core:protocol.create` | `"create"` |
 | `deletePlanned(protocolId)` | deletes a protocol that is still planned | `core:protocol.delete` | `"create"` |
 | `changeStatus({ protocolId, to })` | starts, reopens (`"in-progress"`) or compiles (`"draft"`) | `core:protocol.edit` | `"lifecycle"` |
@@ -343,7 +344,11 @@ await ctx.protocols.edit({
 - Only the lines you changed are written, so the authorship of the others and the cursors of open editors stay.
 - The draft shows internal parts, also when the caller did not ask for them. Return nothing from them.
 - Items are named by their `anchor`, blocks by their `position`. Read `agenda` or `blocks()` again after a change that adds, moves or removes one.
+- `draft.replaceBlock(position, markdown)` puts text in the place of a block, and an empty text takes it away.
+- `draft.ids` lists the IDs in the text: those of blocks and task lines (`M-12`, `T-4`) and those in references (`[[M-12]]`). `draft.renameIds({ "M-12": "M-40" })` changes an item and every reference to it in this text, and `null` takes an ID away.
 - A call that would change more of the agenda than it names, such as content with a heading or an open fence, throws a `ProtocolDraftError`. `setText` replaces everything and leaves that to you.
+
+**A text from elsewhere**, such as an import, has IDs that name other items on this instance. Create the protocol first, ask `issueIds` for new ones in the namespace (`M` for `M-12`), and write the text with `renameIds` in the same `edit`.
 
 **What holds for everybody**, the system too: a protocol that is publishing or published cannot be edited (unpublish it first), publishing runs the same checks and hooks as the button, and a block may not go where the nesting rules forbid it. A locked agenda holds users without `core:protocol.agenda.override`, but not the system.
 
@@ -1116,7 +1121,7 @@ An overview to find things by; the declarations in the SDK describe each call ex
 | `ctx.protocols.get`, `ctx.protocols.getBySlug`, `ctx.protocols.getType` | a protocol without its text, by its ID or by the last part of its address, and a meeting type |
 | `ctx.protocols.find`, `ctx.protocols.listIds` | protocols by type, status and date, and the IDs of all, page by page |
 | `ctx.protocols.readText`, `ctx.protocols.readTree`, `ctx.protocols.readAgenda` | the Markdown text, the parsed text with the `access` of each part, and the agenda items. The first two take `version: "public"` or `"internal"` |
-| `ctx.protocols.edit`, `ctx.protocols.editFrontMatter`, `ctx.protocols.editBlocks`, `ctx.protocols.appendToItem`, `ctx.protocols.create`, `ctx.protocols.changeStatus`, `ctx.protocols.publish`, `ctx.protocols.unpublish`, `ctx.protocols.deletePlanned` | [changing protocols](#changing-protocols) |
+| `ctx.protocols.edit`, `ctx.protocols.editFrontMatter`, `ctx.protocols.editBlocks`, `ctx.protocols.appendToItem`, `ctx.protocols.issueIds`, `ctx.protocols.create`, `ctx.protocols.changeStatus`, `ctx.protocols.publish`, `ctx.protocols.unpublish`, `ctx.protocols.deletePlanned` | [changing protocols](#changing-protocols) |
 | `ctx.protocols.exportPdf`, `ctx.protocols.exportHtml`, `ctx.protocols.readStoredExport` | the PDF of a protocol or of one block, the page it is printed from as HTML with embedded images, and a file you added at publishing |
 | `ctx.text.toPlainText` | Markdown without its syntax, as the search reads it |
 | `ctx.identity.assign` | gives your blocks their numbers when a protocol is compiled |

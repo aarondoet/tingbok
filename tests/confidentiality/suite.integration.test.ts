@@ -87,6 +87,7 @@ const notWired = {
 	editFrontMatter: refuse,
 	editBlocks: refuse,
 	appendToItem: refuse,
+	issueIds: refuse,
 	exportPdf: refuse,
 	exportHtml: refuse,
 	readStoredExport: refuse,

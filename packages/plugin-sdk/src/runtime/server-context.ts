@@ -101,6 +101,7 @@ const PROTOCOL_METHODS: Record<keyof ProtocolReader, true> = {
 	editFrontMatter: true,
 	editBlocks: true,
 	edit: true,
+	issueIds: true,
 	create: true,
 	deletePlanned: true,
 	changeStatus: true,

@@ -1,0 +1,116 @@
+{
+	"title": "Import",
+	"description": "Brings protocols of another instance, and minutes in Markdown, into this one.",
+	"permission_use": "Import protocols",
+	"heading": "Import protocols",
+	"intro": "Choose the ZIP of a protocol, the ZIP of a data export, or Markdown files. Nothing is imported before you have seen what is in them.",
+	"one_instance": "Choose files of one instance at a time: its numbers for people, motions and todos mean something else on every other one.",
+	"files": "Files (.zip or .md)",
+	"folder": "Or a folder with such files",
+	"reading": "Reading the files …",
+	"read_failed": "The files could not be checked. Try again.",
+	"nothing": "There are no protocols and no Markdown files in what you chose.",
+	"too_many": ".input {$max :integer}\n{{There are too many protocols: an import takes at most {$max}. Choose fewer files.}}",
+	"found": {
+		"message": ".input {$count :integer}\n.match $count\none {{Found one protocol.}}\n* {{Found {$count} protocols.}}",
+		"description": "Announced after the chosen files were read."
+	},
+	"problems": "Files that cannot be read",
+	"problem_newer": "Written by a newer version of Tingbok. Update this instance first.",
+	"problem_damaged": "Damaged or incomplete.",
+	"problem_too_long": "The text is too long.",
+	"problem_front_matter": "The front matter at the beginning of the file is not valid YAML.",
+	"problem_second_instance": "This is the export of a second instance. Import it by itself.",
+	"known": {
+		"message": ".input {$count :integer}\n.match $count\none {{One protocol is here already}}\n* {{{$count} protocols are here already}}",
+		"description": "Title of a list of protocols that will not be imported again."
+	},
+	"protocols": "Protocols to import",
+	"select": {
+		"message": "Import {$name}",
+		"description": "Label of the checkbox of a protocol."
+	},
+	"column_name": "Name",
+	"column_date": "Date",
+	"column_type": "Meeting type in the file",
+	"column_attachments": "Attachments",
+	"unfinished": {
+		"message": "Begun earlier",
+		"description": "Badge on a protocol whose import was interrupted. It continues from there."
+	},
+	"dates": {
+		"message": "Dates",
+		"description": "Heading above date fields: calendar dates, not data."
+	},
+	"dates_hint": "The files do not say when these meetings were.",
+	"types": "Meeting types",
+	"types_none": "There is no meeting type yet in which you may create protocols.",
+	"type_of": {
+		"message": "Protocols of “{$name}” go to",
+		"description": "Label of a list of the meeting types of this instance."
+	},
+	"type_of_loose": {
+		"message": "Markdown files go to",
+		"description": "Label of a list of the meeting types of this instance."
+	},
+	"type_choose": "Choose a meeting type",
+	"people": "People",
+	"people_hint": "The attendance lists name these people by a number that only means something where the files come from. Say who they are here.",
+	"person": {
+		"message": ".input {$count :integer}\n.match $count\none {{{$name}, in one protocol}}\n* {{{$name}, in {$count} protocols}}",
+		"description": "Label of the choice who somebody in the files is here. The name is a number such as P-12 when the files say no more."
+	},
+	"person_match": "{$name} (@{$handle})",
+	"person_pick": "Somebody else …",
+	"person_guest": "New guest “{$name}”",
+	"person_leave": "Leave out",
+	"person_picker": {
+		"message": "{$name} is",
+		"description": "Label of a search field for a person."
+	},
+	"state": "Status after the import",
+	"state_planned": "Planned",
+	"state_in_progress": "In progress",
+	"state_draft": "Draft",
+	"state_hint": "Nothing is published. You publish a protocol on its own page.",
+	"state_warning": "Open todos of these protocols become active. The people responsible get reminders about them by mail, also for due dates that are long past. Choose “Planned” to avoid this.",
+	"start": {
+		"message": ".input {$count :integer}\n.match $count\none {{Import one protocol}}\n* {{Import {$count} protocols}}",
+		"description": "Button."
+	},
+	"incomplete": "Choose a meeting type and a date for every protocol first.",
+	"result": "Result",
+	"running": ".input {$done :integer}\n.input {$count :integer}\n{{{$done} of {$count} imported. Keep this page open.}}",
+	"finished": ".input {$done :integer}\n.input {$count :integer}\n{{{$done} of {$count} imported.}}",
+	"import_failed": "The import could not begin. Try again.",
+	"outcome_waiting": "Waiting",
+	"outcome_done": "Imported",
+	"outcome_failed": "Failed",
+	"left_out": "Not in the attendance list: {$people :list}",
+	"skipped_missing": {
+		"message": "{$name} is missing in the files.",
+		"description": "About an attachment."
+	},
+	"skipped_too_large": {
+		"message": "{$name} is too large for this instance.",
+		"description": "About an attachment."
+	},
+	"skipped_refused": {
+		"message": "{$name} was refused: this instance does not allow files of this type or name.",
+		"description": "About an attachment."
+	},
+	"try_again": {
+		"message": "Try the failed ones again",
+		"description": "Button."
+	},
+	"more": {
+		"message": "Import more",
+		"description": "Button that goes back to choosing files."
+	},
+	"meeting_label": {
+		"message": "Next meeting:",
+		"description": "Written into an imported protocol before the date, title and place of a meeting that is over."
+	},
+	"meeting_day": "{$date :date style=long}",
+	"meeting_time": "{$date :datetime dateStyle=long timeStyle=short}"
+}

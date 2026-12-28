@@ -314,6 +314,7 @@ Jede Änderung läuft für den, für den dein Code handelt (siehe [Mit wessen Re
 | --- | --- | --- | --- |
 | `edit({ protocolId, change })` | ändert den Text: Kopfdaten, Tagesordnungspunkte, Blöcke oder alles | `core:protocol.edit` und `core:protocol.read-internal` | `"edit"` |
 | `editFrontMatter`, `editBlocks`, `appendToItem` | ändern einen Schlüssel oder die Blöcke eines Typs oder ergänzen einen Tagesordnungspunkt | `core:protocol.edit` | `"edit"` |
+| `issueIds({ protocolId, namespace, count })` | gibt neue IDs wie `M-12` für Einträge, die du gleich schreibst | `core:protocol.edit` | `"edit"` |
 | `create({ typeId, date, … })` | legt ein geplantes Protokoll an, aus der Tagesordnung der Sitzungsart oder aus deinem `markdown` | `core:protocol.create` | `"create"` |
 | `deletePlanned(protocolId)` | löscht ein Protokoll, das noch geplant ist | `core:protocol.delete` | `"create"` |
 | `changeStatus({ protocolId, to })` | startet, öffnet wieder (`"in-progress"`) oder kompiliert (`"draft"`) | `core:protocol.edit` | `"lifecycle"` |
@@ -343,7 +344,11 @@ await ctx.protocols.edit({
 - Geschrieben werden nur die Zeilen, die du geändert hast. Die Urheberschaft der übrigen und die Cursor offener Editoren bleiben.
 - Der Entwurf zeigt interne Teile, auch wenn der Aufrufer nicht danach gefragt hat. Gib nichts daraus zurück.
 - Tagesordnungspunkte benennt ihr `anchor`, Blöcke ihre `position`. Lies `agenda` oder `blocks()` neu, nachdem du etwas hinzugefügt, verschoben oder entfernt hast.
+- `draft.replaceBlock(position, markdown)` setzt Text an die Stelle eines Blocks, und ein leerer Text entfernt ihn.
+- `draft.ids` listet die IDs im Text: die von Blöcken und Aufgabenzeilen (`M-12`, `T-4`) und die in Verweisen (`[[M-12]]`). `draft.renameIds({ "M-12": "M-40" })` ändert einen Eintrag und jeden Verweis darauf in diesem Text, und `null` entfernt eine ID.
 - Ein Aufruf, der mehr an der Tagesordnung ändern würde, als er nennt, etwa ein Inhalt mit einer Überschrift oder einem offenen Codeblock, wirft einen `ProtocolDraftError`. `setText` ersetzt alles und überlässt das dir.
+
+**Ein Text von anderswo**, etwa aus einem Import, hat IDs, die auf dieser Instanz andere Einträge benennen. Lege zuerst das Protokoll an, hole dir mit `issueIds` neue für den Namensraum (`M` bei `M-12`) und schreibe den Text im selben `edit` mit `renameIds`.
 
 **Was für alle gilt**, auch für das System: Ein Protokoll, das gerade veröffentlicht wird oder veröffentlicht ist, lässt sich nicht bearbeiten (nimm die Veröffentlichung erst zurück), das Veröffentlichen durchläuft dieselben Prüfungen und Hooks wie die Schaltfläche, und ein Block darf nicht dort stehen, wo die Verschachtelungsregeln ihn verbieten. Eine gesperrte Tagesordnung hält Benutzer ohne `core:protocol.agenda.override` auf, das System nicht.
 
@@ -1116,7 +1121,7 @@ Eine Übersicht zum Nachschlagen; genau beschreiben die Deklarationen im SDK jed
 | `ctx.protocols.get`, `ctx.protocols.getBySlug`, `ctx.protocols.getType` | ein Protokoll ohne seinen Text, über seine ID oder den letzten Teil seiner Adresse, und eine Sitzungsart |
 | `ctx.protocols.find`, `ctx.protocols.listIds` | Protokolle nach Sitzungsart, Status und Datum, und die IDs aller, jeweils seitenweise |
 | `ctx.protocols.readText`, `ctx.protocols.readTree`, `ctx.protocols.readAgenda` | der Markdown-Text, der eingelesene Text mit dem `access` jedes Teils und die Tagesordnungspunkte. Die ersten beiden nehmen `version: "public"` oder `"internal"` |
-| `ctx.protocols.edit`, `ctx.protocols.editFrontMatter`, `ctx.protocols.editBlocks`, `ctx.protocols.appendToItem`, `ctx.protocols.create`, `ctx.protocols.changeStatus`, `ctx.protocols.publish`, `ctx.protocols.unpublish`, `ctx.protocols.deletePlanned` | [Protokolle ändern](#protokolle-ändern) |
+| `ctx.protocols.edit`, `ctx.protocols.editFrontMatter`, `ctx.protocols.editBlocks`, `ctx.protocols.appendToItem`, `ctx.protocols.issueIds`, `ctx.protocols.create`, `ctx.protocols.changeStatus`, `ctx.protocols.publish`, `ctx.protocols.unpublish`, `ctx.protocols.deletePlanned` | [Protokolle ändern](#protokolle-ändern) |
 | `ctx.protocols.exportPdf`, `ctx.protocols.exportHtml`, `ctx.protocols.readStoredExport` | das PDF eines Protokolls oder eines Blocks, die Seite, aus der es gedruckt wird, als HTML mit eingebetteten Bildern, und eine Datei, die du beim Veröffentlichen hinzugefügt hast |
 | `ctx.text.toPlainText` | Markdown ohne seine Syntax, so wie die Suche es liest |
 | `ctx.identity.assign` | gibt deinen Blöcken beim Kompilieren eines Protokolls ihre Nummern |

@@ -306,6 +306,8 @@ describe("the writes of a plugin", () => {
 			afterCommit,
 			actor: () => actor,
 			demand: () => {},
+			context: async () => ({ locale: "en", timeZone: "UTC" }),
+			asSystem: (fn) => fn(),
 		});
 		const all = () => [
 			writes.editFrontMatter({

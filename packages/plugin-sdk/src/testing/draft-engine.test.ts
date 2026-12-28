@@ -237,3 +237,66 @@ describe("changing blocks and the whole text", () => {
 		expect(after(TEXT, (draft) => draft.setText("new"))).toBe("new");
 	});
 });
+
+describe("the IDs of a draft", () => {
+	const text = `See [[M-1]].
+
+\`\`\`motion
+---
+id: "M-1"
+votes: "5/1/2"
+---
+\`\`\`
+
+- [ ] Order paper {#T-1 due=2027-01-01}
+- [x] Ask {#T-2}
+`;
+
+	it("are read and renamed in blocks, task lines and references", () => {
+		expect(draftOf(text).ids).toEqual([
+			{ id: "M-1", kind: "reference" },
+			{ id: "M-1", kind: "item" },
+			{ id: "T-1", kind: "item" },
+			{ id: "T-2", kind: "item" },
+		]);
+		const renamed = after(text, (draft) =>
+			draft.renameIds({ "M-1": "M-7", "T-1": "T-2", "T-2": "T-1" }),
+		);
+		expect(renamed).toBe(
+			text
+				.replaceAll("M-1", "M-7")
+				.replace("#T-1 due", "#T-2 due")
+				.replace("Ask {#T-2}", "Ask {#T-1}"),
+		);
+	});
+
+	it("stay as they are without a new name", () => {
+		expect(after(text, (draft) => draft.renameIds({ X: "Y" }))).toBe(text);
+	});
+
+	it("go away with null", () => {
+		expect(
+			after(text, (draft) =>
+				draft.renameIds({ "M-1": null, "T-1": null, "T-2": null }),
+			),
+		).toBe(`See M-1.
+
+\`\`\`motion
+---
+votes: "5/1/2"
+---
+\`\`\`
+
+- [ ] Order paper {due=2027-01-01}
+- [x] Ask
+`);
+	});
+});
+
+it("puts text in the place of a block", () => {
+	expect(
+		after("One\n\n```note\nRaise\n```\n\nTwo\n", (draft) =>
+			draft.replaceBlock(0, "A line.\n"),
+		),
+	).toBe("One\n\nA line.\n\nTwo\n");
+});

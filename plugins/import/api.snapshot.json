@@ -1,0 +1,33 @@
+{
+	"api": {
+		"actions": {
+			"begin": "tingbok:import.use",
+			"compare": "tingbok:import.use",
+			"create": "tingbok:import.use",
+			"finish": "tingbok:import.use",
+			"write": "tingbok:import.use"
+		},
+		"components": {},
+		"events": {
+			"protocol.imported": "event"
+		},
+		"exports": {
+			"client": {},
+			"server": {}
+		},
+		"frontmatter": {},
+		"hookPoints": {},
+		"permissions": {
+			"tingbok:import.use": {
+				"scope": "global"
+			}
+		},
+		"ruleActions": {},
+		"ruleTriggers": {},
+		"settings": {},
+		"slots": {},
+		"syntax": {}
+	},
+	"id": "tingbok:import",
+	"version": "0.0.0"
+}

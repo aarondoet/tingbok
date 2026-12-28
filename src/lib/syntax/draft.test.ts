@@ -149,3 +149,155 @@ describe("a draft on the document format", () => {
 		expect(draft.agenda[1]).toMatchObject({ title: "Wages", internal: true });
 	});
 });
+
+describe("the IDs of a draft", () => {
+	const text = [
+		"---",
+		"date: 2026-12-24",
+		"attendees:",
+		"  - person: P-1",
+		"---",
+		"",
+		"## Budget {#A-1}",
+		"",
+		"See [[M-1]], *also* [[M-2]] and `[[M-1]]`.",
+		"",
+		"```motion",
+		"---",
+		"id: M-1 # the first",
+		"votes: 5/1/2",
+		"---",
+		"We *agree*, as in [[M-2]].",
+		"```",
+		"",
+		"````internal",
+		"```motion",
+		"---",
+		"id: M-2",
+		"---",
+		"Secret",
+		"```",
+		"````",
+		"",
+		"```motion",
+		"---",
+		"id: 3",
+		"---",
+		"```",
+		"",
+		"```motion",
+		"---",
+		"id: [",
+		"---",
+		"```",
+		"",
+		"- [ ] Order *paper* {#T-1 due=2027-01-01}",
+		"  - [x] Ask, see [[T-1]] {#T-2}",
+		"- [ ] Not numbered",
+		"- No task {#T-3}",
+		"",
+	].join("\n");
+
+	it("are those of blocks, task lines and references, at any depth", () => {
+		expect(draftOf(text).ids).toEqual([
+			{ id: "M-1", kind: "reference" },
+			{ id: "M-2", kind: "reference" },
+			{ id: "M-1", kind: "item" },
+			{ id: "M-2", kind: "reference" },
+			{ id: "M-2", kind: "item" },
+			{ id: "T-1", kind: "item" },
+			{ id: "T-2", kind: "item" },
+			{ id: "T-1", kind: "reference" },
+		]);
+	});
+
+	it("change all at once, and the rest of the text stays as it is", () => {
+		const renamed = after(text, (draft) =>
+			draft.renameIds({ "M-1": "M-2", "M-2": "M-1", "T-1": "T-9", X: "Y" }),
+		);
+		expect(renamed).toBe(
+			text
+				.replace("[[M-1]], *also* [[M-2]] and", "[[M-2]], *also* [[M-1]] and")
+				.replace("id: M-1 #", "id: M-2 #")
+				.replace("as in [[M-2]]", "as in [[M-1]]")
+				.replace("id: M-2\n", "id: M-1\n")
+				.replace("{#T-1 due", "{#T-9 due")
+				.replace("see [[T-1]]", "see [[T-9]]"),
+		);
+		expect(
+			after(text, (draft) => draft.renameIds({ "M-1": "M-1", Z: null })),
+		).toBe(text);
+	});
+
+	it("take the front matter with them when it holds nothing else", () => {
+		expect(
+			after("```motion\n---\nid: M-1\n---\nWe *agree*.\n```\n", (draft) =>
+				draft.renameIds({ "M-1": null }),
+			),
+		).toBe("```motion\nWe *agree*.\n```\n");
+	});
+
+	it("go away with null, and a reference stays as its text", () => {
+		const without = after(text, (draft) =>
+			draft.renameIds({ "M-1": null, "T-1": null, "T-2": null }),
+		);
+		expect(without).toContain("See M-1, *also* [[M-2]] and `[[M-1]]`.");
+		expect(without).toContain("```motion\n---\nvotes: 5/1/2\n---\nWe *agree*");
+		expect(without).toContain(
+			"- [ ] Order *paper* {due=2027-01-01}\n  - [x] Ask, see T-1\n- [ ] Not",
+		);
+		expect(draftOf(without).ids.map(({ id }) => id)).toEqual([
+			"M-2",
+			"M-2",
+			"M-2",
+		]);
+	});
+});
+
+describe("replacing a block of a draft", () => {
+	const text = [
+		"## One",
+		"",
+		"Before *it*.",
+		"",
+		"```motion",
+		"---",
+		"votes: 5/1/2",
+		"---",
+		"```",
+		"",
+		"````internal",
+		"First",
+		"",
+		"```motion",
+		"Secret",
+		"```",
+		"````",
+		"",
+		"## Two",
+		"",
+	].join("\n");
+
+	it("puts text in its place, also inside an internal part, and leaves the rest", () => {
+		expect(
+			after(text, (draft) => {
+				// The first motion, then the one inside the internal part.
+				draft.replaceBlock(2, "Now *text*.\n\n- [ ] And a task\n");
+				draft.replaceBlock(0, "");
+			}),
+		).toBe(
+			"## One\n\nBefore *it*.\n\n```internal\nFirst\n\nNow *text*.\n\n- [ ] And a task\n```\n\n## Two\n",
+		);
+	});
+
+	it("is refused for a block that is not there, and for text that changes the agenda", () => {
+		const draft = draftOf(text);
+		expect(() => draft.replaceBlock(3, "")).toThrow(
+			refusedWith("invalid-input"),
+		);
+		expect(() => draft.replaceBlock(0, "## Three")).toThrow(
+			refusedWith("append-changes-agenda"),
+		);
+		expect(draft.text).toBe(text);
+	});
+});

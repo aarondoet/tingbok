@@ -717,6 +717,18 @@ export interface ProtocolReader {
 		change: (draft: ProtocolDraft) => void;
 	}): Promise<{ changed: boolean }>;
 	/**
+	 * New IDs for items that a change of yours will write into the protocol, such as `["M-12", "M-13"]` for two of
+	 * the `namespace` `M`: from the plugin that owns the namespace, as a compile gives them. Use it for a text from
+	 * elsewhere, whose IDs name other items here, together with `renameIds` of a draft. An ID you do not use stays
+	 * unused. `count` is at most 1000. An empty list when no plugin that runs gives blocks or task lines such IDs.
+	 * The same rules as `edit`, without the right to read internal parts.
+	 */
+	issueIds(input: {
+		protocolId: string;
+		namespace: string;
+		count: number;
+	}): Promise<string[]>;
+	/**
 	 * Creates a planned protocol of a meeting type; a user needs `core:protocol.create` on it, and at system level
 	 * the plugin declares `protocolAccess: ["create"]`. `date` is a date, or a date and a time. `frontMatter` holds
 	 * further front-matter keys (not `date` and `end`).

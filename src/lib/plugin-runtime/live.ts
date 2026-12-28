@@ -603,6 +603,8 @@ function contextFor(
 					appendIn: appendUpdateIn,
 					afterCommit: notifyOpenRooms,
 					demand: protocolAccessOf(entry),
+					context: async () => (await instanceIndexerDeps()).context(),
+					asSystem: acting.asSystem,
 				}),
 				...livePluginLifecycle(entry),
 				...livePluginExports(id),

@@ -45,6 +45,10 @@ Die Dateien in `data` sind JSON Lines: ein Eintrag je Zeile, mit `id`, `at` (dem
 - Die Aufzeichnungen (Prüfprotokoll, Mail und Druck) und die früheren Fassungen von Protokollen und PDF-Vorlagen.
 - Die Daten ausgeschalteter Plugins.
 
+## Einen Export importieren
+
+Mit dem offiziellen Plugin **Import** holen Administratoren die Protokolle eines Exports in eine andere Instanz. Es nimmt die Protokolle und ihre Anhänge, nicht die übrigen Daten.
+
 ## Für Betreiber
 
 - Die Instanz, die den Export erstellt, schreibt die Datei zuerst in ihr temporäres Verzeichnis (`TMPDIR`, meist `/tmp`). Dort muss Platz für die ganze Datei sein.

@@ -522,6 +522,8 @@ interface FakeProtocolState {
 	/** The protocols plugins created, by their id, and the origin keys that name them. */
 	readonly created: Map<string, { typeId: string; slug: string }>;
 	readonly byOrigin: Map<string, string>;
+	/** The highest number issued in each identity namespace. */
+	readonly issued: Map<string, number>;
 	/** The attachments by protocol, once a plugin changed them. */
 	readonly attachments: Map<string, TestAttachment[]>;
 	/** How many were created, for their ids. */
@@ -691,6 +693,17 @@ function fakeProtocolReader(
 			if (draft.text === before) return { changed: false };
 			changeText(protocolId, draft.text);
 			return { changed: true };
+		},
+		// Every namespace has an owner here, and its IDs start at 1001.
+		issueIds: async ({ protocolId, namespace, count }) => {
+			writable("edit");
+			open(protocolId);
+			const issued = state.issued.get(namespace) ?? 1000;
+			state.issued.set(namespace, issued + count);
+			return Array.from(
+				{ length: count },
+				(_, index) => `${namespace}-${issued + index + 1}`,
+			);
 		},
 		editFrontMatter: async ({ protocolId: id, key, change }) => {
 			writable("edit");
@@ -1632,6 +1645,7 @@ export async function createTestHost(
 		changed: new Map(),
 		created: new Map(),
 		byOrigin: new Map(),
+		issued: new Map(),
 		attachments: new Map(),
 		count: 0,
 	};

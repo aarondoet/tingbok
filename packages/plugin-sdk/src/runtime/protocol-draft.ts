@@ -7,6 +7,7 @@
  */
 import {
 	type DraftBlock,
+	type DraftId,
 	type DraftItem,
 	type DraftPlace,
 	type ProtocolDraft,
@@ -42,6 +43,12 @@ export interface DraftEngine {
 		position: number,
 		update: Parameters<ProtocolDraft["updateBlock"]>[1],
 	): string;
+	/** The text with Markdown in the place of the block at this position of `blocks`. */
+	withoutBlock(text: string, position: number, markdown: string): string;
+	/** The IDs of items and references in order. */
+	ids(text: string): readonly DraftId[];
+	/** The text with every ID that `names` has given its new one; `null` takes it away. */
+	withIds(text: string, names: ReadonlyMap<string, string | null>): string;
 	/** The attribute group that ends a heading's text; empty without one. */
 	attributesOf(title: string): string;
 }
@@ -177,6 +184,14 @@ export function createProtocolDraft(
 		}
 		text = next;
 	};
+	const requireBlock = (position: number) => {
+		if (engine.blocks(text)[position] === undefined) {
+			throw new ProtocolDraftError(
+				"invalid-input",
+				`The text has no block ${position}`,
+			);
+		}
+	};
 	/** Writes the items in a new order or number. */
 	const rebuild = (
 		sections: readonly DraftSection[],
@@ -275,13 +290,21 @@ export function createProtocolDraft(
 				: all.filter((block) => block.lang === lang);
 		},
 		updateBlock(position, update) {
-			if (engine.blocks(text)[position] === undefined) {
-				throw new ProtocolDraftError(
-					"invalid-input",
-					`The text has no block ${position}`,
-				);
-			}
+			requireBlock(position);
 			accept(engine.withBlock(text, position, update), engine.sections(text));
+		},
+		replaceBlock(position, markdown) {
+			requireBlock(position);
+			accept(
+				engine.withoutBlock(text, position, markdown),
+				engine.sections(text),
+			);
+		},
+		get ids() {
+			return engine.ids(text);
+		},
+		renameIds(names) {
+			text = engine.withIds(text, new Map(Object.entries(names)));
 		},
 	};
 }
