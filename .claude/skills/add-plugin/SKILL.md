@@ -27,7 +27,7 @@ Files in the folder:
 
 | File | Purpose |
 | --- | --- |
-| `package.json` | The `tingbokPlugin` block: `id`, `manifest`, `server`, `client`. The build reads the id from here, before evaluating any code, and checks it equals the manifest's. A built-in's name is `@tingbok/builtin-<name>`, `private`, `type: module` |
+| `package.json` | The `tingbokPlugin` block: `id`, `manifest`, `server`, `client`, and `binaries` for programs that cannot be bundled (address, SHA-256 and file for each platform; `ctx.binaries.path`). The build reads the id from here, before evaluating any code, and checks it equals the manifest's. A built-in's name is `@tingbok/builtin-<name>`, `private`, `type: module` |
 | `manifest.ts` | `definePlugin({ … })`, see step 2 |
 | `server.ts` | `defineServer({ manifest, actions, setup })` |
 | `client.ts` | `defineClient(({ ui }) => …)` if it has UI, with `.svelte` components |
