@@ -1,6 +1,7 @@
 vi.mock("../jobs/index.ts", () => ({
 	jobs: () => ({ enqueue: async () => "job" }),
 }));
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { configFor } from "../../../../tests/helpers/db.ts";
 import { useTestDatabase } from "../../../../tests/helpers/postgres.ts";
@@ -71,6 +72,28 @@ describe("the protocol list", () => {
 			status: "in-progress",
 			date: "2026-02-05",
 		});
+	});
+
+	it("lists a planned meeting that moved under its new date, and finds it there", async () => {
+		const at = { slug: "lboard-2026-01-05" };
+		const [row] = await db.query.protocol.findMany({ where: at });
+		const start = (startsAtLocal: Temporal.PlainDateTime | null) =>
+			db
+				.update(protocol)
+				.set({ startsAtLocal, dateOnly: false })
+				.where(eq(protocol.id, row!.id));
+		await start(Temporal.PlainDateTime.from("2026-04-09T18:00"));
+		const filter = await filterAll();
+		const all = await listProtocols(db, filter, { page: 1 });
+		expect(all.rows[0]).toMatchObject({ ...at, status: "planned" });
+		expect(all.rows[0]?.date).toContain("2026-04-09");
+		const april = await listProtocols(db, filter, {
+			page: 1,
+			from: Temporal.PlainDate.from("2026-04-01"),
+			to: Temporal.PlainDate.from("2026-04-30"),
+		});
+		expect(april.rows.map(({ slug }) => slug)).toEqual([at.slug]);
+		await start(null);
 	});
 
 	it("filters by type, status and a date range", async () => {

@@ -219,7 +219,7 @@ export function accessChecker(deps: ProtocolReaderDeps): AccessChecker {
 	};
 }
 
-/** The date of a protocol: its start in the front matter, else the date in its slug (planned protocols). */
+/** The date of a protocol: its start in the front matter, else the date in its slug (a text without a date). */
 export function dateOf(
 	row: Pick<ProtocolRow, "slug" | "startsAtLocal" | "dateOnly">,
 ): Temporal.PlainDate | Temporal.PlainDateTime {
@@ -296,7 +296,7 @@ function readableProtocols(filter: TypeFilter): SQL {
 
 /**
  * The summaries of the protocols that match (`find` in the SDK): ordered by listed date then id, or by the last
- * publish, newest first. The listed date is the start or, for a planned protocol without one, the date in its slug:
+ * publish, newest first. The listed date is the start or, for a protocol without one, the date in its slug:
  * the same rule as `dateOf`, in SQL.
  */
 async function findProtocols(

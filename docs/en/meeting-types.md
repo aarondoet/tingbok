@@ -58,6 +58,8 @@ A rule does something once for each protocol at a set time: before or after the 
 
 With a rule "before the start, 2880 minutes", the agenda is locked two days before the meeting. If the date of the protocol changes, the time of the rule moves along. A rule that has run does not run again for the same protocol.
 
+If the time of a rule "before the start" has already passed, for example because the meeting was planned at short notice, the rule runs at once, but only until the meeting starts. A rule "after the start" waits until somebody has started the meeting, so a meeting that never took place triggers nothing.
+
 When a plugin is switched off, the rules that need it stay and are marked as inactive. They run once the plugin is back on. When the plugin is no longer installed, choose something else for the rule or remove it.
 
 ## Search engines and PDF

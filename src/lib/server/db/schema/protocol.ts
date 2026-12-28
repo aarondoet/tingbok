@@ -50,7 +50,7 @@ export const protocol = pgTable(
 		status: text("status", { enum: PROTOCOL_STATUSES })
 			.notNull()
 			.default("planned"),
-		/** Wall-clock start and end from the front matter, written by the indexer. Empty while planned. */
+		/** Wall-clock start and end from the front matter, written by the indexer; empty until it ran, and while the text gives none. */
 		startsAtLocal: plainDateTime("starts_at_local"),
 		endsAtLocal: plainDateTime("ends_at_local"),
 		/** The protocol has a date and no time of day. */

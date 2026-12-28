@@ -224,6 +224,45 @@ describe("scheduling a protocol's rules", () => {
 		expect(await agendaLockedAt(protocolId)).toBeNull();
 	});
 
+	it("queues a late rule at once while the meeting is ahead, and not once its start has passed", async () => {
+		const week = { ...RULE, trigger: { kind: "before-start", offset: "P7D" } };
+		const { protocolId } = await setup({ rules: [week] });
+		const data = {
+			protocolId,
+			ruleId: "lock-before",
+			at: "2027-03-21T11:00:00Z",
+		};
+		const overdue = makeDeps({
+			clock: () => Temporal.Instant.from("2027-03-25T09:00:00Z"),
+		});
+		expect(await scheduleProtocol(overdue, protocolId)).toBe(1);
+		expect(lastEnqueue()[2]!.delay.total({ unit: "seconds" })).toBe(0);
+
+		keys.clear();
+		const over = makeDeps({
+			clock: () => Temporal.Instant.from("2027-03-28T10:00:00Z"),
+		});
+		expect(await scheduleProtocol(over, protocolId)).toBe(0);
+		// A job that waited until then does nothing either.
+		expect(await fireRule(over, data)).toBe("stale");
+		expect(await agendaLockedAt(protocolId)).toBeNull();
+		expect(await fireRule(overdue, data)).toBe("fired");
+		expect(await agendaLockedAt(protocolId)).not.toBeNull();
+	});
+
+	it("queues a rule after the start once somebody started the meeting", async () => {
+		const after = { ...RULE, trigger: { kind: "after-start", offset: "PT2H" } };
+		const { protocolId } = await setup({ rules: [after] });
+		const deps = makeDeps();
+		expect(await scheduleProtocol(deps, protocolId)).toBe(0);
+		await db
+			.update(protocol)
+			.set({ status: "in-progress" })
+			.where(eq(protocol.id, protocolId));
+		expect(await scheduleProtocol(deps, protocolId)).toBe(1);
+		expect(lastEnqueue()[1]).toMatchObject({ at: "2027-03-28T12:00:00Z" });
+	});
+
 	it("reschedules when the zone the protocol resolves to changes", async () => {
 		const { protocolId } = await setup();
 		await scheduleProtocol(

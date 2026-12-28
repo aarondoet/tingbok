@@ -58,6 +58,8 @@ Eine Regel tut für jedes Protokoll einmal etwas zu einem festen Zeitpunkt: vor 
 
 Mit der Regel „vor dem Beginn, 2880 Minuten“ wird die Tagesordnung zwei Tage vor der Sitzung gesperrt. Ändert sich das Datum des Protokolls, wandert der Zeitpunkt mit. Eine Regel, die gelaufen ist, läuft für dasselbe Protokoll nicht noch einmal.
 
+Ist der Zeitpunkt einer Regel „vor dem Beginn“ schon vorbei, etwa weil die Sitzung kurzfristig geplant wurde, läuft die Regel sofort, aber nur bis zum Beginn der Sitzung. Eine Regel „nach dem Beginn“ wartet, bis jemand die Sitzung gestartet hat; eine Sitzung, die nie stattfand, löst also nichts aus.
+
 Ist ein Plugin ausgeschaltet, bleiben die Regeln, die es brauchen, und sind als inaktiv gekennzeichnet. Sie laufen, sobald das Plugin wieder eingeschaltet ist. Ist das Plugin nicht mehr installiert, wähle für die Regel etwas anderes oder entferne sie.
 
 ## Suchmaschinen und PDF

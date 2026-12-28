@@ -79,11 +79,13 @@ describe("the rules jobs", () => {
 });
 
 describe("the outbox handler that starts a protocol's rules", () => {
-	it("listens to the creation, publishing and locking of protocols' agendas", () => {
+	it("listens to everything about a protocol that times its rules", () => {
 		const handler = rulesScheduleHandler(jobs);
 		expect(handler.name).toBe(RULES_SCHEDULE_HANDLER);
 		expect(handler.events).toEqual([
 			"core:protocol.create",
+			"core:protocol.update-meta",
+			"core:protocol.status-change",
 			"core:protocol.publish",
 			"core:agenda.lock",
 		]);

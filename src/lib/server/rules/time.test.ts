@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Temporal } from "#lib/time/temporal.ts";
-import { fireInstant, type FireFacts, startOf } from "./time.ts";
+import { fireInstant, type FireFacts, isTooLate, startOf } from "./time.ts";
 
 // Europe/Berlin changes to summer time on 2027-03-28 (02:00 becomes 03:00) and back on 2027-10-31.
 const BERLIN = "Europe/Berlin";
@@ -10,6 +10,7 @@ const facts = (overrides: Partial<FireFacts> = {}): FireFacts => ({
 	zone: BERLIN,
 	startsAtLocal: Temporal.PlainDateTime.from("2027-03-28T12:00"),
 	dateOnly: false,
+	started: true,
 	defaultStartTime: null,
 	createdAt: created,
 	publishedAt: null,
@@ -43,6 +44,15 @@ describe("fireInstant", () => {
 				facts(),
 			)?.toString(),
 		).toBe("2027-03-28T10:30:00Z");
+	});
+
+	it("has no instant after the start of a meeting that nobody started", () => {
+		const planned = facts({ started: false });
+		expect(
+			fireInstant({ kind: "after-start", offset: "PT30M" }, planned),
+		).toBeUndefined();
+		// The start of a planned meeting is known all the same: a rule before it has an instant.
+		expect(fireInstant({ kind: "before-start" }, planned)).toBeDefined();
 	});
 
 	it("subtracts a day as a wall-clock day across the change to summer time", () => {
@@ -181,6 +191,32 @@ describe("fireInstant", () => {
 		expect(() =>
 			fireInstant({ kind: "before-start", offset: "soon" }, facts()),
 		).toThrow();
+	});
+});
+
+describe("isTooLate", () => {
+	const week = { kind: "before-start", offset: "P7D" };
+	const late = (trigger: { kind: string; offset?: string }, now: string) =>
+		isTooLate(trigger, facts(), fireInstant(trigger, facts())!, at(now));
+
+	it("lets a rule that is late run while the start is ahead, and not after it", () => {
+		// The start is 10:00 UTC on 28 March; the rule was due a week before.
+		expect(late(week, "2027-03-21T10:00:00Z")).toBe(false);
+		expect(late(week, "2027-03-28T09:59:59Z")).toBe(false);
+		expect(late(week, "2027-03-28T10:00:00Z")).toBe(true);
+		expect(late(week, "2028-01-01T00:00:00Z")).toBe(true);
+	});
+
+	it("lets a rule that is due at the start run then, also when its job is a little late", () => {
+		const atStart = { kind: "before-start" };
+		expect(late(atStart, "2027-03-28T10:00:00Z")).toBe(false);
+		expect(late(atStart, "2027-03-28T10:15:00Z")).toBe(false);
+		expect(late(atStart, "2027-03-28T10:15:01Z")).toBe(true);
+	});
+
+	it("is about rules before the start only", () => {
+		expect(late({ kind: "after-start" }, "2028-01-01T00:00:00Z")).toBe(false);
+		expect(late({ kind: "on-create" }, "2028-01-01T00:00:00Z")).toBe(false);
 	});
 });
 

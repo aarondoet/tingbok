@@ -10,7 +10,7 @@ import { PUBLIC_URL } from "./session.ts";
 /*
  * A rule on two instances: the rule fires once for its protocol however many instances run the jobs, and it does
  * not fire again when the reconcile runs again. The reconcile is set to every minute here (the real one runs every
- * five minutes), and the protocol's start is in the past, so the fire job is due at once.
+ * five minutes), and the rule is late for a meeting that is still ahead, so the fire job is due at once.
  */
 const database = await useTestDatabase();
 const storageDir = mkdtempSync(join(tmpdir(), "tingbok-rules-"));
@@ -24,10 +24,10 @@ await startInstances(2, database, {
 	STORAGE_LOCAL_DIR: storageDir,
 });
 
-/** The rule fires for the protocol of an earlier date: its instant is already past. */
+/** The meeting is tomorrow, so the rule's instant, two days before, is already past. */
 const RULE = {
-	id: "lock-at-start",
-	trigger: { kind: "before-start" },
+	id: "lock-before",
+	trigger: { kind: "before-start", offset: "P2D" },
 	action: { id: "core/lock-agenda", config: {} },
 	enabled: true,
 };
@@ -61,7 +61,7 @@ it(
 		await database.sql`
 			INSERT INTO protocol (id, slug, type_id, status, starts_at_local, date_only)
 			VALUES (${protocolId}, ${`r${suffix}-2020-01-01`}, ${typeId}, 'planned',
-				'2020-01-01 10:00:00', false)`;
+				date_trunc('day', now()) + interval '1 day 23 hours', false)`;
 
 		// The reconcile reads its schedule from the queue's table on every pass: make it due every minute.
 		await database.sql`

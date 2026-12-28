@@ -1,8 +1,8 @@
 /*
  * The rules engine's jobs: the fire job (keyed per rule, protocol and instant), the per-protocol
  * reconcile (keyed per protocol), and the periodic reconcile that fans out to every protocol with rules. An
- * outbox handler queues the per-protocol reconcile when a protocol is created, published or its agenda is locked, so
- * on-create, after-publish and after-lock rules are scheduled at once, not at the next periodic run.
+ * outbox handler queues the per-protocol reconcile when a protocol is created or published, when its date or its status
+ * changes, or when its agenda is locked, so its rules are scheduled at once, not at the next periodic run.
  */
 import { getTimezone } from "#lib/time/timezone.ts";
 import type { JobDefinition } from "../jobs/types.ts";
@@ -69,16 +69,20 @@ export async function rulesJobs(
 	];
 }
 
-/** The outbox handler for the protocol create and publish events, which start the protocol's rules. */
+/** The outbox handler for the events of a protocol that give its rules an instant or move it. */
 export function rulesScheduleHandler(
 	jobs: () => Pick<RulesDeps["jobs"], "enqueue">,
 ): OutboxHandler {
 	return {
 		name: RULES_SCHEDULE_HANDLER,
-		// The outbox names of the hook points `protocol.create`, `protocol.publish` and `agenda.lock` (`core:<point>`).
-		events: ["protocol.create", "protocol.publish", "agenda.lock"].map(
-			(point) => `core:${point}`,
-		),
+		// The outbox names of these hook points (`core:<point>`).
+		events: [
+			"protocol.create",
+			"protocol.update-meta",
+			"protocol.status-change",
+			"protocol.publish",
+			"agenda.lock",
+		].map((point) => `core:${point}`),
 		handle: async (event) => {
 			const { protocolId } = event.payload as { protocolId: string };
 			await jobs().enqueue(
