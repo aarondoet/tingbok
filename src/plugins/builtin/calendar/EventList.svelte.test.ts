@@ -60,7 +60,9 @@ describe("EventList", () => {
 		await expect
 			.element(screen.getByText("Work · Your calendar"))
 			.toBeInTheDocument();
-		await expect.element(screen.getByText("All day")).toBeInTheDocument();
+		await expect
+			.element(screen.getByText("All day, 2026-12-24"))
+			.toBeInTheDocument();
 		await expect
 			.element(screen.getByText("Office · Shared"))
 			.toBeInTheDocument();

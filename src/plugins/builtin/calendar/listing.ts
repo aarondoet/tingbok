@@ -30,7 +30,7 @@ export interface EventOccurrence {
 	calendarId: string;
 	href: string;
 	title: string;
-	/** The wall-clock start and end, as the event states them (a date for an all-day event). */
+	/** The wall-clock start and end in the zone of the reader (a date for an all-day event). */
 	start: string;
 	end?: string;
 	allDay: boolean;
@@ -178,15 +178,20 @@ export async function listEventsFor(
 				zone,
 			);
 			if (!overlaps(range, query)) continue;
+			// Whatever zone the event is in, the reader sees when it is for them.
+			const shown = (wall: string, at: Temporal.Instant) =>
+				event.allDay
+					? wall
+					: at.toZonedDateTimeISO(zone).toPlainDateTime().toString();
 			out.push({
 				id: `${event.id}|${occurrence.startWall}`,
 				calendarId: event.calendarId,
 				href: event.href,
 				title: event.summary,
-				start: occurrence.startWall,
+				start: shown(occurrence.startWall, range.start),
 				...(occurrence.endWall === undefined
 					? {}
-					: { end: occurrence.endWall }),
+					: { end: shown(occurrence.endWall, range.end) }),
 				allDay: event.allDay,
 				startsAt: range.start.toString(),
 				endsAt: range.end.toString(),
