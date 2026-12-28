@@ -768,7 +768,12 @@ function fakeProtocolReader(
 			};
 		},
 		// The testkit has no templates: the page shows the text of the version, or names the block.
-		exportHtml: async ({ protocolId: id, version = "public", blockRef }) => {
+		exportHtml: async ({
+			protocolId: id,
+			version = "public",
+			blockRef,
+			locale = "en",
+		}) => {
 			const found = find(id);
 			if (!found) return undefined;
 			if (readable(id) === undefined) refused("an export needs read");
@@ -780,7 +785,7 @@ function fakeProtocolReader(
 					? (found.slug ?? id)
 					: `${found.slug ?? id}-${blockRef}`;
 			return {
-				html: `<!doctype html><html lang="en"><head><title>${name}</title></head><body><p>${blockRef ?? text.replaceAll("&", "&amp;").replaceAll("<", "&lt;")}</p></body></html>`,
+				html: `<!doctype html><html lang="${locale}"><head><title>${name}</title></head><body><p>${blockRef ?? text.replaceAll("&", "&amp;").replaceAll("<", "&lt;")}</p></body></html>`,
 				filename: `${name}.html`,
 			};
 		},

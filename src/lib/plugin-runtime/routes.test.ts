@@ -1,4 +1,8 @@
-import { AccessDenied, type PluginId } from "@tingbok/plugin-sdk";
+import {
+	AccessDenied,
+	type PluginId,
+	type RouteContext,
+} from "@tingbok/plugin-sdk";
 import * as v from "valibot";
 import { describe, expect, it, vi } from "vitest";
 import { useLocale } from "../../../tests/helpers/i18n.ts";
@@ -40,8 +44,9 @@ useLocale("en");
 const TODOS = "builtin:todos" as PluginId;
 const SIGNED_IN = {
 	user: { id: "u1", groups: new Set<string>() },
+	i18n: { locale: "de" },
 } as unknown as App.Locals;
-const ANON = {} as App.Locals;
+const ANON = { i18n: { locale: "en" } } as App.Locals;
 
 function fixture(verified: KeyCheck = { kind: "refused" }) {
 	const registrations = createRegistrations({
@@ -54,9 +59,15 @@ function fixture(verified: KeyCheck = { kind: "refused" }) {
 		cancelQueued: vi.fn(async () => 0),
 	});
 	const plugin = registrations.registrar(TODOS);
-	const seen: { input?: unknown; actor?: unknown; acting?: unknown } = {};
-	const handler = vi.fn(async (input: unknown, ctx: { actor: unknown }) => {
+	const seen: {
+		input?: unknown;
+		actor?: unknown;
+		acting?: unknown;
+		locale?: string;
+	} = {};
+	const handler = vi.fn(async (input: unknown, ctx: RouteContext) => {
 		seen.input = input;
+		seen.locale = ctx.locale;
 		seen.actor = ctx.actor;
 		seen.acting = acting.current();
 		return { ok: true };
@@ -188,6 +199,14 @@ describe("plugin routes", () => {
 		const { call, seen } = fixture();
 		await call("GET", "/public/1", { locals: SIGNED_IN });
 		expect(seen.actor).toEqual({ kind: "user", id: "u1" });
+	});
+
+	it("tells the handler the language of the request", async () => {
+		const { call, seen } = fixture();
+		await call("GET", "/public/1");
+		expect(seen.locale).toBe("en");
+		await call("GET", "/public/1", { locals: SIGNED_IN });
+		expect(seen.locale).toBe("de");
 	});
 
 	it("answers a handler that may not do something for its caller with 401 or 403", async () => {

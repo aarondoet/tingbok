@@ -166,6 +166,8 @@ export interface RouteContext extends ActionContext {
 	query: URLSearchParams;
 	/** The request's headers. */
 	headers: Headers;
+	/** The language the app speaks to whoever asks: their setting, or what their browser prefers. */
+	locale: string;
 }
 
 /** The protocol or the meeting type that a permission is asked about. */
@@ -669,6 +671,11 @@ export interface ProtocolReader {
 		/** The version to print; the public one by default. */
 		version?: "public" | "internal";
 		blockRef?: string;
+		/**
+		 * The language of the template's texts: by default the setting of the user, or English for anybody else. The
+		 * stored PDF of a published protocol keeps the one it was made in.
+		 */
+		locale?: string;
 	}): Promise<{ bytes: Uint8Array; filename: string } | undefined>;
 	/**
 	 * The page that `exportPdf` prints, as an HTML document of its own: the meeting type's PDF template with the
@@ -681,6 +688,8 @@ export interface ProtocolReader {
 		/** The version to show; the public one by default. */
 		version?: "public" | "internal";
 		blockRef?: string;
+		/** The language of the template's texts, as for `exportPdf`. */
+		locale?: string;
 	}): Promise<{ html: string; filename: string } | undefined>;
 	/**
 	 * A file this plugin added at publish (`export.publish.extra`), by its `kind`, of a published protocol.

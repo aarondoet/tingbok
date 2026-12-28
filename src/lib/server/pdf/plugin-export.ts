@@ -27,6 +27,8 @@ export type PluginPdfOptions = {
 	version?: ExportVersion;
 	/** The block's `id`, for a block export (always public). */
 	blockRef?: string;
+	/** The language of the template's texts; by default the user's. */
+	locale?: string;
 };
 
 /** The default locale of a user without a saved one, the same as the host's negotiation. */
@@ -36,7 +38,7 @@ export const DEFAULT_LOCALE = "en";
 async function exportFor<T>(
 	deps: PluginPdfDeps,
 	protocolId: string,
-	{ version, blockRef }: PluginPdfOptions,
+	{ version, blockRef, locale }: PluginPdfOptions,
 	actor: Actor,
 	run: (deps: ExportDeps, request: ExportRequest) => Promise<T | undefined>,
 ): Promise<T | undefined> {
@@ -45,8 +47,9 @@ async function exportFor<T>(
 		where: { id: protocolId },
 	});
 	if (row === undefined) return undefined;
-	const locale =
-		actor.kind === "user" ? await deps.userLocale(actor.id) : undefined;
+	const language =
+		locale ??
+		(actor.kind === "user" ? await deps.userLocale(actor.id) : undefined);
 	return run(
 		{ ...deps, policy: await deps.loadPolicy() },
 		{
@@ -54,7 +57,7 @@ async function exportFor<T>(
 			actor,
 			version: version ?? null,
 			blockRef,
-			locale: locale ?? DEFAULT_LOCALE,
+			locale: language ?? DEFAULT_LOCALE,
 		},
 	);
 }

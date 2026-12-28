@@ -70,7 +70,10 @@ afterAll(async () => {
 
 const TODOS = "builtin:todos" as PluginId;
 const SCHEMA = pluginSchemaName(TODOS);
-const SIGNED_IN = { user: { id: "u1", groups: new Set<string>() } } as never;
+const SIGNED_IN = {
+	user: { id: "u1", groups: new Set<string>() },
+	i18n: { locale: "en" },
+} as never;
 const ANON = {} as never;
 
 const folder = mkdtempSync(join(tmpdir(), "tingbok-plugin-actions-"));

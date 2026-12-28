@@ -289,6 +289,18 @@ describe("pluginHtml", () => {
 		expect(internal!.html).toContain(SECRET);
 	});
 
+	it("speaks the language that is asked for, or English to a visitor", async () => {
+		const { id } = await protocolWith(SOURCE);
+		const visitor: Actor = { kind: "anonymous" };
+		expect((await pluginHtml(deps, id, {}, visitor))!.html).toContain(
+			'<html lang="en">',
+		);
+		for (const actor of [visitor, AS_MEMBER]) {
+			const page = await pluginHtml(deps, id, { locale: "fr" }, actor);
+			expect(page!.html).toContain('<html lang="fr">');
+		}
+	});
+
 	it("renders one block, and nothing for a block or a protocol that does not exist", async () => {
 		const { id, slug } = await protocolWith(BLOCKS);
 		const block = (blockRef: string, of = id) =>

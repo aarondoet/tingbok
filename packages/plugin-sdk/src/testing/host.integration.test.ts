@@ -471,7 +471,11 @@ describe("the testkit's protocol reader", () => {
 			).toBe(false);
 			const pdf = async (
 				id: string,
-				options: { version?: "public" | "internal"; blockRef?: string },
+				options: {
+					version?: "public" | "internal";
+					blockRef?: string;
+					locale?: string;
+				},
 				actor: ActorRef,
 			) => {
 				const exported = await host.as(actor, () =>
@@ -507,6 +511,9 @@ describe("the testkit's protocol reader", () => {
 			});
 			expect((await page({ version: "internal" }))?.html).toContain(
 				"open+secret",
+			);
+			expect((await page({ locale: "de" }))?.html).toContain(
+				'<html lang="de">',
 			);
 			expect(await page({ blockRef: "b1" })).toEqual({
 				html: expect.stringContaining("<p>b1</p>"),
