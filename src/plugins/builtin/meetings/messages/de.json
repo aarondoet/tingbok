@@ -13,6 +13,7 @@
 		"message": "Kalendergruppen",
 		"description": "Titel der Einstellung: die Gruppen, die die Kalenderereignisse erhalten, wenn das Publikum Gruppen ist."
 	},
+	"setting_invite_expected": "Erwartete Mitglieder per E-Mail einladen",
 	"setting_create_at_compile": {
 		"message": "Nächste Sitzung bei jedem Kompilieren eines Entwurfs planen",
 		"description": "Titel der Einstellung: ob ein Kompilieren eines Entwurfs die geplanten Protokolle seiner Sitzungsblöcke anlegt oder aktualisiert, wie es die Veröffentlichung tut."
@@ -129,6 +130,7 @@
 		"message": "Änderungen gelten auch für die Kalendertermine der Sitzungen ab heute.",
 		"description": "Hinweis unter den Kalendereinstellungen einer Sitzungsart: Bestehende Termine kommender Sitzungen werden nach dem Speichern aktualisiert."
 	},
+	"invite_expected_hint": "Sie werden in den Einstellungen zur Anwesenheit gewählt. Jede Person erhält eine E-Mail mit Links zum Zu- oder Absagen, wenn eine Sitzung geplant, verschoben oder abgesagt wird. Schalte dies aus, wenn eine Regel dieses Sitzungstyps bereits Einladungen verschickt.",
 	"calendar_groups_hint": {
 		"message": "Die Gruppennamen müssen genau denen der Anmeldung entsprechen, auch in Groß- und Kleinschreibung.",
 		"description": "Hinweis unter dem Feld mit den Gruppen, die die Kalendertermine erhalten."

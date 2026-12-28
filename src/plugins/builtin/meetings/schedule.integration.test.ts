@@ -275,6 +275,11 @@ describe("the upcoming meetings", () => {
 		await expect(upcoming({ limit: 201 })).rejects.toThrow();
 	});
 
+	it("have no answers while the calendar is off", async () => {
+		const { repliesOf } = host.exportsOf(MEETINGS) as MeetingsExports;
+		expect(await repliesOf("p-board")).toEqual([]);
+	});
+
 	it("give the online meeting URL to readers of the internal parts only, and nothing to visitors", async () => {
 		const urls = async (actor: { kind: "user" | "anonymous"; id?: string }) =>
 			(await host.as(actor as never, () => upcoming({ typeId: BOARD }))).map(

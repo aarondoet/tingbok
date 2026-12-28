@@ -32,6 +32,12 @@ const calendar = {
 	upserts: [] as { input: Record<string, unknown>; context: unknown }[],
 	removes: [] as string[],
 	kinds: [] as { id: string }[],
+	attendees: [] as {
+		id: string;
+		personId?: string;
+		name: string;
+		reply?: string;
+	}[],
 };
 
 /** A meeting block of the fake protocol, as the testkit's tree serves it. */
@@ -114,7 +120,7 @@ const calendarMessages = sampleMessages("plugin_builtin_calendar_", [
 const fakeCalendar: TestPlugin = {
 	manifest: definePlugin({
 		id: CALENDAR,
-		version: "0.9.0",
+		version: "0.10.0",
 		apiVersion: "^0.0.0",
 		title: calendarMessages.m.title as never,
 		description: calendarMessages.m.description as never,
@@ -129,6 +135,7 @@ const fakeCalendar: TestPlugin = {
 				calendar.removes.push(sourceKey);
 			},
 			// The real registry is a map keyed by the kind, so a repeated registration changes nothing.
+			attendeesOf: async () => calendar.attendees,
 			registerSourceKind: (kind: { id: string }) => {
 				if (!calendar.kinds.some((known) => known.id === kind.id)) {
 					calendar.kinds.push(kind);
@@ -238,6 +245,27 @@ async function setTypeSettings(values: Record<string, unknown>) {
 		.type(BOARD)
 		.set(values as never, { actor: { kind: "plugin", id: MEETINGS } });
 }
+
+describe("the answers to a meeting's invitation", () => {
+	it("are given by person to those who may read its internal parts", async () => {
+		calendar.attendees = [
+			{ id: "a-1", personId: "P-1", name: "Ana", reply: "declined" },
+			{ id: "a-2", personId: "P-2", name: "Ben" },
+			{ id: "a-3", name: "Gus", reply: "accepted" },
+		];
+		const exported = host.exportsOf(MEETINGS) as MeetingsExports;
+		expect(await exported.repliesOf(PROTOCOL)).toEqual([
+			{ personId: "P-1", reply: "declined" },
+			{ personId: "P-2" },
+		]);
+		expect(
+			await host.as({ kind: "user", id: "reader" }, () =>
+				exported.repliesOf(PROTOCOL),
+			),
+		).toEqual([]);
+		calendar.attendees = [];
+	});
+});
 
 describe("the meeting planning", () => {
 	it("plans nothing at a compile while the type does not create at compile", async () => {

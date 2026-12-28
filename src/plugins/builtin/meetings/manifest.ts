@@ -19,7 +19,8 @@ export const globalSettings = v.object({
 
 /**
  * The settings of one meeting type. `calendarAudience` is `readers` (everyone who may read the type) or `groups`
- * (the SSO groups in `calendarGroups`); `defaultUrl` is the online meeting URL of meetings without their own;
+ * (the SSO groups in `calendarGroups`); `inviteExpected` invites the expected members to
+ * the planned meetings; `defaultUrl` is the online meeting URL of meetings without their own;
  * `createAtCompile` plans the next meeting at each compile of a draft.
  */
 export const typeSettings = v.object({
@@ -44,6 +45,13 @@ export const typeSettings = v.object({
 		),
 		[],
 	),
+	inviteExpected: v.optional(
+		v.pipe(
+			v.boolean(),
+			v.title("plugin_builtin_meetings_setting_invite_expected"),
+		),
+		true,
+	),
 	defaultUrl: v.optional(
 		v.pipe(
 			v.string(),
@@ -66,7 +74,7 @@ export const typeSettings = v.object({
 
 export default definePlugin({
 	id: "builtin:meetings",
-	version: "0.11.0",
+	version: "0.12.0",
 	apiVersion: "^0.0.0",
 	title: m.title,
 	description: m.description,
@@ -76,7 +84,8 @@ export default definePlugin({
 	protocolAccess: ["edit", "create"],
 	dependencies: {
 		optional: {
-			"builtin:calendar": "^0.9.0",
+			"builtin:attendance": "^0.9.0",
+			"builtin:calendar": "^0.10.0",
 			"builtin:motions": ">=0.7.0 <0.11.0",
 		},
 	},

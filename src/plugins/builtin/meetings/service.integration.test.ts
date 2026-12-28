@@ -57,7 +57,7 @@ const calendarMessages = sampleMessages("plugin_builtin_calendar_", [
 const fakeCalendar: TestPlugin = {
 	manifest: definePlugin({
 		id: CALENDAR,
-		version: "0.9.0",
+		version: "0.10.0",
 		apiVersion: "^0.0.0",
 		title: calendarMessages.m.title as never,
 		description: calendarMessages.m.description as never,
@@ -72,6 +72,7 @@ const fakeCalendar: TestPlugin = {
 				calendarCalls.removes.push(sourceKey);
 			},
 			registerSourceKind: () => {},
+			attendeesOf: async () => [],
 		}),
 	} as never,
 };
@@ -152,6 +153,7 @@ const DEFAULTS: MeetingTypeSettings = {
 	pushToCalendars: true,
 	calendarAudience: "readers",
 	calendarGroups: [],
+	inviteExpected: false,
 	defaultUrl: "",
 	createAtCompile: true,
 };
@@ -176,7 +178,9 @@ function portsWith(
 				calendarCalls.removes.push(sourceKey);
 			},
 			registerSourceKind: () => {},
+			attendeesOf: async () => [],
 		} as never,
+		expectedPeople: async () => [],
 		typeSettings: async () => DEFAULTS,
 		suppliedUrl: async () => undefined,
 		recurrenceDaysAhead: async () => 14,
@@ -556,6 +560,84 @@ describe("the calendar event of a protocol", () => {
 		await removeProtocolEvent(ports, "nocal");
 		await removeProtocolEvent(portsWith(protocols), "nocal");
 		expect(calendarCalls.removes).toContain("builtin:meetings/meeting:nocal");
+	});
+});
+
+describe("the people a meeting invites", () => {
+	const KEY = "builtin:meetings/meeting:p-1";
+	/** A calendar that has the given attendees, and what is asked of it. */
+	function withAttendees(
+		attendees: { personId?: string }[],
+		settings: Partial<MeetingTypeSettings>,
+		status = "planned",
+	) {
+		const calls: unknown[][] = [];
+		const protocols = fakeProtocols();
+		protocols.statuses.set("p-1", status);
+		const ports = portsWith(protocols, {
+			expectedPeople: async () => [{ personId: "P-1" }, { personId: "P-2" }],
+			typeSettings: async () => ({
+				...DEFAULTS,
+				inviteExpected: true,
+				...settings,
+			}),
+			calendar: {
+				upsertEvent: async (input: {
+					audience: unknown;
+					attendees?: unknown;
+				}) => {
+					calls.push(["upsert", input.audience, input.attendees]);
+				},
+				removeEvent: async (key: string, options: unknown) => {
+					calls.push(["remove", key, options]);
+				},
+				attendeesOf: async () => attendees,
+			} as never,
+		});
+		return { ports, calls };
+	}
+	const readers = { groups: ["staff"], sharedCalendar: true };
+
+	it("are the expected members while it is planned", async () => {
+		const { ports, calls } = withAttendees([], {});
+		await pushProtocolEvent(ports, "p-1");
+		expect(calls).toEqual([
+			["upsert", readers, [{ personId: "P-1" }, { personId: "P-2" }]],
+		]);
+	});
+
+	it("hear of it alone when meetings are not pushed to calendars", async () => {
+		const { ports, calls } = withAttendees([], { pushToCalendars: false });
+		await pushProtocolEvent(ports, "p-1");
+		expect(calls).toEqual([
+			["upsert", {}, [{ personId: "P-1" }, { personId: "P-2" }]],
+		]);
+	});
+
+	it("stay the same once it has begun, and a meeting that was never planned invites nobody", async () => {
+		const begun = withAttendees([{ personId: "P-9" }, {}], {}, "in-progress");
+		await pushProtocolEvent(begun.ports, "p-1");
+		expect(begun.calls).toEqual([["upsert", readers, [{ personId: "P-9" }]]]);
+		const unplanned = withAttendees([], {}, "in-progress");
+		await pushProtocolEvent(unplanned.ports, "p-1");
+		expect(unplanned.calls).toEqual([["upsert", readers, undefined]]);
+	});
+
+	it("are withdrawn without a cancellation when the type stops inviting", async () => {
+		const pushed = withAttendees([{ personId: "P-1" }], {
+			inviteExpected: false,
+		});
+		await pushProtocolEvent(pushed.ports, "p-1");
+		expect(pushed.calls).toEqual([
+			["remove", KEY, { notify: false }],
+			["upsert", readers, undefined],
+		]);
+		const neither = withAttendees([{ personId: "P-1" }], {
+			inviteExpected: false,
+			pushToCalendars: false,
+		});
+		await pushProtocolEvent(neither.ports, "p-1");
+		expect(neither.calls).toEqual([["remove", KEY, { notify: false }]]);
 	});
 });
 

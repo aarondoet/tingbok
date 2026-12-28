@@ -2,7 +2,11 @@
  * The settings of a meeting type: the actions behind its section of the type form, and the job that lets the
  * calendar events of the coming protocols follow a change. With the calendar plugin, and without it.
  */
-import { definePlugin, type PluginId } from "@tingbok/plugin-sdk";
+import {
+	definePlugin,
+	type PluginId,
+	type ServerContext,
+} from "@tingbok/plugin-sdk";
 import {
 	createTestHost,
 	databaseFromEnv,
@@ -10,6 +14,7 @@ import {
 	type TestPlugin,
 } from "@tingbok/plugin-sdk/testing";
 import { fileURLToPath } from "node:url";
+import * as v from "valibot";
 import {
 	afterAll,
 	beforeAll,
@@ -41,6 +46,7 @@ const DEFAULTS = {
 		pushToCalendars: true,
 		calendarAudience: "readers",
 		calendarGroups: [],
+		inviteExpected: true,
 		knownGroups: ["board", "staff"],
 	},
 };
@@ -56,7 +62,7 @@ const texts = sampleMessages("plugin_builtin_calendar_", [
 const fakeCalendar: TestPlugin = {
 	manifest: definePlugin({
 		id: CALENDAR,
-		version: "0.9.0",
+		version: "0.10.0",
 		apiVersion: "^0.0.0",
 		title: texts.m.title as never,
 		description: texts.m.description as never,
@@ -70,8 +76,33 @@ const fakeCalendar: TestPlugin = {
 			removeEvent: async (sourceKey: string) => {
 				removed.push(sourceKey);
 			},
+			attendeesOf: async () => [],
 			registerSourceKind: () => {},
 		}),
+	} as never,
+};
+
+/** An attendance stand-in that can say that other people are expected at the meetings of a type. */
+let sayExpected: (typeId: string) => Promise<void>;
+const fakeAttendance: TestPlugin = {
+	manifest: definePlugin({
+		id: "builtin:attendance" as PluginId,
+		version: "0.9.0",
+		apiVersion: "^0.0.0",
+		title: texts.m.title as never,
+		description: texts.m.description as never,
+	}),
+	server: {
+		actions: {},
+		setup: (ctx: ServerContext) => {
+			const event = ctx.events.define(
+				"expected.changed",
+				v.object({ typeId: v.string() }),
+			);
+			sayExpected = (typeId) =>
+				ctx.db.transaction((tx) => event.emit(tx, { typeId }));
+			return { expectedPeople: async () => [] };
+		},
 	} as never,
 };
 
@@ -118,7 +149,10 @@ beforeAll(async () => {
 			},
 		],
 	};
-	host = await createTestHost({ ...options, plugins: [fakeCalendar, plugin] });
+	host = await createTestHost({
+		...options,
+		plugins: [fakeCalendar, fakeAttendance, plugin],
+	});
 	withoutCalendar = await createTestHost({ ...options, plugins: [plugin] });
 	expect([...host.failures, ...withoutCalendar.failures]).toEqual([]);
 });
@@ -185,6 +219,7 @@ describe("the section of the meeting type form", () => {
 					pushToCalendars: true,
 					calendarAudience: "groups",
 					calendarGroups: ["board", "guests"],
+					inviteExpected: false,
 				},
 			}),
 		).resolves.toEqual({ invalidUrl: false });
@@ -195,6 +230,7 @@ describe("the section of the meeting type form", () => {
 				pushToCalendars: true,
 				calendarAudience: "groups",
 				calendarGroups: ["board", "guests"],
+				inviteExpected: false,
 				knownGroups: ["board", "staff"],
 			},
 		});
@@ -277,6 +313,14 @@ describe("the events after a change of the settings", () => {
 		["the type's access lists changed", "type.access-changed"],
 	] as const)("are written again after %s", async (_, point) => {
 		await host.hooks.core.run(point, { typeId: BOARD }, { tx: TX });
+		await host.deliverEvents();
+		expect(jobs()).toEqual([
+			{ name: JOB, payload: { typeId: BOARD }, key: `${BOARD}:` },
+		]);
+	});
+
+	it("are written again when other people are expected at the meetings", async () => {
+		await sayExpected(BOARD);
 		await host.deliverEvents();
 		expect(jobs()).toEqual([
 			{ name: JOB, payload: { typeId: BOARD }, key: `${BOARD}:` },

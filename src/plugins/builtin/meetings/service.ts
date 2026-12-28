@@ -43,7 +43,7 @@ export type MeetingProtocols = Pick<
 /** The calendar exports this plugin uses, when `builtin:calendar` runs. */
 export type MeetingCalendar = Pick<
 	NonNullable<PluginExports["builtin:calendar"]>,
-	"upsertEvent" | "removeEvent" | "registerSourceKind"
+	"upsertEvent" | "removeEvent" | "registerSourceKind" | "attendeesOf"
 >;
 
 /** The per-type settings of the plugin (see `manifest.ts`). */
@@ -51,6 +51,8 @@ export interface MeetingTypeSettings {
 	pushToCalendars: boolean;
 	calendarAudience: "readers" | "groups";
 	calendarGroups: string[];
+	/** Whether the expected members of the type are invited to its planned meetings. */
+	inviteExpected: boolean;
 	/** The online meeting URL of the type's meetings that name none; empty for none. */
 	defaultUrl: string;
 	createAtCompile: boolean;
@@ -65,6 +67,8 @@ export interface MeetingPorts {
 		readable(): Promise<{ id: string; recurrence?: StoredRecurrence }[]>;
 	};
 	calendar?: MeetingCalendar;
+	/** The people who are expected at the meetings of a type; none while attendance does not run or knows no group. */
+	expectedPeople(typeId: string): Promise<{ personId: string }[]>;
 	typeSettings(typeId: string): Promise<MeetingTypeSettings>;
 	/** The URL another plugin supplies for a protocol's meeting (the `meeting.url` hook), if any. */
 	suppliedUrl(input: {
@@ -383,9 +387,20 @@ export async function pushProtocolEvent(
 		return;
 	}
 	const settings = await ports.typeSettings(protocol.typeId);
-	if (!settings.pushToCalendars) {
-		await calendar.removeEvent(protocolSourceKey(protocolId));
+	const sourceKey = protocolSourceKey(protocolId);
+	const invited = await inviteesFor(ports, calendar, protocol, settings);
+	// With the setting switched off the meeting still takes place, so nobody is told that it is cancelled.
+	const withdraw = () =>
+		calendar.removeEvent(sourceKey, { notify: settings.inviteExpected });
+	if (!settings.pushToCalendars && invited.length === 0) {
+		await withdraw();
 		return;
+	}
+	if (
+		!settings.inviteExpected &&
+		(await calendar.attendeesOf(sourceKey)).length > 0
+	) {
+		await withdraw();
 	}
 	const type = await ports.protocols.getType(protocol.typeId);
 	const [link] = await ports.db
@@ -395,7 +410,10 @@ export async function pushProtocolEvent(
 	const place: Place = (await placeOf(ports, protocol)) ?? {
 		date: protocol.date,
 	};
-	const audience = await audienceOf(ports, protocol.typeId, settings);
+	// Without the push only the invited people hear of the meeting.
+	const audience = settings.pushToCalendars
+		? await audienceOf(ports, protocol.typeId, settings)
+		: {};
 	// The URL is internal: an event for everyone (anonymous readers) leaves it out.
 	const url = audience.everyone
 		? undefined
@@ -406,15 +424,39 @@ export async function pushProtocolEvent(
 			});
 	await calendar.upsertEvent(
 		{
-			sourceKey: protocolSourceKey(protocolId),
+			sourceKey,
 			title: link?.title ?? type?.name ?? protocol.slug,
 			start: place.date,
 			...(place.location === undefined ? {} : { location: place.location }),
 			...urlField(url),
 			status: protocol.status === PLANNED ? "tentative" : "confirmed",
 			audience,
+			...(invited.length === 0 ? {} : { attendees: invited }),
 		},
 		{ protocolId },
+	);
+}
+
+/**
+ * Whom the event of a protocol invites: the expected members of its type while the meeting is planned. Once it has
+ * begun the list stays as it was, so nobody is invited or taken off during the meeting, and a protocol that was never
+ * planned invites nobody.
+ */
+async function inviteesFor(
+	ports: MeetingPorts,
+	calendar: MeetingCalendar,
+	protocol: { id: string; typeId: string; status: string },
+	settings: MeetingTypeSettings,
+): Promise<{ personId: string }[]> {
+	if (!settings.inviteExpected) return [];
+	if (protocol.status === PLANNED) {
+		return (await ports.expectedPeople(protocol.typeId)).map(
+			({ personId }) => ({ personId }),
+		);
+	}
+	const attendees = await calendar.attendeesOf(protocolSourceKey(protocol.id));
+	return attendees.flatMap(({ personId }) =>
+		personId === undefined ? [] : [{ personId }],
 	);
 }
 
@@ -423,6 +465,7 @@ export const EVENT_SETTINGS: readonly string[] = [
 	"pushToCalendars",
 	"calendarAudience",
 	"calendarGroups",
+	"inviteExpected",
 	"defaultUrl",
 ] satisfies (keyof MeetingTypeSettings)[];
 
