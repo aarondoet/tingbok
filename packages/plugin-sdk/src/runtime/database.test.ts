@@ -75,12 +75,12 @@ describe("the plugin role's provisioning under a race", () => {
 		expect(attempts).toEqual({ create: 0, alter: 1 });
 	});
 
-	it("gives up after five attempts, with the database's error", async () => {
+	it("gives up after twelve attempts, with the database's error", async () => {
 		const { db, attempts } = fakeDb(() => wrapped("23505"));
 		await expect(provisionPluginSchema(db, options)).rejects.toBeInstanceOf(
 			Error,
 		);
-		expect(attempts.create).toBe(5);
+		expect(attempts.create).toBe(12);
 	});
 
 	it("throws any other database error at once", async () => {
