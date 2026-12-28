@@ -98,7 +98,12 @@ function config(mode: "all" | "only" | "disabled"): Config {
 	} as unknown as Config;
 }
 
-const log = { fatal: vi.fn(), info: vi.fn(), error: vi.fn() };
+const log = {
+	fatal: vi.fn(),
+	info: vi.fn(),
+	error: vi.fn(),
+	warn: vi.fn(),
+};
 const definitions = [{ name: "test:queue/job" }] as never;
 
 beforeEach(async () => {

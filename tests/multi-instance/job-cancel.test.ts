@@ -12,7 +12,7 @@ import type { JobDefinition, Jobs } from "../../src/lib/server/jobs/types.ts";
 const database = await useTestDatabase();
 const config = configFor(database);
 const connection = dbConnectionOptions(config.db, "pool");
-const log = { error: vi.fn() };
+const log = { error: vi.fn(), warn: vi.fn() };
 const pools = [connect(connection, 2), connect(connection, 2)];
 const clients: Jobs[] = [];
 

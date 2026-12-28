@@ -1,6 +1,8 @@
+import { DrizzleQueryError } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import {
 	deadLetterName,
+	failureOf,
 	pgOptions,
 	queueErrorListener,
 	queueName,
@@ -93,6 +95,43 @@ describe("pgOptions", () => {
 			ssl: false,
 			max: 4,
 		});
+	});
+});
+
+describe("failureOf", () => {
+	it("keeps the error's name, message, code and stack", () => {
+		const error = Object.assign(new TypeError("no such host"), {
+			code: "ENOTFOUND",
+			address: "10.0.0.1",
+		});
+		expect(failureOf(error)).toEqual({
+			type: "TypeError",
+			message: "no such host",
+			code: "ENOTFOUND",
+			stack: error.stack,
+		});
+	});
+
+	it("leaves out the values a failed query was run with", () => {
+		const cause = Object.assign(new Error("duplicate key"), {
+			code: "23505",
+			detail: "Key (email)=(ann@example.org) already exists.",
+		});
+		const error = new DrizzleQueryError(
+			"insert into person values ($1)",
+			["ann@example.org"],
+			cause,
+		);
+		const logged = failureOf(error);
+		expect(logged).toMatchObject({ message: "duplicate key", code: "23505" });
+		expect(JSON.stringify(logged)).not.toContain("ann@example.org");
+	});
+
+	it("takes anything that was thrown", () => {
+		expect(failureOf("stopped")).toEqual({ message: "stopped" });
+		const bare = new Error("no trace");
+		delete bare.stack;
+		expect(failureOf(bare)).toEqual({ type: "Error", message: "no trace" });
 	});
 });
 
