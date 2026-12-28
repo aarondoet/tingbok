@@ -72,6 +72,35 @@ function declared(file: string, name: string) {
 	return found;
 }
 
+/** Services that a guide describes as a whole, not call by call. */
+const WHOLE = ["Logger", "SettingsHandle"];
+
+/** Every member of a plugin's context by its path, such as `ctx.protocols.get`; a service counts by its calls. */
+export function contextMembers(
+	context: "ServerContext" | "ClientContext",
+): string[] {
+	const declaration = declared("plugin/context.ts", context);
+	const typeOf = (member: ts.Symbol) =>
+		checker.getTypeOfSymbolAtLocation(member, declaration);
+	const isCall = (type: ts.Type) => type.getCallSignatures().length > 0;
+	const isService = (type: ts.Type): boolean =>
+		!isCall(type) &&
+		!WHOLE.includes(type.symbol?.name) &&
+		type.symbol?.declarations?.some((node) =>
+			node.getSourceFile().fileName.startsWith(SDK),
+		) === true &&
+		type
+			.getProperties()
+			.some((member) => isCall(typeOf(member)) || isService(typeOf(member)));
+	const pathsOf = (type: ts.Type, path: string): string[] =>
+		type.getProperties().flatMap((member) => {
+			const inner = typeOf(member);
+			const name = `${path}.${member.name}`;
+			return isService(inner) ? pathsOf(inner, name) : [name];
+		});
+	return pathsOf(checker.getTypeAtLocation(declaration), "ctx");
+}
+
 /** The members of a union of string literals; a template such as `block.actions:${string}` ends in `*`. */
 export function unionMembers(file: string, name: string): string[] {
 	const type = checker.getTypeAtLocation(declared(file, name));

@@ -24,6 +24,7 @@ import { unrenderedParts } from "../../packages/plugin-sdk/src/tooling/surface.t
 import { testedPlugins } from "../../scripts/official/folders.ts";
 import { sampleMessages } from "../helpers/plugin-samples.ts";
 import {
+	contextMembers,
 	demandedAccess,
 	firedPoints,
 	membersOf,
@@ -120,6 +121,32 @@ describe("the parts of the contract a host page consumes", () => {
 		expect(fields.filter((name) => !usesNavigation(name))).toEqual(
 			GAPS.navigation,
 		);
+	});
+});
+
+describe("the plugin guide", () => {
+	it.each(["en", "de"])("names every part of the contract (%s)", (locale) => {
+		const guide = readFileSync(
+			join(ROOT, `docs/${locale}/plugin-development.md`),
+			"utf8",
+		);
+		const parts = [
+			...contextMembers("ServerContext"),
+			...contextMembers("ClientContext"),
+			...unionMembers("plugin/context.ts", "HostSlotName"),
+			...unionMembers("plugin/context.ts", "HostComponentName"),
+			...Object.keys(CORE_MODES),
+		];
+		expect(parts).toContain("ctx.protocols.readTree");
+		expect(parts).toContain("ctx.ui.editor.fieldWidget");
+		// A slot for any block type or setting ends in `*`; the guide writes `<lang>` or `<name>`.
+		const missing = parts.filter(
+			(part) =>
+				!guide.includes(
+					part.endsWith("*") ? `\`${part.slice(0, -1)}<` : `\`${part}\``,
+				),
+		);
+		expect(missing).toEqual([]);
 	});
 });
 
