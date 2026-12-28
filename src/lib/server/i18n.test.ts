@@ -176,6 +176,23 @@ describe("provideRequestContext", () => {
 		getRequestEvent.mockReturnValue({ locals: {} });
 		expect(() => hello()).toThrow(/needs a locale/);
 	});
+
+	it("finds the texts of the enabled plugins outside a request, as in the mails a job writes", () => {
+		const invitation = msg("plugin_test_invitation", [
+			[7, "en", "Invitation"],
+			[7, "de", "Einladung"],
+		]);
+		provideRequestContext();
+		getRequestEvent.mockImplementation(() => {
+			throw new Error("no request");
+		});
+		setActiveSources([7, 0], 1);
+		expect(invitation({}, { locale: "de" })).toBe("Einladung");
+		// Not those of a plugin that is off.
+		setActiveSources([0], 2);
+		expect(invitation({}, { locale: "de" })).toBe("plugin_test_invitation");
+		resetActiveSources();
+	});
 });
 
 describe("chooseLocale", () => {

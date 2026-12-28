@@ -180,10 +180,15 @@ class Context implements Ctx {
 	}
 }
 
-let provider: () => I18nContext | undefined = () => undefined;
+/** What a provider knows: outside a request, as in a job, there are active sources but no locale. */
+export type ProvidedContext = Omit<I18nContext, "locale"> & { locale?: string };
+
+let provider: () => ProvidedContext | undefined = () => undefined;
 
 /** Connects where the current locale comes from (the server's request, the browser's page data). */
-export function setContextProvider(next: () => I18nContext | undefined): void {
+export function setContextProvider(
+	next: () => ProvidedContext | undefined,
+): void {
 	provider = next;
 }
 
