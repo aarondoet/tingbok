@@ -31,13 +31,16 @@ const env = (testRoutes: boolean) => ({
 	TINGBOK_TEST_ROUTES: testRoutes ? "1" : "0",
 });
 
+/** Where the builds write the plugins' variables: other tests read the repository's own at the same time. */
+const envRoot = mkdtempSync(join(tmpdir(), "plugin-env-"));
+
 /** Stands in SvelteKit's place, after the plugin build: keeps the variables it would read at that moment. */
 function reader() {
 	const seen: string[] = [];
 	const plugin: Plugin = {
 		name: "test:reader",
 		config: () => {
-			seen.push(readFileSync(join(ROOT, PLUGIN_ENV_MODULE), "utf8"));
+			seen.push(readFileSync(join(envRoot, PLUGIN_ENV_MODULE), "utf8"));
 		},
 	};
 	return { seen, plugin };
@@ -52,7 +55,7 @@ describe("the plugin build in development", () => {
 			logLevel: "silent",
 			appType: "custom",
 			server: { middlewareMode: true, hmr: false },
-			plugins: [i18n(env(true)), plugins(env(true)), plugin],
+			plugins: [i18n(env(true)), plugins(env(true), { envRoot }), plugin],
 		});
 		try {
 			expect(seen).toEqual([expect.stringContaining("CHAT_ALLOW_PRIVATE")]);
@@ -113,7 +116,7 @@ describe("the plugin build in development", () => {
 			logLevel: "silent",
 			appType: "custom",
 			server: { middlewareMode: true, hmr: false },
-			plugins: [i18n(env(false)), plugins(env(false)), plugin],
+			plugins: [i18n(env(false)), plugins(env(false), { envRoot }), plugin],
 		});
 		try {
 			// The test before this one left its variables in the file.
@@ -148,7 +151,7 @@ describe("the plugin build", () => {
 			root: ROOT,
 			configFile: false,
 			logLevel: "silent",
-			plugins: [i18n(env(true)), plugins(env(true))],
+			plugins: [i18n(env(true)), plugins(env(true), { envRoot })],
 			build: {
 				ssr: entry(),
 				outDir: out,
@@ -195,7 +198,7 @@ describe("the plugin build", () => {
 				root: ROOT,
 				configFile: false,
 				logLevel: "silent",
-				plugins: [i18n(env(true)), plugins(env(true))],
+				plugins: [i18n(env(true)), plugins(env(true), { envRoot })],
 				ssr: { noExternal: true },
 				build: {
 					write: false,

@@ -64,9 +64,13 @@ function importersOf(
  * - a server entry, or a server module that imports the changed file: the plugin's setup runs again in the
  *   app (`dev.ts`), and a failure is shown in the overlay;
  * - anything else (client code, components): Vite's hot update.
+ *
+ * `envRoot` is the folder the plugins' variables are written below; the app reads those below its own root. A test
+ * that builds with other plugins gives a folder of its own.
  */
 export function plugins(
 	env: Record<string, string | undefined> = process.env,
+	{ envRoot }: { envRoot?: string } = {},
 ): Plugin {
 	let root = process.cwd();
 	let folders: PluginFolder[] = [];
@@ -150,7 +154,7 @@ export function plugins(
 			for (const folder of folders) writePluginI18n(folder.dir);
 			// Not later: SvelteKit reads the variables while Vite is being set up, and would take those of the last build.
 			await load();
-			writePluginEnv(root, loaded);
+			writePluginEnv(envRoot ?? root, loaded);
 			return {
 				// A plugin with its own `node_modules` must not bring a second copy of the SDK or the editors.
 				resolve: { dedupe: sharedPackages(sdk) },
@@ -187,7 +191,7 @@ export function plugins(
 						if (kind === "regenerate") {
 							for (const other of folders) writePluginI18n(other.dir);
 							await load();
-							writePluginEnv(root, loaded);
+							writePluginEnv(envRoot ?? root, loaded);
 							for (const name of VIRTUAL_PLUGIN_MODULES) {
 								const module = server.moduleGraph.getModuleById(
 									RESOLVED + name,
