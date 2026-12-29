@@ -195,6 +195,22 @@ describe("choosing files", () => {
 		await forEachPointer(() => expectNoAxeViolations(screen.container));
 	});
 
+	it("names a file that cannot be read in each of two ZIPs", async () => {
+		const { screen } = await open();
+		const newer = exported(1, "One", { formatVersion: 99 });
+		await choose(
+			screen,
+			await zipOf(newer, "one.zip"),
+			await zipOf(newer, "two.zip"),
+		);
+		await expect
+			.poll(
+				() =>
+					screen.getByText("manifest.json", { exact: true }).elements().length,
+			)
+			.toBe(2);
+	});
+
 	it("says when there is nothing in them, and takes another choice", async () => {
 		const { screen } = await open();
 		await choose(screen, new File(["x"], "picture.png"));

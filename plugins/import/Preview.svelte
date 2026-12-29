@@ -139,7 +139,7 @@
 {#if source.problems.length > 0}
 	<Alert kind="warning" title={m.problems()}>
 		<Ul>
-			{#each source.problems as { path, reason } (path)}
+			{#each source.problems as { path, reason }, index (index)}
 				<Li><span class="font-medium">{path}</span>: {problemText(reason)}</Li>
 			{/each}
 		</Ul>
