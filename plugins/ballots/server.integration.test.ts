@@ -717,7 +717,10 @@ describe("a secret vote on devices", () => {
 			expect(aboutPeople).not.toContain(token);
 			expect(aboutPeople).not.toContain(signature);
 		}
-		expect(JSON.stringify(tokens)).not.toMatch(/P-\d/);
+		// The random tokens may look like anything, so what is checked is that a row holds nothing else.
+		expect(
+			tokens.map(({ token, ...others }) => [typeof token, others]),
+		).toEqual([ada, ben].map(() => ["string", { ballotId: id }]));
 		// The rows of the votes and those of the people were written by different transactions.
 		// raw-sql: reads the system column that names the transaction which wrote a row.
 		const written = await host!.admin`
@@ -1219,7 +1222,7 @@ describe("the engine for other plugins", () => {
 		expect(tokens.map(({ token }) => token).sort()).toEqual(
 			papers.map(({ token }) => token).sort(),
 		);
-		expect(JSON.stringify(tokens)).not.toMatch(/P-\d/);
+		expect(tokens.every((row) => row.ballotId === ballotId)).toBe(true);
 		for (const { token, signature } of papers) {
 			expect(voterRows).not.toContain(token);
 			expect(voterRows).not.toContain(signature);
