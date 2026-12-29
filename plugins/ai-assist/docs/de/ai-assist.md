@@ -49,7 +49,7 @@ Wähle **Text vorschlagen** bei einem Tagesordnungspunkt. Das geht auch ohne Auf
 
 ### Einen Text prüfen
 
-Im Protokoll steht der Text in einem gekennzeichneten Block, **Von KI geschrieben, noch nicht geprüft**. Vergleiche ihn mit dem, was gesagt wurde, und korrigiere ihn. Wähle dann in der Vorschau beim Block **Geprüft**, und er wird normaler Text.
+Im Protokoll steht der Text in einem gekennzeichneten Block, **Von KI geschrieben, noch nicht geprüft**. Vergleiche ihn mit dem, was gesagt wurde, und korrigiere ihn. Wähle dann in der Vorschau beim Block **Geprüft**, und er wird normaler Text. Auch PDFs und andere Exporte eines Entwurfs zeigen die Kennzeichnung.
 
 **Ein Protokoll mit einem ungeprüften Block lässt sich nicht veröffentlichen.** Du kannst den Block auch löschen. Im Quelltext sieht er so aus:
 

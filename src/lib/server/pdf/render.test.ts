@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import * as v from "valibot";
 import { describe, expect, it } from "vitest";
 import { displayOf } from "#lib/editor/preview/display.ts";
 import { createSyntaxRegistry } from "#lib/syntax/registry.ts";
@@ -217,6 +218,44 @@ describe("renderExport", () => {
 		);
 		expect(html).toContain('<p class="n">custom</p>');
 		expect(html).toContain("&lt;b&gt;&amp;");
+	});
+
+	it("renders plugin blocks inside an internal part through the hook too, in the internal version only", async () => {
+		const registry = createSyntaxRegistry([
+			{
+				pluginId: "test:list",
+				contribution: {
+					lang: "list",
+					bare: "yaml",
+					nesting: { inside: { allow: ["core/internal"] } },
+					schema: v.looseObject({}),
+				},
+			},
+		]);
+		const seen: unknown[] = [];
+		const extra: Partial<RenderInput> = {
+			parseOptions: registry.parseOptions,
+			hooks: {
+				run: async (point: string, payload: Payload) => {
+					if (point === "export.pdf.context") return payload;
+					if (point === "export.pdf.section") return [];
+					seen.push([payload.block, payload.version, payload.attributes]);
+					return "<p>the list</p>";
+				},
+			} as never,
+		};
+		const text =
+			"## A\n\n````internal\nbefore *em*\n\n```list\nstatus: open\n```\n\nafter ![s](secret.png)\n````\n";
+		const { html } = await renderExport(
+			input(text, { ...extra, version: "internal" }),
+		);
+		expect(html).toMatch(
+			/<div class="internal-part"><p>before <em>em<\/em><\/p>\s*<p>the list<\/p>\s*<p>after <img[^>]*><\/p><\/div>/,
+		);
+		expect(seen).toEqual([["list", "internal", { status: "open" }]]);
+		const other = await renderExport(input(text, extra));
+		expect(other.html).not.toContain("the list");
+		expect(seen).toHaveLength(1);
 	});
 
 	it("reads a heading with an image or a break as plain text", async () => {
