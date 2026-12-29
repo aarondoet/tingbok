@@ -1,7 +1,8 @@
 /*
  * The position fit: remark-parse gives a list item that ends with an unclosed fenced code block an
  * end offset past the start of the next item. The fit moves such ends back to that start, for list
- * items only. Every other node keeps the offsets the library gave it.
+ * items only. Every other node keeps the offsets the library gave it. The position fill gives the
+ * nodes of a link that was found only after the parse the place of the text they replaced.
  */
 import type { Root } from "mdast";
 import { describe, expect, it } from "vitest";
@@ -249,5 +250,54 @@ describe("fitSiblingOffsets", () => {
 			entry.startsWith("definition"),
 		);
 		expect(definition).toBe("definition 0-23");
+	});
+});
+
+describe("fillPositions", () => {
+	/** Every node with its offsets, as the parser returns them. */
+	const placesOf = (text: string) => offsetsOf(parse(text));
+
+	it.each([
+		["an escaped mail address", "Ask a\\@example.org today"],
+		["an escaped web address", "https\\://example.org"],
+		["an address after an entity", "&amp; www.example.org &amp; more"],
+		["an address in emphasis", "One *a\\@example.org* two"],
+		["an address before a mark", "a\\@example.org **bold** b\\@example.org"],
+	])("gives every node of %s a place inside its parent", (_, text) => {
+		const visit = (node: Span) => {
+			const place = node.position as NonNullable<Span["position"]>;
+			let last = place.start.offset;
+			for (const child of node.children ?? []) {
+				const at = child.position as NonNullable<Span["position"]>;
+				expect(at.start.offset).toBeGreaterThanOrEqual(last);
+				expect(at.end.offset).toBeGreaterThanOrEqual(at.start.offset);
+				expect(at.end.offset).toBeLessThanOrEqual(place.end.offset);
+				last = at.end.offset;
+				visit(child);
+			}
+		};
+		visit(parse(text) as unknown as Span);
+	});
+
+	it("gives the first piece the replaced text and leaves the others empty", () => {
+		expect(placesOf("Ask a\\@example.org today **now**")).toEqual([
+			"root 0-32",
+			"paragraph 0-32",
+			"text 0-25",
+			"link 25-25",
+			"text 25-25",
+			"text 25-25",
+			"strong 25-32",
+			"text 27-30",
+		]);
+	});
+
+	it("reads an escaped address inside a block", () => {
+		const text = "## A\n\n```internal\nAsk a\\@example.org\n```\n";
+		const block = (parse(text) as unknown as Span).children?.[1] as Span;
+		const paragraph = block.children?.[0] as Span;
+		const { start, end } = paragraph.position as NonNullable<Span["position"]>;
+		expect(text.slice(start.offset, end.offset)).toBe("Ask a\\@example.org");
+		expect(start.line).toBe(4);
 	});
 });

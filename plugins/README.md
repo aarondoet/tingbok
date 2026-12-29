@@ -6,6 +6,7 @@ The namespace `tingbok:` is only a convention. The app and the image builder hav
 
 | Plugin | What it does |
 | --- | --- |
+| [`ai-assist`](ai-assist/docs/en/ai-assist.md) | Transcripts of recordings and suggested texts for the minutes, through an AI service of your choice |
 | [`archive`](archive/docs/en/archive.md) | Files published protocols in Nextcloud, on another WebDAV server or in Paperless-ngx |
 | [`ballots`](ballots/docs/en/ballots.md) | Votes on motions in the room and on people's own devices, by name or in secret |
 | [`chat`](chat/docs/en/chat.md) | Messages in the channels of Slack, Mattermost, Discord and others about protocols, decisions and todos, and reminders of meetings |

@@ -1,0 +1,129 @@
+{
+	"api": {
+		"actions": {
+			"accept": "core:protocol.edit",
+			"check": "core:protocol.edit",
+			"confirmNotice": "core:protocol.edit",
+			"discard": "core:protocol.edit",
+			"finishPart": "core:protocol.edit",
+			"panel": "core:protocol.edit",
+			"removeRecording": "core:protocol.edit",
+			"removeService": "tingbok:ai-assist.manage",
+			"retry": "core:protocol.edit",
+			"saveService": "tingbok:ai-assist.manage",
+			"saveTypeSettings": "core:meeting-type.manage",
+			"services": "tingbok:ai-assist.manage",
+			"setStart": "core:protocol.edit",
+			"startRecording": "core:protocol.edit",
+			"suggest": "core:protocol.edit",
+			"testService": "tingbok:ai-assist.manage",
+			"typeSettings": "core:meeting-type.manage"
+		},
+		"components": {},
+		"events": {},
+		"exports": {
+			"client": {},
+			"server": {}
+		},
+		"frontmatter": {},
+		"hookPoints": {},
+		"permissions": {
+			"tingbok:ai-assist.manage": {
+				"scope": "global"
+			}
+		},
+		"ruleActions": {},
+		"ruleTriggers": {},
+		"settings": {
+			"global": {
+				"entries": {
+					"notice": {
+						"schema": "optional",
+						"wrapped": {
+							"schema": "string"
+						}
+					}
+				},
+				"schema": "object"
+			},
+			"meetingType": {
+				"entries": {
+					"instructions": {
+						"schema": "optional",
+						"wrapped": {
+							"schema": "string"
+						}
+					},
+					"speechService": {
+						"schema": "optional",
+						"wrapped": {
+							"schema": "string"
+						}
+					},
+					"textInternal": {
+						"schema": "optional",
+						"wrapped": {
+							"schema": "boolean"
+						}
+					},
+					"textService": {
+						"schema": "optional",
+						"wrapped": {
+							"schema": "string"
+						}
+					}
+				},
+				"schema": "object"
+			}
+		},
+		"slots": {},
+		"syntax": {
+			"bare": "markdown",
+			"body": "markdown",
+			"docs": {
+				"description": {
+					"message": "plugin_tingbok_ai_assist_docs_block"
+				},
+				"example": "```ai-text\n---\nfrom: transcript\n---\nThe group compared three offers and chose the second one.\n```"
+			},
+			"lang": "ai-text",
+			"lintRules": [
+				{
+					"check": "function",
+					"id": "tingbok:ai-assist/unchecked",
+					"level": "critical"
+				}
+			],
+			"nesting": {
+				"inside": {
+					"allow": [
+						"core/internal"
+					]
+				}
+			},
+			"schema": {
+				"entries": {
+					"from": {
+						"schema": "optional",
+						"wrapped": {
+							"options": [
+								"transcript",
+								"notes"
+							],
+							"schema": "picklist"
+						}
+					},
+					"ref": {
+						"schema": "optional",
+						"wrapped": {
+							"schema": "string"
+						}
+					}
+				},
+				"schema": "object"
+			}
+		}
+	},
+	"id": "tingbok:ai-assist",
+	"version": "0.0.0"
+}

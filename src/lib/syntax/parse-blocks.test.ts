@@ -79,6 +79,7 @@ const LINES = [
 	"> [a]: http://z",
 	"- [ ] task [a]",
 	"[[T-17]] and [a]",
+	"mail a\\@example.org and [a]",
 ];
 
 describe("parseBlocks and combine equal parse", () => {

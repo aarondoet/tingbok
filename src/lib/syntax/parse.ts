@@ -28,7 +28,7 @@ import {
 	markAccess,
 	markUnclosedFences,
 } from "./internal.ts";
-import { fitSiblingOffsets } from "./positions.ts";
+import { fillPositions, fitSiblingOffsets } from "./positions.ts";
 import { frontMatterEnd, splitStarts } from "./split.ts";
 import { applyTaskLines, CORE_STATUSES, type StatusEntry } from "./taskline.ts";
 import { taskStatusFromMarkdown, taskStatusSyntax } from "./task-status.ts";
@@ -140,7 +140,12 @@ export function parse(text: string, options: ParseOptions = {}): Root {
 	const statuses = options.statuses ?? CORE_STATUSES;
 	const blocks = options.blocks ?? CORE_BLOCK_TABLE;
 	const tree = applyTaskLines(
-		fitSiblingOffsets(parseSafely(processorFor(charsOf(statuses)), text), text),
+		fillPositions(
+			fitSiblingOffsets(
+				parseSafely(processorFor(charsOf(statuses)), text),
+				text,
+			),
+		),
 		statuses,
 		text,
 	);
@@ -152,7 +157,7 @@ export function parse(text: string, options: ParseOptions = {}): Root {
 }
 
 /** The version of the parse rules. Changing it makes every cached block parse stale. */
-export const PARSER_VERSION = "6";
+export const PARSER_VERSION = "7";
 
 /**
  * The fingerprint of the parse rules: the parser version, the statuses (characters and

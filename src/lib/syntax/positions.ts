@@ -1,16 +1,22 @@
 /**
- * The position fit: a correction of source offsets that remark-parse gets wrong.
+ * Corrections of the source positions that remark-parse gets wrong: the position fit, for list
+ * items that overlap, and the position fill, for nodes without a position.
  *
- * When a list item ends with an unclosed fenced code block and a sibling item follows, the
- * library (mdast-util-from-markdown 2.1.0, under remark-parse 11.0.0) gives the item an end
- * offset past the start of that sibling: its "fix position" step falls back to the end of the
- * sibling's prefix instead of its start. The tree's shape is right; only the offset is wrong.
+ * The position fit: when a list item ends with an unclosed fenced code block and a sibling item
+ * follows, the library (mdast-util-from-markdown 2.1.0, under remark-parse 11.0.0) gives the item
+ * an end offset past the start of that sibling: its "fix position" step falls back to the end of
+ * the sibling's prefix instead of its start. The tree's shape is right; only the offset is wrong.
  *
  * The fit touches only that case: in a list, an item that ends past the start of the next item
  * is moved back to that start, with the descendants that run past it too. The line and column of
  * each moved point are recomputed. Every other node keeps the offsets the library gave it, so a
  * defect elsewhere cannot be moved to a different node. A tree whose list items do not overlap is
  * unchanged. Upstream report: see docs/dependencies.md.
+ *
+ * The position fill: a web or mail address whose source holds an escape or an entity
+ * (`a\@example.org`) becomes a link only after the parse, when mdast-util-gfm-autolink-literal
+ * replaces its text node by new nodes without a position. Everything that reads a tree relies on
+ * positions, so these nodes get the place of the text they replaced.
  *
  * Pure and isomorphic: string operations only.
  */
@@ -83,4 +89,32 @@ function moveTo(point: Point, offset: number, text: string): void {
 	point.offset = offset;
 	point.line = before.length;
 	point.column = (before.at(-1) as string).length + 1; // split always returns at least one line
+}
+
+/**
+ * Gives every node of a parsed tree that has no position the place of the text it came from, in
+ * place, and returns the same tree. The place of single pieces is not known: the first piece takes
+ * the whole of the replaced text and the others are empty at its end, so siblings never overlap.
+ */
+export function fillPositions(tree: Root): Root {
+	fill(tree as unknown as Fitted);
+	return tree;
+}
+
+/** Fills the children of a node that has a position, then theirs. */
+function fill(parent: Fitted): void {
+	const children = parent.children ?? [];
+	const { start, end } = parent.position as { start: Point; end: Point };
+	let from = start;
+	children.forEach((child, index) => {
+		if (child.position === undefined) {
+			const next = children
+				.slice(index)
+				.find((sibling) => sibling.position !== undefined);
+			const to = next?.position?.start ?? end;
+			child.position = { start: { ...from }, end: { ...to } };
+		}
+		from = child.position.end;
+		fill(child);
+	});
 }
