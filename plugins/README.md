@@ -6,6 +6,7 @@ The namespace `tingbok:` is only a convention. The app and the image builder hav
 
 | Plugin | What it does |
 | --- | --- |
+| [`archive`](archive/docs/en/archive.md) | Files published protocols in Nextcloud, on another WebDAV server or in Paperless-ngx |
 | [`ballots`](ballots/docs/en/ballots.md) | Votes on motions in the room and on people's own devices, by name or in secret |
 | [`chat`](chat/docs/en/chat.md) | Messages in the channels of Slack, Mattermost, Discord and others about protocols, decisions and todos, and reminders of meetings |
 | [`circulation`](circulation/docs/en/circulation.md) | Resolutions by circulation: a group votes without a meeting, and the next minutes record the result |
