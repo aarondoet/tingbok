@@ -1,5 +1,12 @@
-import { definePlugin } from "@tingbok/plugin-sdk";
+import { definePlugin, outboundAllowList } from "@tingbok/plugin-sdk";
+import * as v from "valibot";
 import { m } from "./i18n.gen.js";
+
+/** Whether a text looks like a private key with its certificates. The server reads what they hold. */
+const isPem = (text: string): boolean =>
+	["PRIVATE KEY", "CERTIFICATE"].every((label) =>
+		text.includes(`${label}-----`),
+	);
 
 export default definePlugin({
 	id: "tingbok:signatures",
@@ -31,5 +38,19 @@ export default definePlugin({
 			label: m.permission_sign,
 		},
 	],
+	// Signatures with certificates need the first two. See the guide.
+	secrets: {
+		SIGNATURES_CA: v.optional(
+			v.pipe(
+				v.string(),
+				v.check(isPem, "must be a private key and its certificates, in PEM"),
+			),
+		),
+		SIGNATURES_TIMESTAMP_AUTHORIZATION: v.optional(v.string()),
+	},
+	env: {
+		SIGNATURES_TIMESTAMP_URL: v.optional(v.pipe(v.string(), v.url())),
+		SIGNATURES_ALLOW_PRIVATE: outboundAllowList,
+	},
 	docs: { dir: "docs" },
 });

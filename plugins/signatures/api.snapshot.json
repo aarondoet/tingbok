@@ -2,8 +2,10 @@
 	"api": {
 		"actions": {
 			"ask": "core:protocol.edit",
+			"complete": "tingbok:signatures.sign",
 			"details": "tingbok:signatures.read",
 			"panel": "tingbok:signatures.read",
+			"prepare": "tingbok:signatures.sign",
 			"saveTypeSettings": "core:meeting-type.manage",
 			"sign": "tingbok:signatures.sign",
 			"typeSettings": "core:meeting-type.manage",

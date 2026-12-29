@@ -1,6 +1,4 @@
 import { createHash, randomUUID } from "node:crypto";
-import type { Page } from "@playwright/test";
-import { addAuthor, startMeeting } from "../../../../tests/e2e/author.ts";
 import { DATE, publishDraft } from "../../../../tests/e2e/draft.ts";
 import { expect, test } from "../../../../tests/e2e/test.ts";
 import { signInAs, upsertMockUser } from "../../../../tests/helpers/login.ts";
@@ -10,6 +8,13 @@ import {
 	startMailCatcher,
 } from "../../../../tests/helpers/mailpit.ts";
 import { readPdf } from "../../../../tests/helpers/pdf.ts";
+import {
+	addGroup,
+	addType,
+	compileMinutes,
+	hasPeople,
+	sign,
+} from "../../../../tests/e2e/signing.ts";
 
 /*
  * A meeting type gets two roles. Its published protocol waits for them, two people sign in again and sign, and
@@ -24,44 +29,6 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
 	await catcher?.stop();
 });
-
-type Go = (url: string) => Promise<void>;
-
-async function addGroup(page: Page, go: Go, name: string, member: string) {
-	await go("/x/builtin/people/groups");
-	const add = page.getByRole("region", { name: "Add group" });
-	await add.getByRole("textbox", { name: /^Display name/ }).fill(name);
-	await add
-		.getByRole("textbox", { name: /^Handle/ })
-		.fill(name.toLowerCase().replaceAll(" ", "-"));
-	await add.getByRole("button", { name: "Add group" }).click();
-	const card = page.getByRole("region", { name });
-	await card.getByRole("combobox", { name: "Add members" }).fill(member);
-	await page.getByRole("option", { name: member }).click();
-	await card.getByRole("button", { name: "Save members" }).click();
-	await expect(
-		card.getByRole("textbox", { name: `Role of ${member}` }),
-	).toBeVisible();
-}
-
-/** Signs in again at the provider and signs for a role, from the page of the protocol. */
-async function sign(page: Page, email: string, role: string) {
-	const panel = page.getByRole("region", { name: "Signatures" });
-	await panel.getByRole("link", { name: "Sign in again" }).click();
-	await page.getByRole("button", { name: "Sign in again" }).click();
-	await page
-		.getByRole("listitem")
-		.filter({ hasText: email })
-		.getByRole("button")
-		.click();
-	await expect(page).toHaveURL(/#signatures$/);
-	await panel.getByRole("button", { name: `Sign as ${role}` }).click();
-	await page
-		.getByRole("dialog")
-		.getByRole("button", { name: `Sign as ${role}` })
-		.click();
-	await expect(panel.getByText("You have signed this protocol.")).toBeVisible();
-}
 
 test("a published protocol is signed by two roles, and unpublishing voids it", async ({
 	page,
@@ -90,31 +57,12 @@ test("a published protocol is signed by two roles, and unpublishing voids it", a
 		`/test/mail?op=configure&host=${catcher.smtp.host}&port=${catcher.smtp.port}`,
 	);
 	expect(configured.ok()).toBe(true);
-	// The directory gets both shortly after the sign-in.
-	await expect(async () => {
-		await gotoHydrated("/x/builtin/people");
-		for (const name of [chair, writer]) {
-			await expect(
-				page
-					.getByRole("table", { name: "People" })
-					.getByRole("button", { name: new RegExp(name) }),
-			).toBeVisible({ timeout: 1000 });
-		}
-	}).toPass({ timeout: 20_000 });
+	await hasPeople(page, gotoHydrated, [chair, writer]);
 	await addGroup(page, gotoHydrated, `Chairs ${suffix}`, chair);
 	await addGroup(page, gotoHydrated, `Writers ${suffix}`, writer);
 
 	// The roles are saved together with the meeting type, which the public may read.
-	await page.goto("/meeting-types/new");
-	await page
-		.getByRole("textbox", { name: "Name (required)", exact: true })
-		.fill(`Board ${suffix}`);
-	await page
-		.getByRole("textbox", { name: "Short name (required)", exact: true })
-		.fill(`s${suffix}`);
-	await page.getByRole("button", { name: "Create meeting type" }).click();
-	await expect(page).toHaveURL(/\/meeting-types\/[0-9a-f-]{36}$/);
-	const typeId = new URL(page.url()).pathname.split("/").pop()!;
+	const typeId = await addType(page, `Board ${suffix}`, `s${suffix}`);
 	await gotoHydrated(`/meeting-types/${typeId}`);
 	await page
 		.getByRole("checkbox", { name: /^Read without signing in/ })
@@ -139,19 +87,10 @@ test("a published protocol is signed by two roles, and unpublishing voids it", a
 	await page.getByRole("button", { name: "Save settings" }).click();
 	await expect(settings.getByText("The signatures were saved.")).toBeVisible();
 
-	await page.goto("/protocols/new");
-	await page
-		.getByRole("combobox", { name: "Meeting type" })
-		.selectOption(typeId);
-	await page.getByRole("textbox", { name: "Date" }).fill(DATE);
-	await page.getByRole("button", { name: "Create protocol" }).click();
 	const slug = `s${suffix}-${DATE}`;
 	const protocol = `/protocols/${slug}`;
+	await compileMinutes(page, typeId);
 	await expect(page).toHaveURL(new RegExp(`${protocol}$`));
-	await startMeeting(page);
-	await addAuthor(page);
-	await page.getByRole("button", { name: "Compile draft" }).click();
-	await expect(page.getByText("Draft", { exact: true }).first()).toBeVisible();
 	await publishDraft(page);
 
 	// Both get a mail, and find the protocol in their list.

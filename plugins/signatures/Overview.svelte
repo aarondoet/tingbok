@@ -15,8 +15,8 @@
 	} from "@tingbok/plugin-sdk/ui";
 	import type { ProtocolView } from "./actions.ts";
 	import { m } from "./i18n.gen.js";
-	import { stateText } from "./labels.ts";
-	import { signedPath } from "./paths.ts";
+	import { levelNote, stateText } from "./labels.ts";
+	import { ROOT_PATH, signedPath } from "./paths.ts";
 
 	type Props = { view: ProtocolView; slug: string };
 	const { view, slug }: Props = $props();
@@ -69,6 +69,10 @@
 			<dd><Code>{view.internalHash}</Code></dd>
 		{/if}
 	</dl>
-	<P class="text-muted">{m.level_note()}</P>
+	<P class="text-muted">{levelNote(view.level)}</P>
+	{#if view.level === "advanced"}
+		<P class="text-muted">{m.root_note()}</P>
+		<P><A standalone href={ROOT_PATH}>{m.root_link()}</A></P>
+	{/if}
 	<P class="text-muted">{m.zone({ zone: view.timeZone })}</P>
 </div>

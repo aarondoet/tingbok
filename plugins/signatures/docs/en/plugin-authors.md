@@ -22,7 +22,7 @@ const signatures = ctx.plugins.get("tingbok:signatures");
 const copy = await signatures?.signedPdf({ protocolId });
 ```
 
-The copy starts with the published PDF, byte for byte. Asking for it again gives the same bytes, unless the name of somebody who signed was removed since. If the published file is missing or was changed, `signedPdf` throws an error.
+The copy starts with the published PDF, byte for byte. With certificates it also holds the signatures (PAdES), so never change it. Asking for it again gives the same bytes, unless its signatures are simple ones and the name of somebody who signed was removed since. If the published file is missing or was changed, `signedPdf` throws an error.
 
 ## Events
 

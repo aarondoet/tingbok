@@ -52,6 +52,8 @@ export const request = pluginSchema.table(
 		openedAt: text("opened_at"),
 		/** When the last role signed. */
 		signedAt: text("signed_at"),
+		/** Names the files that the next signature with a certificate is added to. Null before the first one. */
+		copyId: text("copy_id"),
 		/** When the publication ended that it is about. */
 		voidedAt: text("voided_at"),
 	},
@@ -90,6 +92,28 @@ export const signature = pluginSchema.table(
 	],
 );
 
+/**
+ * A signature with a certificate that a browser has still to give. Any change of a request deletes its attempts, so the
+ * one that is still there is about the files as they are.
+ */
+export const attempt = pluginSchema.table(
+	"attempt",
+	{
+		id: text("id").primaryKey(),
+		requestId: text("request_id")
+			.notNull()
+			.references(() => request.id, { onDelete: "cascade" }),
+		roleId: text("role_id").notNull(),
+		personId: text("person_id").notNull(),
+		name: text("name").notNull(),
+		/** The certificate of the key, in DER and Base64. */
+		certificate: text("certificate").notNull(),
+		at: text("at").notNull(),
+	},
+	(table) => [unique("attempt_person").on(table.requestId, table.personId)],
+);
+
 export type TypeSettings = typeof typeSettings.$inferSelect;
 export type Request = typeof request.$inferSelect;
 export type Signature = typeof signature.$inferSelect;
+export type Attempt = typeof attempt.$inferSelect;

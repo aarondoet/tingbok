@@ -2,7 +2,8 @@ import { PDF } from "@libpdf/core";
 import { describe, expect, it, vi } from "vitest";
 import { useLocale } from "../../tests/helpers/i18n.ts";
 import { readPdf } from "../../tests/helpers/pdf.ts";
-import { type SignedCopy, signedCopy, wrapped } from "./signed-copy.ts";
+import { wrapped } from "./page.ts";
+import { type SignedCopy, signedCopy } from "./signed-copy.ts";
 
 useLocale("en");
 

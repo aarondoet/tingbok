@@ -19,7 +19,7 @@ import Downloads from "./Downloads.svelte";
 import { settingsProblem, signProblem } from "./labels.ts";
 import ListPage from "./ListPage.svelte";
 import Panel from "./Panel.svelte";
-import { protocolPage, publishedPath, signedPath } from "./paths.ts";
+import { protocolPage, publishedPath, ROOT_PATH, signedPath } from "./paths.ts";
 import TypeSettings from "./TypeSettings.svelte";
 import { NAME_MAX, ROLES_MAX } from "./types.ts";
 
@@ -254,6 +254,13 @@ describe("the page about the signatures", () => {
 		const { screen } = await page(SIGNED);
 		await expect.element(link(screen, "Signed PDF")).toBeVisible();
 		await lacks(screen, "Signed PDF (complete)");
+	});
+
+	it("says how signatures with certificates are checked", async () => {
+		const { screen } = await page({ ...SIGNED, level: "advanced" });
+		await sees(screen, /so a PDF reader can check them/);
+		await goesTo(screen, "Root certificate", ROOT_PATH);
+		await expectNoAxeViolations(screen.container);
 	});
 
 	it("says when there is nothing to show", async () => {
@@ -547,10 +554,100 @@ describe("signing", () => {
 	});
 });
 
+describe("signing with a certificate", () => {
+	const ADVANCED: ProtocolView = { ...VIEW, level: "advanced", own: OWN };
+	const DATA = "AQID";
+	const INPUT = { requestId: "r1", roleId: "chair" };
+	const sign = async (screen: Screen) => {
+		await button(screen, "Sign as Chair").click();
+		await answer(screen, "Sign as Chair").click();
+	};
+	afterEach(() => vi.unstubAllGlobals());
+
+	it("uses a key of the browser, and says what stays in the PDF", async () => {
+		await forEachPointer(async () => {
+			const { screen, inputs } = await panel(
+				{ view: ADVANCED },
+				{
+					prepare: () => ({ attempt: { id: "a1", toSign: [DATA, DATA] } }),
+					complete: () => ({}),
+				},
+			);
+			await sees(screen, /^These are advanced electronic signatures/);
+			await goesTo(screen, "Root certificate", ROOT_PATH);
+			await button(screen, "Sign as Chair").click();
+			await sees(screen, /Your name also stays in that PDF/);
+			await expectNoAxeViolations(screen.container);
+			await answer(screen, "Sign as Chair").click();
+			await sees(screen, "You have signed this protocol.");
+			const [prepared] = inputs("prepare") as { publicKey: string }[];
+			expect(prepared).toMatchObject(INPUT);
+			const [completed] = inputs("complete") as {
+				attemptId: string;
+				signatures: string[];
+			}[];
+			expect(completed!.attemptId).toBe("a1");
+			expect(completed!.signatures).toHaveLength(2);
+			const bytes = (text: string) =>
+				Uint8Array.from(atob(text), (part) => part.charCodeAt(0));
+			const algorithm = { name: "ECDSA", namedCurve: "P-256" };
+			const key = await crypto.subtle.importKey(
+				"spki",
+				bytes(prepared!.publicKey),
+				algorithm,
+				false,
+				["verify"],
+			);
+			for (const signature of completed!.signatures) {
+				expect(
+					await crypto.subtle.verify(
+						{ name: "ECDSA", hash: "SHA-256" },
+						key,
+						bytes(signature),
+						bytes(DATA),
+					),
+				).toBe(true);
+			}
+			await screen.unmount();
+		});
+	});
+
+	it("tries again when others sign at the same moment, but not forever", async () => {
+		const { screen, inputs } = await panel(
+			{ view: ADVANCED },
+			{
+				prepare: () => ({ attempt: { id: "a1", toSign: [DATA] } }),
+				complete: () => ({ problem: "moved" }),
+			},
+		);
+		await sign(screen);
+		await sees(screen, /changed at the same moment/);
+		expect(inputs("complete")).toHaveLength(3);
+		await expectNoAxeViolations(screen.container);
+	});
+
+	it("says why it is not possible", async () => {
+		const refused = await panel(
+			{ view: ADVANCED },
+			{ prepare: () => ({ problem: "setup" }) },
+		);
+		await sign(refused.screen);
+		await sees(refused.screen, /not possible at the moment/);
+		await refused.screen.unmount();
+
+		vi.stubGlobal("isSecureContext", false);
+		const { screen, inputs } = await panel({ view: ADVANCED });
+		await sign(screen);
+		await sees(screen, /only over a secure connection/);
+		expect(inputs("prepare")).toEqual([]);
+	});
+});
+
 describe("the roles of a meeting type", () => {
 	const STORED = {
 		roles: [{ id: "chair", name: "Chair", groupId: "g1" }],
 		level: "simple",
+		certificates: { state: "missing" },
 		needsApproval: true,
 		remindDays: 7,
 		groups: [
@@ -620,6 +717,42 @@ describe("the roles of a meeting type", () => {
 			await lacks(screen, "Days until the reminder");
 			await screen.unmount();
 		});
+	});
+
+	it("can use certificates once the operator has set them up", async () => {
+		const level = (screen: Screen) => field(screen, "Level of the signatures");
+		const ADVANCED = "Advanced electronic signature (certificate)";
+		const option = (screen: Screen) =>
+			screen.getByRole("option", { name: ADVANCED });
+		for (const [state, text] of [
+			["missing", /are not set up on this Tingbok/],
+			["broken", /SIGNATURES_CA cannot be used/],
+			["expired", /SIGNATURES_CA are not valid now/],
+		] as const) {
+			const { screen } = await form({ certificates: { state } });
+			await sees(screen, text);
+			await expect.element(option(screen)).toBeDisabled();
+			await expectNoAxeViolations(screen.container);
+			await screen.unmount();
+		}
+		// A meeting type that has the level keeps it.
+		const kept = await form({
+			level: "advanced",
+			certificates: { state: "expired" },
+		});
+		await expect.element(level(kept.screen)).toHaveValue("advanced");
+		await expect.element(option(kept.screen)).toBeEnabled();
+		await kept.screen.unmount();
+
+		const { screen, save, inputs } = await form({
+			certificates: { state: "ready", until: "2031-05-06" },
+		});
+		await expect.element(level(screen)).toHaveValue("simple");
+		await lacks(screen, /^The issuing certificate/);
+		await level(screen).selectOptions(ADVANCED);
+		await sees(screen, /^The issuing certificate is valid until May 6, 2031/);
+		expect(await save()).toBe(true);
+		expect(inputs("saveTypeSettings")).toMatchObject([{ level: "advanced" }]);
 	});
 
 	it("say why they were not saved", async () => {

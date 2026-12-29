@@ -22,7 +22,7 @@ const signatures = ctx.plugins.get("tingbok:signatures");
 const copy = await signatures?.signedPdf({ protocolId });
 ```
 
-Die Datei beginnt Byte für Byte mit dem veröffentlichten PDF. Fragst du noch einmal, bekommst du dieselben Bytes, außer der Name einer unterschreibenden Person wurde seitdem entfernt. Fehlt die veröffentlichte Datei oder wurde sie verändert, wirft `signedPdf` einen Fehler.
+Die Datei beginnt Byte für Byte mit dem veröffentlichten PDF. Bei Signaturen mit Zertifikat stecken sie auch in der Datei (PAdES), verändere sie also nie. Fragst du noch einmal, bekommst du dieselben Bytes, außer die Signaturen sind einfache und der Name einer unterschreibenden Person wurde seitdem entfernt. Fehlt die veröffentlichte Datei oder wurde sie verändert, wirft `signedPdf` einen Fehler.
 
 ## Ereignisse
 

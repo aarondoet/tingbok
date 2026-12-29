@@ -1,4 +1,3 @@
-import { PDF } from "@libpdf/core";
 import {
 	definePlugin,
 	type PluginExports,
@@ -30,6 +29,7 @@ import manifest from "./manifest.ts";
 import { sha256 } from "./requests.ts";
 import { request, signature, typeSettings } from "./schema.ts";
 import server from "./server.ts";
+import { pdfOf } from "./tests/helpers/pdf.ts";
 import type { Role, SignaturesExports, Version } from "./types.ts";
 
 const ID = "tingbok:signatures" as PluginId;
@@ -275,12 +275,6 @@ const saveRoles = async (
 	return answer;
 };
 
-async function pdfOf(text: string, language = "en"): Promise<Uint8Array> {
-	const pdf = PDF.create();
-	pdf.setLanguage(language);
-	pdf.addPage({ size: "a4" }).drawText(text, { x: 50, y: 700 });
-	return pdf.save();
-}
 type Protocol = TestProtocol & { slug: string; typeId: string };
 /** Publishes a protocol, for the first time or again. */
 async function publish(found: Protocol, language?: string) {
@@ -401,6 +395,7 @@ describe("the roles of a meeting type", () => {
 		expect(settings).toEqual({
 			roles: [],
 			level: "simple",
+			certificates: { state: "missing" },
 			needsApproval: true,
 			remindDays: 7,
 			groups: [
