@@ -18,6 +18,7 @@
 		Select,
 	} from "@tingbok/plugin-sdk/ui";
 	import type { ProtocolView } from "./actions.ts";
+	import { signWithCertificate } from "./certificate-sign.ts";
 	import { m } from "./i18n.gen.js";
 	import { signProblem } from "./labels.ts";
 	import { protocolPage, publishedPath } from "./paths.ts";
@@ -47,9 +48,14 @@
 		problem = "";
 		isBusy = true;
 		try {
-			const answer = await actions.sign({ requestId: view.requestId, roleId });
-			isDone = answer.problem === undefined;
-			if (answer.problem !== undefined) problem = signProblem(answer.problem);
+			const input = { requestId: view.requestId, roleId };
+			const failed = (
+				view.level === "advanced"
+					? await signWithCertificate(actions, input)
+					: await actions.sign(input)
+			).problem;
+			isDone = failed === undefined;
+			if (failed !== undefined) problem = signProblem(failed);
 			await reload();
 		} catch {
 			problem = m.sign_failed();
@@ -70,7 +76,9 @@
 		onconfirm={confirm}
 		onabort={abort}
 	>
-		<P>{m.sign_body()}</P>
+		<P>
+			{view.level === "advanced" ? m.sign_body_advanced() : m.sign_body()}
+		</P>
 	</ConfirmDialog>
 {/snippet}
 

@@ -1,26 +1,16 @@
 /*
- * The signed copies in the plugin's storage: one of the public PDF, and one of the complete one when there is one. Each
- * is made once, when the last role has signed, and then stays the same file.
+ * The signed copies in the plugin's storage: one of the public PDF, and one of the complete one when there is one. With
+ * simple signatures each is made once, when the last role has signed. Signatures with certificates are in the copies
+ * themselves, so `certificates.ts` makes those, one for each signature. Either way, the finished file stays the same.
  */
-import type { PluginDb, ServerContext, Storage } from "@tingbok/plugin-sdk";
+import type { PluginDb, ServerContext } from "@tingbok/plugin-sdk";
 import { eq } from "drizzle-orm";
+import { copyKey, versionsOf } from "./files.ts";
 import { type Requests, sha256 } from "./requests.ts";
 import { type Request, request } from "./schema.ts";
 import { signedCopy } from "./signed-copy.ts";
 import { wallTime } from "./times.ts";
-import { type Version, VERSIONS } from "./types.ts";
-
-const copyKey = (requestId: string, version: Version): string =>
-	`copies/${requestId}/${version}.pdf`;
-
-export async function removeCopies(
-	storage: Pick<Storage, "delete">,
-	requestId: string,
-): Promise<void> {
-	for (const version of VERSIONS) {
-		await storage.delete(copyKey(requestId, version));
-	}
-}
+import type { Version } from "./types.ts";
 
 /** The published file has gone or is not the one that was signed. */
 export class SignedFileError extends Error {}
@@ -64,24 +54,26 @@ export function createCopies(
 	 */
 	const copyOf = async (
 		tx: PluginDb,
-		{ id }: Pick<Request, "id">,
+		found: Request,
 		version: Version,
 	): Promise<Uint8Array | undefined> => {
-		const key = copyKey(id, version);
+		if (found.signedAt === null || !versionsOf(found).includes(version)) {
+			return undefined;
+		}
+		const { id } = found;
+		const key = copyKey(found, version);
 		const kept = await ctx.storage.get(key);
 		if (kept !== undefined) return kept;
+		if (found.level === "advanced") {
+			throw new SignedFileError("The signed PDF is missing");
+		}
 		const [row] = await tx
 			.select()
 			.from(request)
 			.where(eq(request.id, id))
 			.for("update");
-		if (
-			row === undefined ||
-			row.signedAt === null ||
-			(version === "internal" && row.internalHash === null)
-		) {
-			return undefined;
-		}
+		// Its data was deleted at this moment.
+		if (row === undefined) return undefined;
 		const other = await ctx.storage.get(key);
 		if (other !== undefined) return other;
 		const made = await make(tx, row, version);

@@ -19,6 +19,9 @@ export const protocolPage = (slug: string): string =>
 export const detailsPage = (slug: string): string =>
 	`/p${PAGES}/protocol?${query({ slug })}`;
 
+/** The root certificate that signatures with certificates are checked with. */
+export const ROOT_PATH = `${ROUTES}/root.pem`;
+
 /** The signed copy of a protocol. */
 export const signedPath = (slug: string, version: Version): string =>
 	`${ROUTES}/protocols/${encodeURIComponent(slug)}/signed.pdf${version === "public" ? "" : `?${query({ version })}`}`;

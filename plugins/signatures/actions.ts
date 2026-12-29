@@ -1,8 +1,18 @@
 /* The actions of the plugin: what its pages send and get. */
 import * as v from "valibot";
-import { DAYS_MAX, LEVELS, NAME_MAX, ROLES_MAX, STATES } from "./types.ts";
+import {
+	CERTIFICATE_STATES,
+	DAYS_MAX,
+	LEVELS,
+	NAME_MAX,
+	ROLES_MAX,
+	STATES,
+	VERSIONS,
+} from "./types.ts";
 
 const id = v.pipe(v.string(), v.minLength(1), v.maxLength(64));
+/** A key or a signature of a browser, in Base64. */
+const bytes = v.pipe(v.string(), v.base64(), v.maxLength(500));
 const choice = v.object({ id: v.string(), name: v.string() });
 
 /** Why nobody signed. */
@@ -15,10 +25,16 @@ export const SIGN_PROBLEMS = [
 	"twice",
 	"confirm",
 	"file",
+	/** The meeting type asks for another level since. */
+	"level",
+	// Only for signatures with certificates:
+	"setup",
+	"moved",
+	"service",
 ] as const;
 
 /** Why the roles of a meeting type were not saved. */
-export const SETTINGS_PROBLEMS = ["names", "group"] as const;
+export const SETTINGS_PROBLEMS = ["names", "group", "level"] as const;
 
 /** Somebody's signature. Without a name when the person was forgotten since; `at` is a wall-clock time. */
 const signed = v.object({ name: v.optional(v.string()), at: v.string() });
@@ -107,6 +123,24 @@ export const declared = {
 		input: v.object({ requestId: id, roleId: id }),
 		output: v.object({ problem: v.optional(v.picklist(SIGN_PROBLEMS)) }),
 	},
+	/** The first half of a signature with a certificate: certifies a key, and answers what it has to sign. */
+	prepare: {
+		input: v.object({ requestId: id, roleId: id, publicKey: bytes }),
+		output: v.object({
+			problem: v.optional(v.picklist(SIGN_PROBLEMS)),
+			attempt: v.optional(
+				v.object({ id: v.string(), toSign: v.array(v.string()) }),
+			),
+		}),
+	},
+	/** The second half: the signatures of what `prepare` answered, in the same order. */
+	complete: {
+		input: v.object({
+			attemptId: id,
+			signatures: v.pipe(v.array(bytes), v.maxLength(VERSIONS.length)),
+		}),
+		output: v.object({ problem: v.optional(v.picklist(SIGN_PROBLEMS)) }),
+	},
 	/** Asks for signatures of a published protocol that needs none so far. */
 	ask: {
 		input: v.object({ protocolId: id }),
@@ -125,6 +159,11 @@ export const declared = {
 				}),
 			),
 			level: v.picklist(LEVELS),
+			certificates: v.object({
+				state: v.picklist(CERTIFICATE_STATES),
+				/** The last day of the issuing certificate, `YYYY-MM-DD`. */
+				until: v.optional(v.string()),
+			}),
 			needsApproval: v.boolean(),
 			remindDays: v.number(),
 			groups: v.array(choice),

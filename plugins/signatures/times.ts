@@ -1,4 +1,5 @@
 import { Temporal } from "@tingbok/plugin-sdk/time";
+import { GeneralizedTime } from "asn1js";
 
 export const instantText = (at: Temporal.Instant): string =>
 	at.toString({ smallestUnit: "millisecond" });
@@ -20,3 +21,9 @@ export const remindAt = (
 		.toZonedDateTimeISO(timeZone)
 		.add({ days })
 		.toInstant();
+
+/** An instant as the libraries for certificates and PDFs want it, to the second. */
+export const libraryTime = (at: Temporal.Instant) =>
+	new GeneralizedTime({
+		value: at.toString({ smallestUnit: "second" }).replaceAll(/[-:T]/g, ""),
+	}).toDate();

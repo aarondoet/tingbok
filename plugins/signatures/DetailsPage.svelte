@@ -30,7 +30,11 @@
 		</P>
 		<Overview view={protocol.view} slug={protocol.slug} />
 		{#if protocol.view.state === "signed"}
-			<P>{m.details_check()}</P>
+			<P>
+				{protocol.view.level === "advanced"
+					? m.details_check_advanced()
+					: m.details_check()}
+			</P>
 		{:else}
 			<noscript><P>{m.noscript()}</P></noscript>
 		{/if}

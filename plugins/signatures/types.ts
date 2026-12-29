@@ -4,9 +4,10 @@
  */
 
 /**
- * How strongly the signatures of a meeting type prove who gave them. `simple`: somebody signed in, who confirmed it by signing in again.
+ * How strongly the signatures of a meeting type prove who gave them. `simple`: somebody signed in, who confirmed it by
+ * signing in again. `advanced`: in addition, their browser signed the PDF with a key of its own and a certificate.
  */
-export const LEVELS = ["simple"] as const;
+export const LEVELS = ["simple", "advanced"] as const;
 export type Level = (typeof LEVELS)[number];
 
 /** A role that has to sign the protocols of a meeting type. Any member of its people group may do so. */
@@ -15,6 +16,18 @@ export interface Role {
 	name: string;
 	groupId: string;
 }
+
+/**
+ * Whether signatures with certificates are possible. `missing`: the operator gave no authority or no timestamp service.
+ * `broken`: the secret cannot be used. `expired`: its certificates are not valid now.
+ */
+export const CERTIFICATE_STATES = [
+	"ready",
+	"missing",
+	"broken",
+	"expired",
+] as const;
+export type CertificateState = (typeof CERTIFICATE_STATES)[number];
 
 /** `waiting`: until the minutes are approved. `open`: can be signed. `signed`: everybody has signed. */
 export const STATES = ["waiting", "open", "signed"] as const;

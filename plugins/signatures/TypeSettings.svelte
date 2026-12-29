@@ -6,6 +6,7 @@
 <script lang="ts">
 	import type { TypeFormSectionProps } from "@tingbok/plugin-sdk";
 	import { usePluginActions } from "@tingbok/plugin-sdk/client";
+	import { Temporal } from "@tingbok/plugin-sdk/time";
 	import {
 		Alert,
 		Button,
@@ -17,7 +18,7 @@
 	} from "@tingbok/plugin-sdk/ui";
 	import { onMount, tick } from "svelte";
 	import { m } from "./i18n.gen.js";
-	import { levelText, settingsProblem } from "./labels.ts";
+	import { certificatesText, levelText, settingsProblem } from "./labels.ts";
 	import {
 		DAYS_MAX,
 		type Level,
@@ -35,10 +36,10 @@
 	let phase = $state<"loading" | "failed" | "ready">();
 	let isSaved = $state(false);
 	let problem = $state("");
-	let offered = $state.raw<Pick<Stored, "groups" | "approvals">>({
-		groups: [],
-		approvals: false,
-	});
+	let offered =
+		$state.raw<Pick<Stored, "groups" | "approvals" | "certificates">>();
+	/** The level a meeting type has already can always be saved again. */
+	let storedLevel = $state<Level>();
 	let roles = $state<Role[]>([]);
 	let level = $state<Level>(LEVELS[0]);
 	let needsApproval = $state(true);
@@ -51,6 +52,7 @@
 			const stored = await actions.typeSettings({ typeId });
 			offered = stored;
 			({ roles, level, needsApproval, remindDays } = stored);
+			storedLevel = level;
 			phase = "ready";
 		} catch {
 			phase = "failed";
@@ -65,7 +67,7 @@
 		roles.push({
 			id: crypto.randomUUID(),
 			name: "",
-			groupId: offered.groups[0]!.id,
+			groupId: offered!.groups[0]!.id,
 		});
 		return focus("[data-role] input");
 	}
@@ -102,7 +104,7 @@
 		<legend class="font-medium">{m.title()}</legend>
 		{#if phase === "failed"}
 			<Alert kind="danger">{m.type_failed()}</Alert>
-		{:else if phase === "loading"}
+		{:else if offered === undefined}
 			<P role="status">{m.type_loading()}</P>
 		{:else}
 			<P class="text-sm text-muted">{m.type_intro()}</P>
@@ -146,10 +148,28 @@
 				<Field label={m.type_level()} hint={m.type_level_hint()} required>
 					<Select bind:value={level}>
 						{#each LEVELS as id (id)}
-							<option {...{ value: id }}>{levelText(id)}</option>
+							<option
+								{...{ value: id }}
+								disabled={id === "advanced" &&
+									id !== storedLevel &&
+									offered.certificates.state !== "ready"}
+							>
+								{levelText(id)}
+							</option>
 						{/each}
 					</Select>
 				</Field>
+				{#if offered.certificates.state !== "ready"}
+					<P class="text-sm text-muted">
+						{certificatesText(offered.certificates.state)}
+					</P>
+				{:else if level === "advanced"}
+					<P class="text-sm text-muted">
+						{m.type_certificates_until({
+							date: Temporal.PlainDate.from(offered.certificates.until!),
+						})}
+					</P>
+				{/if}
 				{#if offered.approvals}
 					<Checkbox bind:checked={needsApproval}>{m.type_approval()}</Checkbox>
 				{/if}

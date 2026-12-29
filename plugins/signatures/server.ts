@@ -7,18 +7,26 @@ import type {} from "@tingbok/plugin-sdk/builtin/mail";
 import type {} from "@tingbok/plugin-sdk/builtin/meetings";
 import type {} from "@tingbok/plugin-sdk/builtin/people";
 import { Temporal } from "@tingbok/plugin-sdk/time";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import * as v from "valibot";
 import { declared } from "./actions.ts";
 import { signatureBadges, voidBadge } from "./badges.ts";
-import { createCopies, removeCopies, SignedFileError } from "./copies.ts";
+import { createCertificates } from "./certificates.ts";
+import { createCopies, SignedFileError } from "./copies.ts";
 import { registerDatasets } from "./datasets.ts";
+import { removeCopies, versionsOf } from "./files.ts";
 import { m } from "./i18n.gen.js";
 import { createMails } from "./mails.ts";
 import manifest from "./manifest.ts";
 import { createReading } from "./reading.ts";
 import { createRequests } from "./requests.ts";
-import { type Request, request, signature, typeSettings } from "./schema.ts";
+import {
+	attempt,
+	type Request,
+	request,
+	signature,
+	typeSettings,
+} from "./schema.ts";
 import { createSigning } from "./signing.ts";
 import { instantText, remindAt } from "./times.ts";
 import { LEVELS, type SignaturesExports, VERSIONS } from "./types.ts";
@@ -30,6 +38,11 @@ const PERMISSION_TYPE = "core:meeting-type.manage";
 const SETTINGS_TOPIC = "settings";
 /** After how many days a new meeting type reminds of a missing signature. */
 const REMIND_DAYS = 7;
+
+const PRIVATE = {
+	"x-content-type-options": "nosniff",
+	"cache-control": "private, no-cache",
+};
 
 /** An answer without a file: a sentence for the person who followed the link. */
 const sentence = (status: number, text: string): Response =>
@@ -65,6 +78,16 @@ export default defineServer({
 		const signing = createSigning(ctx, { requests, now, completed });
 		const reading = createReading(ctx, { requests, signing });
 		const copies = createCopies(ctx, requests);
+		const certificates = createCertificates(ctx, {
+			settings: {
+				authority: ctx.env.SIGNATURES_CA,
+				timestampUrl: ctx.env.SIGNATURES_TIMESTAMP_URL,
+				timestampAuthorization: ctx.env.SIGNATURES_TIMESTAMP_AUTHORIZATION,
+			},
+			requests,
+			signing,
+			now,
+		});
 		const mails = createMails(ctx, { requests, signing });
 		registerDatasets(ctx.datasets, ctx.storage);
 
@@ -139,9 +162,11 @@ export default defineServer({
 				const row = await requests.active(ctx.db, protocolId);
 				if (row === undefined) return;
 				await ctx.jobs.cancel("remind", { key: row.id });
-				for (const version of VERSIONS) {
+				for (const version of versionsOf(row)) {
 					await ctx.db.transaction((tx) => copies.copyOf(tx, row, version));
 				}
+				// Each signature with a certificate left the copies before it behind.
+				await removeCopies(ctx.storage, row.id, { except: row });
 			},
 		);
 
@@ -156,19 +181,25 @@ export default defineServer({
 					.where(eq(signature.currentId, fromPersonId));
 			},
 		);
-		// A signature that is in force needs its name.
+		// A signature that is in force needs its name. In a PDF signed with certificates the name even stays.
 		ctx.hooks.collect(
 			"builtin:people/person.before-forget",
 			async ({ personId }) => {
 				const [found] = await ctx.db
-					.select({ id: signature.id })
+					.select({ level: request.level })
 					.from(signature)
 					.innerJoin(request, eq(request.id, signature.requestId))
 					.where(
 						and(eq(signature.currentId, personId), isNull(request.voidedAt)),
 					)
+					// First the ones with certificates ("advanced"), which say more.
+					.orderBy(asc(request.level))
 					.limit(1);
-				return found && { reason: m.forget_signed };
+				if (found === undefined) return undefined;
+				return {
+					reason:
+						found.level === "advanced" ? m.forget_certified : m.forget_signed,
+				};
 			},
 		);
 		ctx.hooks.after("builtin:people/person.forgotten", async ({ personId }) => {
@@ -177,8 +208,15 @@ export default defineServer({
 				.set({ name: null })
 				.where(eq(signature.currentId, personId))
 				.returning({ requestId: signature.requestId });
-			// The next download makes them anew, without the name.
+			await ctx.db.delete(attempt).where(eq(attempt.personId, personId));
 			for (const { requestId } of named) {
+				const [row] = await ctx.db
+					.select()
+					.from(request)
+					.where(eq(request.id, requestId));
+				// Without the name, no signature in a PDF signed with certificates would be valid. It stays as the proof, as
+				// long as it is in force. Any other copy is made anew without the name, by the next download.
+				if (row!.level === "advanced" && row!.voidedAt === null) continue;
 				await removeCopies(ctx.storage, requestId);
 			}
 		});
@@ -282,10 +320,17 @@ export default defineServer({
 		ctx.actions.define("sign", {
 			...declared.sign,
 			permission: PERMISSION_SIGN,
-			handler: async (input, { db }) => {
-				const problem = await signing.sign(db, input);
-				return problem === undefined ? {} : { problem };
-			},
+			handler: (input, { db }) => signing.sign(db, input),
+		});
+		ctx.actions.define("prepare", {
+			...declared.prepare,
+			permission: PERMISSION_SIGN,
+			handler: (input, { db }) => certificates.prepare(db, input),
+		});
+		ctx.actions.define("complete", {
+			...declared.complete,
+			permission: PERMISSION_SIGN,
+			handler: (input, { db }) => certificates.complete(db, input),
 		});
 
 		ctx.actions.define("ask", {
@@ -346,10 +391,28 @@ export default defineServer({
 						"content-length": String(copy.byteLength),
 						// A slug has only letters, digits and hyphens.
 						"content-disposition": `attachment; filename="${summary!.slug}-signed.pdf"`,
-						"x-content-type-options": "nosniff",
-						"cache-control": "private, no-cache",
+						...PRIVATE,
 					},
 				});
+			},
+		});
+
+		ctx.routes.add({
+			method: "GET",
+			path: "/root.pem",
+			auth: "public",
+			input: v.object({}),
+			handler: async (_input, { locale }) => {
+				const root = certificates.root();
+				return root === undefined
+					? sentence(404, m.root_missing({}, { locale }))
+					: new Response(root, {
+							headers: {
+								"content-type": "application/x-pem-file",
+								"content-disposition": 'attachment; filename="root.pem"',
+								...PRIVATE,
+							},
+						});
 			},
 		});
 
@@ -374,6 +437,7 @@ export default defineServer({
 				return {
 					roles,
 					level,
+					certificates: certificates.state(),
 					needsApproval,
 					remindDays,
 					groups: await groups(),
@@ -404,6 +468,13 @@ export default defineServer({
 					return { problem: "group" as const };
 				}
 				const before = await requests.settingsOf(db, typeId);
+				if (
+					entered.level === "advanced" &&
+					before?.level !== "advanced" &&
+					certificates.state().state !== "ready"
+				) {
+					return { problem: "level" as const };
+				}
 				const values = {
 					...entered,
 					since:

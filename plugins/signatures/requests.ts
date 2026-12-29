@@ -12,7 +12,9 @@ import type {
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import { and, asc, desc, eq, exists, isNotNull, isNull } from "drizzle-orm";
 import { createHash } from "node:crypto";
+import { removeCopies } from "./files.ts";
 import {
+	attempt,
 	type Request,
 	request,
 	type Signature,
@@ -25,7 +27,7 @@ import type { Version } from "./types.ts";
 
 type Context = Pick<
 	ServerContext,
-	"asSystem" | "db" | "logger" | "plugins" | "protocols"
+	"asSystem" | "db" | "logger" | "plugins" | "protocols" | "storage"
 >;
 type Event = EventHandle<{ protocolId: string; typeId: string }>;
 
@@ -133,13 +135,22 @@ export function createRequests(
 		);
 	};
 
+	/** Deletes a request that nobody signed. */
+	const drop = async (db: PluginDb, { id }: Request) => {
+		await db.delete(request).where(eq(request.id, id));
+		await removeCopies(ctx.storage, id);
+	};
+
+	/** What browsers were about to sign does not count any more. */
+	const dropAttempts = async (db: PluginDb, { id }: Request) => {
+		await db.delete(attempt).where(eq(attempt.requestId, id));
+	};
+
 	/** Ends a request whose publication is over. Nobody needs the record of one that nobody signed. */
 	const end = async (db: PluginDb, row: Request) => {
 		const signed = await signaturesOf(db, row.id);
-		if (signed.length === 0) {
-			await db.delete(request).where(eq(request.id, row.id));
-			return;
-		}
+		if (signed.length === 0) return drop(db, row);
+		await dropAttempts(db, row);
 		await db
 			.update(request)
 			.set({ voidedAt: instantText(now()) })
@@ -244,13 +255,15 @@ export function createRequests(
 		for (const row of waiting) {
 			if ((await signaturesOf(db, row.id)).length > 0) continue;
 			if (settings === undefined || settings.since === null) {
-				await db.delete(request).where(eq(request.id, row.id));
+				await drop(db, row);
 				continue;
 			}
+			await dropAttempts(db, row);
 			const { roles, level, needsApproval } = settings;
 			await db
 				.update(request)
-				.set({ roles, level, needsApproval })
+				// The page for the signatures names the roles, so it is made anew.
+				.set({ roles, level, needsApproval, copyId: null })
 				.where(eq(request.id, row.id));
 			changed.push(row.protocolId);
 		}
@@ -260,6 +273,7 @@ export function createRequests(
 	return {
 		active,
 		adopt,
+		dropAttempts,
 		isApproved,
 		lastVoid,
 		settingsOf,

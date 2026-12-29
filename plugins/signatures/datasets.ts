@@ -13,7 +13,7 @@ import {
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import { and, asc, eq, exists, gt, inArray, lt, sql } from "drizzle-orm";
 import * as v from "valibot";
-import { removeCopies } from "./copies.ts";
+import { removeCopies } from "./files.ts";
 import { m } from "./i18n.gen.js";
 import { type Request, request, type Signature, signature } from "./schema.ts";
 import { LEVELS } from "./types.ts";
