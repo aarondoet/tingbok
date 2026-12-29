@@ -9,6 +9,7 @@ import { and, eq, gte, inArray, sql } from "drizzle-orm";
 import * as v from "valibot";
 import { BLOCK_LANG, isSuppliedUrl } from "./block.ts";
 import { registerDatasets } from "./datasets.ts";
+import { meetingHtml } from "./pdf.ts";
 import { dateText, meetingsIn, protocolSourceKey } from "./model.ts";
 import manifest, { globalSettings, typeSettings } from "./manifest.ts";
 import {
@@ -314,6 +315,15 @@ export default defineServer({
 				sql`SELECT nextval(${MEETING_SEQUENCE}::regclass) AS n`,
 			)) as unknown as { n: number | string }[];
 			return `N-${Number(rows[0]!.n)}`;
+		});
+
+		// The block keeps the meeting in its fields, which core does not print: it only knows the body.
+		ctx.hooks.wrap("export.pdf.block", async (next, payload) => {
+			const own =
+				payload.block === BLOCK_LANG
+					? meetingHtml(payload.attributes)
+					: undefined;
+			return own === undefined ? next() : `${own}${await next()}`;
 		});
 
 		// -- What other plugins hear about the meetings still to come --------------------------------------

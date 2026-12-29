@@ -10,7 +10,7 @@ The **Meetings** plugin plans the next meeting of a meeting type from the protoc
 
 ## Writing a meeting
 
-A protocol can contain a **meeting** block. Its front matter gives the date and time, and optionally a title, a location, an online meeting URL and a pre-filled agenda. Notes below the block are ordinary text.
+A protocol can contain a **meeting** block. Its front matter gives the date and time, and optionally a title, a location, an online meeting URL and a pre-filled agenda. Notes below the block are ordinary text. The page, the PDF and other exports show all of it.
 
 ````markdown
 ```meeting

@@ -7,6 +7,7 @@ import {
 	MEETING_ID,
 	MEETING_URL_MAX,
 	parseMeetingDate,
+	shownMeeting,
 } from "./block.ts";
 
 vi.mock("./i18n.gen.js", () => ({
@@ -103,5 +104,30 @@ describe("the online meeting URL", () => {
 		]) {
 			expect(isSuppliedUrl(text, site)).toBe(false);
 		}
+	});
+});
+
+describe("what a block shows", () => {
+	it("reads the fields, also while the text is unfinished", () => {
+		expect(
+			shownMeeting({
+				date: "2027-02-01",
+				title: "Board",
+				location: "Room 2",
+				url: " https://meet.example.org/a ",
+				agenda: ["Budget", 3],
+			}),
+		).toEqual({
+			date: "2027-02-01",
+			title: "Board",
+			location: "Room 2",
+			url: "https://meet.example.org/a",
+			agenda: ["Budget"],
+		});
+		const nothing = { date: "", title: "", location: "", url: "", agenda: [] };
+		expect(shownMeeting({})).toEqual(nothing);
+		expect(
+			shownMeeting({ date: 5, url: "http://meet.example.org", agenda: "x" }),
+		).toEqual(nothing);
 	});
 });

@@ -10,7 +10,7 @@ Das Plugin **Sitzungen** plant die nächste Sitzung einer Sitzungsart aus dem Pr
 
 ## Eine Sitzung schreiben
 
-Ein Protokoll kann einen **meeting**-Block enthalten. Sein Vorspann nennt Datum und Uhrzeit und optional einen Titel, einen Ort, eine Online-Sitzungs-URL und eine vorbereitete Tagesordnung. Notizen unter dem Block sind gewöhnlicher Text.
+Ein Protokoll kann einen **meeting**-Block enthalten. Sein Vorspann nennt Datum und Uhrzeit und optional einen Titel, einen Ort, eine Online-Sitzungs-URL und eine vorbereitete Tagesordnung. Notizen unter dem Block sind gewöhnlicher Text. Die Seite, das PDF und andere Exporte zeigen alles davon.
 
 ````markdown
 ```meeting
