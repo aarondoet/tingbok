@@ -101,6 +101,24 @@ describe("MeetingBlock", () => {
 		await expect.element(screen.getByText("Agenda")).not.toBeInTheDocument();
 	});
 
+	it("shows an agenda entry that is there twice both times", async () => {
+		const screen = await render(
+			MeetingBlock as never,
+			props({
+				date: "2027-02-01",
+				agenda: ["Break", "Budget", "Break"],
+			}) as never,
+		);
+		await expect
+			.poll(() =>
+				screen
+					.getByRole("listitem")
+					.elements()
+					.map((item) => item.textContent),
+			)
+			.toEqual(["Break", "Budget", "Break"]);
+	});
+
 	it("links the online meeting URL when it is a valid https URL", async () => {
 		const screen = await render(
 			MeetingBlock as never,

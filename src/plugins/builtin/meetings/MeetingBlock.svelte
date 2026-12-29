@@ -39,7 +39,7 @@
 	{#if agenda.length > 0}
 		<p class="text-sm font-medium">{m.block_agenda()}</p>
 		<ul class="list-disc pl-5 text-sm">
-			{#each agenda as item (item)}
+			{#each agenda as item, index (index)}
 				<li>{item}</li>
 			{/each}
 		</ul>

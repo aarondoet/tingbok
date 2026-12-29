@@ -234,7 +234,7 @@
 			{/if}
 			{#if outcome === "saved"}
 				<P role="status">{m.type_settings_saved()}</P>
-				{#each answer!.warnings as { target, reason } (target)}
+				{#each answer!.warnings as { target, reason }, index (index)}
 					<Alert kind="warning">{warnings[reason]({ target })}</Alert>
 				{/each}
 			{:else if outcome === "refused"}
