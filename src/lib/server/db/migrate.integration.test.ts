@@ -76,6 +76,7 @@ describe("migrateDatabase from the previous migration", async () => {
 		await database.sql`INSERT INTO instance_setting (key, value) VALUES ('seo', '{"siteName":"Minutes"}')`;
 		// raw-sql: a signed-in user with a groups snapshot, from before the meeting types.
 		await database.sql`INSERT INTO "user" (name, email, locale) VALUES ('Ida', 'ida@example.org', 'de')`;
+		await database.sql`INSERT INTO session (user_id, token, expires_at) SELECT id, 'token', now() FROM "user"`;
 		await database.sql`INSERT INTO "group" (name) VALUES ('board')`;
 		await database.sql`INSERT INTO user_group (user_id, group_id) SELECT u.id, g.id FROM "user" u, "group" g`;
 		// raw-sql: a meeting type and a protocol indexed up to an update, as the previous schema left them.
@@ -94,10 +95,14 @@ describe("migrateDatabase from the previous migration", async () => {
 		expect(
 			await database.sql`SELECT g.name, (SELECT count(*)::int FROM meeting_type) AS types, (SELECT count(*)::int FROM meeting_type_access) AS lists FROM user_group ug JOIN "group" g ON g.id = ug.group_id`,
 		).toEqual([{ name: "board", types: 1, lists: 0 }]);
-		// raw-sql: the newest migration has the planned protocols indexed again, for the date in their text, and no others.
+		// raw-sql: the protocols are indexed as before.
 		expect(
 			await database.sql`SELECT indexed_up_to_id FROM protocol ORDER BY slug`,
-		).toEqual([{ indexed_up_to_id: "7" }, { indexed_up_to_id: null }]);
+		).toEqual([{ indexed_up_to_id: "7" }, { indexed_up_to_id: "8" }]);
+		// raw-sql: the newest migration keeps people signed in, and nobody has signed in again yet to confirm a step.
+		expect(await database.sql`SELECT token, confirmed_at FROM session`).toEqual(
+			[{ token: "token", confirmed_at: null }],
+		);
 		expect(await database.sql`SELECT id FROM instance_export`).toEqual([]);
 	});
 });

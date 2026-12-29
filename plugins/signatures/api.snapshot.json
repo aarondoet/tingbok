@@ -1,0 +1,49 @@
+{
+	"api": {
+		"actions": {
+			"ask": "core:protocol.edit",
+			"details": "tingbok:signatures.read",
+			"panel": "tingbok:signatures.read",
+			"saveTypeSettings": "core:meeting-type.manage",
+			"sign": "tingbok:signatures.sign",
+			"typeSettings": "core:meeting-type.manage",
+			"waiting": "tingbok:signatures.sign"
+		},
+		"components": {},
+		"events": {
+			"protocol.signed": "event",
+			"settings.changed": "event",
+			"signatures.requested": "event"
+		},
+		"exports": {
+			"client": {},
+			"server": {
+				"signedPdf": "(input: { protocolId: string; version?: \"internal\" | \"public\" | undefined; }) => Promise<{ bytes: Uint8Array<ArrayBufferLike>; filename: string; } | undefined>",
+				"statusOf": "(protocolId: string) => Promise<{ state: \"waiting\" | \"open\" | \"signed\"; missing: string[]; } | undefined>"
+			}
+		},
+		"frontmatter": {},
+		"hookPoints": {},
+		"permissions": {
+			"tingbok:signatures.read": {
+				"rule": {
+					"anyone": true
+				},
+				"scope": "global"
+			},
+			"tingbok:signatures.sign": {
+				"rule": {
+					"authenticated": true
+				},
+				"scope": "global"
+			}
+		},
+		"ruleActions": {},
+		"ruleTriggers": {},
+		"settings": {},
+		"slots": {},
+		"syntax": {}
+	},
+	"id": "tingbok:signatures",
+	"version": "0.0.0"
+}

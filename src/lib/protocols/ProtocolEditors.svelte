@@ -304,21 +304,24 @@
 		const store = createFoldStore(text, registry);
 		folds = store;
 
-		// A planned protocol opens with its agenda items collapsed (SPEC 7.7), once its text has arrived.
+		// A planned protocol opens with its agenda items collapsed (SPEC 7.7), once its text has arrived, unless the
+		// user has already collapsed or expanded everything.
 		let applied = false;
-		const applyPlannedDefault = () => {
-			if (applied || !planned || text.toString() === "") return;
+		const applyInitialFolds = () => {
+			if (applied || text.toString() === "") return;
 			applied = true;
+			if (store.chosen === "collapsed") store.collapseAll();
+			if (store.chosen !== undefined || !planned) return;
 			store.replaceCollapsed(
 				previewBlocks(text.toString(), registry.parseOptions)
 					.filter((block) => block.kind === "heading" && block.level === 2)
 					.map((block) => block.start),
 			);
 		};
-		text.observe(applyPlannedDefault);
+		text.observe(applyInitialFolds);
 
 		return () => {
-			text.unobserve(applyPlannedDefault);
+			text.unobserve(applyInitialFolds);
 			store.destroy();
 			room.close();
 			connection = undefined;

@@ -580,6 +580,56 @@ describe("the testkit's protocol reader", () => {
 	});
 });
 
+describe("the testkit's PDFs", () => {
+	const database = useTestDatabase();
+
+	it("serves the ones kept at publishing, and says when there is none", async () => {
+		const hello = await load("example-hello");
+		let captured: ServerContext | undefined;
+		const server = defineServer({
+			manifest: {},
+			actions: {},
+			setup: (ctx) => {
+				captured = ctx;
+			},
+		}) as never;
+		const texts = { publicText: "open", internalText: "open+secret" };
+		const publishedAt = "2027-01-02T10:00:00Z";
+		const kept = new Uint8Array([1, 2, 3]);
+		const host = await createTestHost({
+			plugins: [{ ...hello, server }],
+			database: databaseFromEnv((await database).env),
+			protocols: [
+				{ id: "draft", ...texts, pdfs: { public: kept } },
+				{ id: "plain", ...texts, publishedAt },
+				{ id: "given", ...texts, publishedAt, pdfs: { public: kept } },
+			],
+		});
+		try {
+			const read = async (
+				protocolId: string,
+				options: { version?: "internal"; blockRef?: string } = {},
+			) => {
+				const file = await captured!.protocols.exportPdf({
+					protocolId,
+					...options,
+				});
+				return [file!.stored, file!.bytes.length === kept.length];
+			};
+			expect(await read("given")).toEqual([true, true]);
+			expect(await read("given", { version: "internal" })).toEqual([
+				false,
+				false,
+			]);
+			expect(await read("given", { blockRef: "b" })).toEqual([false, false]);
+			expect(await read("plain")).toEqual([true, false]);
+			expect(await read("draft")).toEqual([false, false]);
+		} finally {
+			await host.close();
+		}
+	});
+});
+
 describe("the testkit's permission check", () => {
 	const database = useTestDatabase();
 
@@ -614,6 +664,40 @@ describe("the testkit's permission check", () => {
 			expect(await allowed({ kind: "anonymous" })).toBe(false);
 			expect(await allowed({ kind: "token", id: "t-1" })).toBe(false);
 			expect(await allowed({ kind: "user" })).toBe(false);
+		} finally {
+			await host.close();
+		}
+	});
+});
+
+describe("the testkit's confirmation of who is at the computer", () => {
+	const database = useTestDatabase();
+
+	it("counts for five minutes of the test's clock, for the user who confirmed", async () => {
+		const hello = await load("example-hello");
+		let captured: ServerContext | undefined;
+		const server = defineServer({
+			manifest: {},
+			actions: {},
+			setup: (ctx) => {
+				captured = ctx;
+			},
+		}) as never;
+		const host = await createTestHost({
+			plugins: [{ ...hello, server }],
+			database: databaseFromEnv((await database).env),
+		});
+		try {
+			const until = (actor: ActorRef) =>
+				host.as(actor, () => captured!.auth.confirmedUntil());
+			const ana = { kind: "user", id: "ana" } as const;
+			expect(await until(ana)).toBeUndefined();
+			host.confirmIdentity("ana");
+			expect(await until(ana)).toEqual(host.clock.now().add({ minutes: 5 }));
+			expect(await until({ kind: "user", id: "bo" })).toBeUndefined();
+			expect(await until({ kind: "system" })).toBeUndefined();
+			host.clock.advance({ minutes: 5 });
+			expect(await until(ana)).toBeUndefined();
 		} finally {
 			await host.close();
 		}

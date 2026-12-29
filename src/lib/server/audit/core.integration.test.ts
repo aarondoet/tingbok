@@ -6,7 +6,11 @@ import { dbConnectionOptions } from "../config.ts";
 import { connect } from "../db/client.ts";
 import { migrateDatabase } from "../db/migrate.ts";
 import { verifyAuditChain } from "./chain.ts";
-import { auditAccessListsChanged, auditLoginFailed } from "./core.ts";
+import {
+	auditAccessListsChanged,
+	auditConfirmation,
+	auditLoginFailed,
+} from "./core.ts";
 
 const database = await useTestDatabase();
 const config = configFor(database);
@@ -36,6 +40,30 @@ describe("auditLoginFailed", () => {
 			metadata: { reason: "access_denied" },
 			ip: "203.0.113.9",
 			userAgent: "Firefox",
+		});
+	});
+});
+
+describe("auditConfirmation", () => {
+	it("records that a user signed in again to confirm a step, or why that failed", async () => {
+		const input = {
+			userId: "user-1",
+			sessionId: "session-1",
+			request: { ip: "203.0.113.9", userAgent: "Firefox" },
+		};
+		await auditConfirmation(db, input, clock.now);
+		expect(await latest()).toMatchObject({
+			action: "core:auth.confirmed",
+			actorKind: "user",
+			actorId: "user-1",
+			targetKind: "session",
+			targetId: "session-1",
+			ip: "203.0.113.9",
+		});
+		await auditConfirmation(db, { ...input, reason: "not-fresh" }, clock.now);
+		expect(await latest()).toMatchObject({
+			action: "core:auth.confirm-failed",
+			metadata: { reason: "not-fresh" },
 		});
 	});
 });
@@ -92,6 +120,6 @@ describe("auditAccessListsChanged", () => {
 			}),
 		);
 		expect(await latest()).toMatchObject({ targetId: "type-2", ip: null });
-		expect(await verifyAuditChain(db)).toEqual({ ok: true, checked: 3 });
+		expect(await verifyAuditChain(db)).toEqual({ ok: true, checked: 5 });
 	});
 });

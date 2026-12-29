@@ -10,6 +10,7 @@ import type {
 import { eq } from "drizzle-orm";
 import * as v from "valibot";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { getRequestEvent } from "../../../tests/helpers/app-server.ts";
 import { configFor } from "../../../tests/helpers/db.ts";
 import type { Config } from "../server/config.ts";
 import { useTestDatabase } from "../../../tests/helpers/postgres.ts";
@@ -27,6 +28,8 @@ import {
 	startPermissions,
 	stopPermissions,
 } from "../server/permissions/index.ts";
+import type { Actor } from "../server/permissions/types.ts";
+import { acting } from "./acting.ts";
 import { startStorage } from "../server/storage/index.ts";
 import { setAuth } from "../server/auth/index.ts";
 import { FRONT_MATTER_TOPIC } from "../server/front-matter/schemas.ts";
@@ -48,6 +51,7 @@ import {
 	ensurePluginActivation,
 	handleActivation,
 	liveActingContext,
+	liveConfirmedUntil,
 	livePermissionsAllows,
 	livePluginFileDeps,
 	livePluginAttachments,
@@ -484,6 +488,41 @@ describe("the plugin servers of this instance", () => {
 		).resolves.toEqual({
 			deleted: true,
 		});
+	});
+
+	it("answers until when the user of the request has confirmed that it is them, for that user alone", async () => {
+		const at = Temporal.Instant.from("2026-12-28T12:00:00Z");
+		const asked = vi.fn(async () => at);
+		setAuth({ confirmation: { confirmedUntil: asked } } as never);
+		const user = {
+			kind: "user",
+			id: "user-1",
+			groups: new Set<string>(),
+		} as const;
+		// Outside a request, as in a job.
+		expect(await liveConfirmedUntil(user)).toBeUndefined();
+		const during = async (locals: object, actor: Actor = user) => {
+			getRequestEvent.mockReturnValueOnce({ locals } as never);
+			return liveConfirmedUntil(actor);
+		};
+		const locals = { user: { id: "user-1" }, session: { id: "s1" } };
+		expect(await during({})).toBeUndefined();
+		expect(await during({ user: locals.user })).toBeUndefined();
+		expect(await during(locals, { kind: "system" })).toBeUndefined();
+		expect(await during(locals, { ...user, id: "user-2" })).toBeUndefined();
+		expect(asked).not.toHaveBeenCalled();
+		expect(await during(locals)).toBe(at);
+		expect(asked).toHaveBeenCalledExactlyOnceWith({
+			userId: "user-1",
+			sessionId: "s1",
+		});
+		// The context of a plugin asks the same.
+		expect(await captured.ctx!.auth.confirmedUntil()).toBeUndefined();
+		getRequestEvent.mockReturnValueOnce({ locals } as never);
+		expect(
+			await acting.run(user, () => captured.ctx!.auth.confirmedUntil()),
+		).toBe(at);
+		setAuth(undefined);
 	});
 
 	it("hands a plugin the lifecycle of this instance, for what its manifest declares", async () => {

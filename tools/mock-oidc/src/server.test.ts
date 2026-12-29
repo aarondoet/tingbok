@@ -130,6 +130,25 @@ describe("mock OIDC provider", () => {
 		expect(jwks.keys[0]!.d).toBeUndefined();
 	});
 
+	it("says when the user signed in: just now, some time ago, or not at all", async () => {
+		const mock = await start();
+		const signedInAgo = (seconds: number | null) =>
+			mock.mock.upsertUser("chair", {
+				name: "Chair",
+				email: "chair@example.org",
+				signedInAgo: seconds,
+			});
+		const authTime = async () =>
+			decode((await signIn(mock, "chair")).id_token!).auth_time;
+		const now = Math.floor(Temporal.Now.instant().epochMilliseconds / 1000);
+		const fresh = (await authTime()) as number;
+		expect(fresh).toBeGreaterThanOrEqual(now);
+		signedInAgo(3600);
+		expect(await authTime()).toBeLessThanOrEqual(fresh - 3500);
+		signedInAgo(null);
+		expect(await authTime()).toBeUndefined();
+	});
+
 	it("signs in a seeded user with PKCE and issues JWTs with the user's claims", async () => {
 		const mock = await start();
 		const tokens = await signIn(mock, "chair");

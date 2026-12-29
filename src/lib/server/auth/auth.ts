@@ -18,6 +18,7 @@ import {
 	LOCALE_COOKIE,
 	localeCookieOptions,
 } from "../i18n.ts";
+import { createConfirmation } from "./confirm.ts";
 import { emitLogin, type LoginGate, type LoginListener } from "./events.ts";
 import {
 	createGroups,
@@ -94,7 +95,7 @@ export function isHttpEndpoint(
 }
 
 type AuthOptions = {
-	config: Pick<Config, "publicUrl" | "auth">;
+	config: Pick<Config, "publicUrl" | "auth" | "settingsEncryptionKey">;
 	db: Database;
 	/** Receives every successful sign-in; by default the `auth.login` hook. */
 	onLogin?: LoginListener;
@@ -239,22 +240,34 @@ export function createAuth({
 			}),
 		},
 	});
+	const client = {
+		clientId: config.auth.clientId,
+		clientSecret: config.auth.clientSecret.reveal(),
+	};
+	const provider = createProvider({
+		issuer: config.auth.issuer,
+		clientId: config.auth.clientId,
+	});
 	const groups = createGroups({
 		db,
 		config: config.auth.groups,
-		client: {
-			clientId: config.auth.clientId,
-			clientSecret: config.auth.clientSecret.reveal(),
-		},
-		provider: createProvider({
-			issuer: config.auth.issuer,
-			clientId: config.auth.clientId,
-		}),
+		client,
+		provider,
 		cipher: tokenCipher(() => auth.$context),
 		log,
 		...groupOptions,
 	});
-	return Object.assign(auth, { groups });
+	const confirmation = createConfirmation({
+		db,
+		provider,
+		client,
+		redirectUri: new URL(
+			`${AUTH_BASE_PATH}/callback/${PROVIDER_ID}`,
+			config.publicUrl,
+		).href,
+		key: config.settingsEncryptionKey.reveal(),
+	});
+	return Object.assign(auth, { groups, confirmation });
 }
 
 export type Auth = ReturnType<typeof createAuth>;

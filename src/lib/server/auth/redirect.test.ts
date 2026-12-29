@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { loginPath, loginProblem, returnPath } from "./redirect.ts";
+import {
+	CONFIRM_PROBLEMS,
+	confirmPath,
+	confirmProblem,
+	loginPath,
+	loginProblem,
+	returnPath,
+} from "./redirect.ts";
 
 describe("returnPath", () => {
 	it("keeps a same-site path with its query and fragment", () => {
@@ -51,5 +58,25 @@ describe("loginProblem", () => {
 		expect(loginProblem("session-expired")).toBe("session-expired");
 		expect(loginProblem("signed-out")).toBe("signed-out");
 		expect(loginProblem("access_denied")).toBe("failed");
+	});
+});
+
+describe("confirmPath", () => {
+	it("leads to the page for confirming a step with where to return and what went wrong", () => {
+		expect(confirmPath("/a?b=c")).toBe("/confirm?redirect=%2Fa%3Fb%3Dc");
+		expect(confirmPath("/", "not-fresh")).toBe(
+			"/confirm?redirect=%2F&error=not-fresh",
+		);
+	});
+});
+
+describe("confirmProblem", () => {
+	it("knows the problems and takes anything else for a failure", () => {
+		expect(confirmProblem(null)).toBeUndefined();
+		expect(confirmProblem("")).toBeUndefined();
+		for (const problem of CONFIRM_PROBLEMS) {
+			expect(confirmProblem(problem)).toBe(problem);
+		}
+		expect(confirmProblem("access_denied")).toBe("failed");
 	});
 });

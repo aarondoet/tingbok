@@ -71,7 +71,9 @@ export async function pluginPdf(
 	protocolId: string,
 	options: PluginPdfOptions,
 	actor: Actor,
-): Promise<{ bytes: Uint8Array; filename: string } | undefined> {
+): Promise<
+	{ bytes: Uint8Array; filename: string; stored: boolean } | undefined
+> {
 	const file = await exportFor(
 		deps,
 		protocolId,
@@ -79,7 +81,14 @@ export async function pluginPdf(
 		actor,
 		exportProtocolPdf,
 	);
-	return file && { bytes: file.bytes, filename: file.filename };
+	return (
+		file && {
+			bytes: file.bytes,
+			filename: file.filename,
+			// Only a file that was rendered now names its template.
+			stored: file.templateVersion === undefined,
+		}
+	);
 }
 
 /** The page of that PDF as HTML (`ctx.protocols.exportHtml`), under the same rules. */

@@ -306,6 +306,26 @@ Ein Hook läuft auf Systemebene, auch wenn ihn ein Benutzer ausgelöst hat. Nenn
 
 **Deine eigenen Exporte** laufen für den, für den der Code des aufrufenden Plugins handelt. Prüfe also mit denselben Diensten: Antworte mit `undefined` oder einer leeren Liste, wenn der Aufrufer etwas nicht lesen darf. Ein Export, den nur sein Aufrufer beurteilen kann, etwa das Senden einer E-Mail, beginnt mit `requireSystem(ctx, "Sending a mail")`; das andere Plugin prüft dann seinen Benutzer und ruft ihn in `asSystem` auf.
 
+## Eine frische Anmeldung verlangen
+
+Manche Schritte brauchen einen Nachweis, wer am Computer sitzt, etwa eine Unterschrift. Angemeldet zu sein genügt dafür nicht: Jemand kann den Browser offen gelassen haben. Verlange dann, dass sich die Person beim Identitätsanbieter erneut anmeldet:
+
+1. Prüfe in deiner Aktion `await ctx.auth.confirmedUntil()`. Es ist `undefined`, solange die Person nicht bestätigt hat, dass sie es ist. Antworte mit einem eigenen Code, damit deine Seite es sagen kann.
+2. Verlinke auf deiner Seite `confirmPath(path)` aus `@tingbok/plugin-sdk/auth`. `path` ist die Seite, zu der es zurückgeht.
+3. Die Person meldet sich erneut an und kommt zurück. 5 Minuten lang sagt `confirmedUntil`, bis wann das gilt.
+
+```ts
+import { confirmPath } from "@tingbok/plugin-sdk/auth";
+
+handler: async ({ id }, { db }) => {
+	if ((await ctx.auth.confirmedUntil()) === undefined) return { problem: "confirm" };
+	await sign(db, id);
+	return {};
+},
+```
+
+Die Bestätigung gehört zu einem Browser. Jobs, Hooks, API-Schlüssel und Code in `ctx.asSystem` haben nie eine; prüfe sie also, bevor du über die Rechte der Person hinausgehst. Sagt der Identitätsanbieter nicht, wann die Anmeldung erfolgte, kann niemand bestätigen, und die Seite nennt den Grund. In Tests steht `host.confirmIdentity(userId)` für die erneute Anmeldung.
+
 ## Protokolle ändern
 
 Jede Änderung läuft für den, für den dein Code handelt (siehe [Mit wessen Rechten dein Code läuft](#mit-wessen-rechten-dein-code-läuft)). Ein Benutzer braucht die Berechtigung aus der Tabelle, und ein offener Editor zeigt die Änderung sofort. Das Audit-Protokoll nennt bei jeder Änderung dein Plugin.
@@ -1117,12 +1137,13 @@ Eine Übersicht zum Nachschlagen; genau beschreiben die Deklarationen im SDK jed
 | `ctx.plugins.get`, `ctx.plugins.version`, `ctx.plugins.satisfies`, `ctx.plugins.extend` | [andere Plugins](#protokolle-zugriff-und-andere-plugins): ihre Exporte, ihre Version und die Anmeldung bei ihnen |
 | `ctx.users.get`, `ctx.users.list`, `ctx.users.search`, `ctx.users.withGroups` | die Konten: eines, alle seitenweise, nach einem Teil des Namens und die aus SSO-Gruppen |
 | `ctx.auth.localeOf` | die Sprache, die ein Benutzer gespeichert hat |
+| `ctx.auth.confirmedUntil` | bis wann die Person [bestätigt hat, dass sie es ist](#eine-frische-anmeldung-verlangen), indem sie sich erneut angemeldet hat |
 | `ctx.types.readable`, `ctx.types.readers` | die Sitzungsarten, die dieser lesen darf, und auf Systemebene, wer eine lesen darf |
 | `ctx.protocols.get`, `ctx.protocols.getBySlug`, `ctx.protocols.getType` | ein Protokoll ohne seinen Text, über seine ID oder den letzten Teil seiner Adresse, und eine Sitzungsart |
 | `ctx.protocols.find`, `ctx.protocols.listIds` | Protokolle nach Sitzungsart, Status und Datum, und die IDs aller, jeweils seitenweise |
 | `ctx.protocols.readText`, `ctx.protocols.readTree`, `ctx.protocols.readAgenda` | der Markdown-Text, der eingelesene Text mit dem `access` jedes Teils und die Tagesordnungspunkte. Die ersten beiden nehmen `version: "public"` oder `"internal"` |
 | `ctx.protocols.edit`, `ctx.protocols.editFrontMatter`, `ctx.protocols.editBlocks`, `ctx.protocols.appendToItem`, `ctx.protocols.issueIds`, `ctx.protocols.create`, `ctx.protocols.changeStatus`, `ctx.protocols.publish`, `ctx.protocols.unpublish`, `ctx.protocols.deletePlanned` | [Protokolle ändern](#protokolle-ändern) |
-| `ctx.protocols.exportPdf`, `ctx.protocols.exportHtml`, `ctx.protocols.readStoredExport` | das PDF eines Protokolls oder eines Blocks, die Seite, aus der es gedruckt wird, als HTML mit eingebetteten Bildern, und eine Datei, die du beim Veröffentlichen hinzugefügt hast |
+| `ctx.protocols.exportPdf`, `ctx.protocols.exportHtml`, `ctx.protocols.readStoredExport` | das PDF eines Protokolls oder eines Blocks (`stored` sagt, ob es die beim Veröffentlichen aufbewahrte Datei ist), die Seite, aus der es gedruckt wird, als HTML mit eingebetteten Bildern, und eine Datei, die du beim Veröffentlichen hinzugefügt hast |
 | `ctx.text.toPlainText` | Markdown ohne seine Syntax, so wie die Suche es liest |
 | `ctx.identity.assign` | gibt deinen Blöcken beim Kompilieren eines Protokolls ihre Nummern |
 | `ctx.views.define` | die Daten [deiner Blöcke für Lesende](#deine-blöcke-lesenden-zeigen) |

@@ -156,6 +156,8 @@ export type ContextServices = {
 	plugins: ServerPluginAccess;
 	/** The user's saved language. */
 	localeOf(userId: string): Promise<string>;
+	/** Until when the user of this request has confirmed that it is them; nobody has when the host cannot tell. */
+	confirmedUntil?(): Promise<Temporal.Instant | undefined>;
 	/** The user directory (`ctx.users`); unavailable when the host does not provide one. */
 	users?: ServerContext["users"];
 	/** The protocol reader (`ctx.protocols`); unavailable when the host does not provide one. */
@@ -223,7 +225,14 @@ export function buildServerContext(services: ContextServices): ServerContext {
 		jobs: registrations.jobs,
 		events: registrations.events,
 		plugins: services.plugins,
-		auth: { localeOf: services.localeOf },
+		auth: {
+			localeOf: services.localeOf,
+			// Fail closed: nobody has confirmed anything until the host can tell.
+			confirmedUntil: async () =>
+				services.acting.current().kind === "user"
+					? await services.confirmedUntil?.()
+					: undefined,
+		},
 		users:
 			services.users ??
 			unavailable("users", ["get", "list", "search", "withGroups"]),

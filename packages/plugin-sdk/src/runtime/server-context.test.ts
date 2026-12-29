@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PluginId } from "@tingbok/plugin-sdk";
 import { AccessDenied } from "../plugin/errors.ts";
+import { Temporal } from "../time/index.ts";
 import { actingContext, type ActorRef, createActing } from "./acting.ts";
 import {
 	buildServerContext,
@@ -68,6 +69,26 @@ describe("the server context", () => {
 		expect(await ctx.time.getTimezone({ userId: "u" })).toBe("Europe/Berlin");
 		expect(s.timeZone).toHaveBeenCalledWith({ userId: "u" });
 		expect(ctx.languages()).toEqual(["en", "de"]);
+	});
+
+	it("answers until when a signed-in user has confirmed that it is them, and nobody else ever has", async () => {
+		const until = Temporal.Instant.from("2026-12-28T12:05:00Z");
+		const confirmedUntil = vi.fn(async () => until);
+		const ctx = buildServerContext(services({ confirmedUntil }));
+		const user = { kind: "user", id: "user-1" } as const;
+		expect(await ctx.auth.confirmedUntil()).toBeUndefined();
+		expect(confirmedUntil).not.toHaveBeenCalled();
+		await acting.run(user, async () => {
+			expect(await ctx.auth.confirmedUntil()).toBe(until);
+			// A step the plugin does as the system is not the user's.
+			await ctx.asSystem(async () => {
+				expect(await ctx.auth.confirmedUntil()).toBeUndefined();
+			});
+			// A host that cannot tell confirms nobody.
+			expect(
+				await buildServerContext(services()).auth.confirmedUntil(),
+			).toBeUndefined();
+		});
 	});
 
 	it("tells the plugin who it acts for, without the groups or scopes the host knows, and lets it change that", async () => {

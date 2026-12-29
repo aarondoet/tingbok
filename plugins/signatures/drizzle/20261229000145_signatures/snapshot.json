@@ -1,0 +1,685 @@
+{
+	"type": "base",
+	"version": "10",
+	"dialect": "postgres",
+	"id": "0058ab9d-3af6-4a26-adea-da2cf48e4a05",
+	"prevIds": ["00000000-0000-0000-0000-000000000000"],
+	"footprints": [
+		{
+			"statementType": "create_schema",
+			"statementTarget": ["schema", "plugin_tingbok_signatures"],
+			"writes": [
+				"s|sch|plugin_tingbok_signatures",
+				"n|sch|plugin_tingbok_signatures",
+				"e|sch|plugin_tingbok_signatures"
+			]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_tingbok_signatures", "request"],
+			"writes": [
+				"s|tbl|plugin_tingbok_signatures.request",
+				"n|tbl|plugin_tingbok_signatures.request",
+				"e|tbl|plugin_tingbok_signatures.request",
+				"n|rel|plugin_tingbok_signatures.request",
+				"n|type|plugin_tingbok_signatures.request",
+				"n|rel|plugin_tingbok_signatures.request_pkey"
+			],
+			"reads": ["n|sch|plugin_tingbok_signatures"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_tingbok_signatures", "signature"],
+			"writes": [
+				"s|tbl|plugin_tingbok_signatures.signature",
+				"n|tbl|plugin_tingbok_signatures.signature",
+				"e|tbl|plugin_tingbok_signatures.signature",
+				"n|rel|plugin_tingbok_signatures.signature",
+				"n|type|plugin_tingbok_signatures.signature",
+				"n|rel|plugin_tingbok_signatures.signature_pkey",
+				"n|rel|plugin_tingbok_signatures.signature_role",
+				"n|rel|plugin_tingbok_signatures.signature_person"
+			],
+			"reads": ["n|sch|plugin_tingbok_signatures"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": [
+				"table",
+				"plugin_tingbok_signatures",
+				"type_settings"
+			],
+			"writes": [
+				"s|tbl|plugin_tingbok_signatures.type_settings",
+				"n|tbl|plugin_tingbok_signatures.type_settings",
+				"e|tbl|plugin_tingbok_signatures.type_settings",
+				"n|rel|plugin_tingbok_signatures.type_settings",
+				"n|type|plugin_tingbok_signatures.type_settings",
+				"n|rel|plugin_tingbok_signatures.type_settings_pkey"
+			],
+			"reads": ["n|sch|plugin_tingbok_signatures"]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_tingbok_signatures",
+				"request",
+				"request_current"
+			],
+			"writes": [
+				"s|idx|plugin_tingbok_signatures.request_current",
+				"n|idx|plugin_tingbok_signatures.request_current",
+				"e|idx|plugin_tingbok_signatures.request_current",
+				"n|rel|plugin_tingbok_signatures.request_current"
+			],
+			"reads": [
+				"n|tbl|plugin_tingbok_signatures.request",
+				"n|sch|plugin_tingbok_signatures",
+				"n|col|plugin_tingbok_signatures.request.protocol_id"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_tingbok_signatures",
+				"request",
+				"request_protocol"
+			],
+			"writes": [
+				"s|idx|plugin_tingbok_signatures.request_protocol",
+				"n|idx|plugin_tingbok_signatures.request_protocol",
+				"e|idx|plugin_tingbok_signatures.request_protocol",
+				"n|rel|plugin_tingbok_signatures.request_protocol"
+			],
+			"reads": [
+				"n|tbl|plugin_tingbok_signatures.request",
+				"n|sch|plugin_tingbok_signatures",
+				"n|col|plugin_tingbok_signatures.request.protocol_id"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_tingbok_signatures",
+				"request",
+				"request_type"
+			],
+			"writes": [
+				"s|idx|plugin_tingbok_signatures.request_type",
+				"n|idx|plugin_tingbok_signatures.request_type",
+				"e|idx|plugin_tingbok_signatures.request_type",
+				"n|rel|plugin_tingbok_signatures.request_type"
+			],
+			"reads": [
+				"n|tbl|plugin_tingbok_signatures.request",
+				"n|sch|plugin_tingbok_signatures",
+				"n|col|plugin_tingbok_signatures.request.type_id"
+			]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_tingbok_signatures",
+				"signature",
+				"signature_current"
+			],
+			"writes": [
+				"s|idx|plugin_tingbok_signatures.signature_current",
+				"n|idx|plugin_tingbok_signatures.signature_current",
+				"e|idx|plugin_tingbok_signatures.signature_current",
+				"n|rel|plugin_tingbok_signatures.signature_current"
+			],
+			"reads": [
+				"n|tbl|plugin_tingbok_signatures.signature",
+				"n|sch|plugin_tingbok_signatures",
+				"n|col|plugin_tingbok_signatures.signature.current_id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "plugin_tingbok_signatures", "signature"],
+			"writes": [
+				"s|fk|plugin_tingbok_signatures.signature.signature_request_id_request_id_fkey",
+				"n|fk|plugin_tingbok_signatures.signature.signature_request_id_request_id_fkey",
+				"e|fk|plugin_tingbok_signatures.signature.signature_request_id_request_id_fkey",
+				"n|con|plugin_tingbok_signatures.signature.signature_request_id_request_id_fkey"
+			],
+			"reads": [
+				"n|tbl|plugin_tingbok_signatures.signature",
+				"n|sch|plugin_tingbok_signatures",
+				"n|tbl|plugin_tingbok_signatures.request",
+				"n|sch|plugin_tingbok_signatures",
+				"n|col|plugin_tingbok_signatures.signature.request_id",
+				"n|col|plugin_tingbok_signatures.request.id",
+				"e|uniqueness|plugin_tingbok_signatures.request.id"
+			]
+		}
+	],
+	"ddl": [
+		{
+			"name": "plugin_tingbok_signatures",
+			"entityType": "schemas"
+		},
+		{
+			"schema": "plugin_tingbok_signatures",
+			"name": "request",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_tingbok_signatures",
+			"name": "signature",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_tingbok_signatures",
+			"name": "type_settings",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_tingbok_signatures",
+			"table": "request",
+			"name": "id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_signatures",
+			"table": "request",
+			"name": "protocol_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_signatures",
+			"table": "request",
+			"name": "type_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_signatures",
+			"table": "request",
+			"name": "type_name",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_signatures",
+			"table": "request",
+			"name": "date",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_signatures",
+			"table": "request",
+			"name": "published_at",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_signatures",
+			"table": "request",
+			"name": "public_hash",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_signatures",
+			"table": "request",
+			"name": "internal_hash",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_signatures",
+			"table": "request",
+			"name": "roles",
+			"type": "jsonb",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_signatures",
+			"table": "request",
+			"name": "level",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_signatures",
+			"table": "request",
+			"name": "needs_approval",
+			"type": "boolean",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_signatures",
+			"table": "request",
+			"name": "created_at",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_signatures",
+			"table": "request",
+			"name": "opened_at",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_signatures",
+			"table": "request",
+			"name": "signed_at",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_signatures",
+			"table": "request",
+			"name": "voided_at",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_signatures",
+			"table": "signature",
+			"name": "id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_signatures",
+			"table": "signature",
+			"name": "request_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_signatures",
+			"table": "signature",
+			"name": "role_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_signatures",
+			"table": "signature",
+			"name": "person_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_signatures",
+			"table": "signature",
+			"name": "current_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_signatures",
+			"table": "signature",
+			"name": "name",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_signatures",
+			"table": "signature",
+			"name": "at",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_signatures",
+			"table": "type_settings",
+			"name": "type_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_signatures",
+			"table": "type_settings",
+			"name": "roles",
+			"type": "jsonb",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_signatures",
+			"table": "type_settings",
+			"name": "level",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_signatures",
+			"table": "type_settings",
+			"name": "needs_approval",
+			"type": "boolean",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_signatures",
+			"table": "type_settings",
+			"name": "remind_days",
+			"type": "integer",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_signatures",
+			"table": "type_settings",
+			"name": "since",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_signatures",
+			"table": "request",
+			"name": "request_current",
+			"nameExplicit": true,
+			"columns": [
+				{
+					"value": "protocol_id",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				}
+			],
+			"isUnique": true,
+			"where": "\"voided_at\" is null",
+			"with": "",
+			"method": "btree",
+			"entityType": "indexes"
+		},
+		{
+			"schema": "plugin_tingbok_signatures",
+			"table": "request",
+			"name": "request_protocol",
+			"nameExplicit": true,
+			"columns": [
+				{
+					"value": "protocol_id",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"with": "",
+			"method": "btree",
+			"entityType": "indexes"
+		},
+		{
+			"schema": "plugin_tingbok_signatures",
+			"table": "request",
+			"name": "request_type",
+			"nameExplicit": true,
+			"columns": [
+				{
+					"value": "type_id",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"with": "",
+			"method": "btree",
+			"entityType": "indexes"
+		},
+		{
+			"schema": "plugin_tingbok_signatures",
+			"table": "signature",
+			"name": "signature_current",
+			"nameExplicit": true,
+			"columns": [
+				{
+					"value": "current_id",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"with": "",
+			"method": "btree",
+			"entityType": "indexes"
+		},
+		{
+			"schema": "plugin_tingbok_signatures",
+			"table": "signature",
+			"name": "signature_request_id_request_id_fkey",
+			"nameExplicit": false,
+			"columns": ["request_id"],
+			"schemaTo": "plugin_tingbok_signatures",
+			"tableTo": "request",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"entityType": "fks"
+		},
+		{
+			"schema": "plugin_tingbok_signatures",
+			"table": "request",
+			"name": "request_pkey",
+			"columns": ["id"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_tingbok_signatures",
+			"table": "signature",
+			"name": "signature_pkey",
+			"columns": ["id"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_tingbok_signatures",
+			"table": "type_settings",
+			"name": "type_settings_pkey",
+			"columns": ["type_id"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_tingbok_signatures",
+			"table": "signature",
+			"name": "signature_role",
+			"nameExplicit": true,
+			"columns": ["request_id", "role_id"],
+			"nullsNotDistinct": false,
+			"entityType": "uniques"
+		},
+		{
+			"schema": "plugin_tingbok_signatures",
+			"table": "signature",
+			"name": "signature_person",
+			"nameExplicit": true,
+			"columns": ["request_id", "person_id"],
+			"nullsNotDistinct": false,
+			"entityType": "uniques"
+		}
+	]
+}

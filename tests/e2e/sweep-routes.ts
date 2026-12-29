@@ -70,6 +70,13 @@ export const ROUTE_PAGES: Record<string, readonly SweepPage[]> = {
 	[`${APP}/no-groups/+page.svelte`]: [
 		{ name: "the page without groups", path: "/no-groups", noJs: true },
 	],
+	[`${APP}/confirm/+page.svelte`]: [
+		{
+			name: "the page for signing in again",
+			path: "/confirm?redirect=%2Fsettings&error=not-fresh",
+			noJs: true,
+		},
+	],
 	[`${APP}/settings/+page.svelte`]: [
 		{ name: "the settings", path: "/settings", noJs: true },
 	],

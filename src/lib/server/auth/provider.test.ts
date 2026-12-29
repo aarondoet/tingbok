@@ -305,6 +305,29 @@ describe("tokenEndpoint", () => {
 	});
 });
 
+describe("authorizationEndpoint", () => {
+	it("is the one from the discovery document", async () => {
+		expect(await provider().authorizationEndpoint()).toBe(
+			`${mock.url}/authorize`,
+		);
+	});
+
+	it("is unavailable when the discovery document names none", async () => {
+		const without = createProvider({
+			issuer: mock.url,
+			clientId: "tingbok-dev",
+			fetch: answering(() =>
+				Response.json({ issuer: mock.url, jwks_uri: `${mock.url}/jwks` }),
+			),
+		});
+		await expect(without.authorizationEndpoint()).rejects.toThrow(
+			new ProviderUnavailableError(
+				"The provider's discovery document names no authorization_endpoint",
+			),
+		);
+	});
+});
+
 describe("claimsFrom", () => {
 	it("reads the claims from the configured source", async () => {
 		const tokens = tokensOf();

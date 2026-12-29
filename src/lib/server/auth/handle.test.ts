@@ -19,14 +19,20 @@ const context = vi.hoisted(() => ({
 		},
 	},
 }));
+const confirmation = vi.hoisted(() => ({
+	isAnswerTo: vi.fn(() => false),
+	finish: vi.fn(),
+}));
 const auditLoginFailed = vi.hoisted(() => vi.fn());
-vi.mock("../audit/core.ts", () => ({ auditLoginFailed }));
+const auditConfirmation = vi.hoisted(() => vi.fn());
+vi.mock("../audit/core.ts", () => ({ auditConfirmation, auditLoginFailed }));
 vi.mock("../db/index.ts", () => ({ db: () => "pool" }));
 vi.mock("./index.ts", () => ({
 	auth: () => ({
 		handler,
 		api: { getSession },
 		groups: { current },
+		confirmation,
 		$context: Promise.resolve(context),
 	}),
 }));
@@ -121,6 +127,78 @@ describe("handleAuth", () => {
 		expect(
 			(handler.mock.calls[0]![0] as Request).headers.get("x-forwarded-for"),
 		).toBe("203.0.113.9");
+	});
+
+	describe("when somebody signed in again to confirm a step", () => {
+		const back = () =>
+			event("/api/auth/callback/oidc?state=s&code=c", {}, { cookie: "sealed" });
+		const finish = async (e: RequestEvent) => {
+			confirmation.isAnswerTo.mockReturnValueOnce(true);
+			handler.mockClear();
+			const resolve = vi.fn();
+			const thrown: unknown = await Promise.resolve(
+				handleAuth({ event: e, resolve }),
+			).catch((error: unknown) => error);
+			expect(resolve).not.toHaveBeenCalled();
+			expect(handler).not.toHaveBeenCalled();
+			if (!isRedirect(thrown)) throw thrown;
+			expect(thrown.status).toBe(303);
+			return thrown.location;
+		};
+
+		it("goes on to where they came from, and records it", async () => {
+			getSession.mockResolvedValueOnce(signedIn.response);
+			confirmation.finish.mockResolvedValueOnce({ to: "/p/board/1#sign" });
+			const e = back();
+			expect(await finish(e)).toBe("/p/board/1#sign");
+			expect(confirmation.isAnswerTo).toHaveBeenLastCalledWith(
+				e.url.searchParams,
+				"sealed",
+			);
+			const who = { userId: "u1", sessionId: "s1" };
+			expect(confirmation.finish).toHaveBeenLastCalledWith(
+				e.url.searchParams,
+				"sealed",
+				who,
+			);
+			expect(e.cookies.delete).toHaveBeenCalledWith("tingbok.confirm", {
+				path: "/api/auth",
+			});
+			expect(auditConfirmation).toHaveBeenLastCalledWith("pool", {
+				...who,
+				reason: undefined,
+				request: { ip: "203.0.113.9" },
+			});
+		});
+
+		it("returns to the page that says what went wrong", async () => {
+			getSession.mockResolvedValueOnce(signedIn.response);
+			confirmation.finish.mockResolvedValueOnce({
+				to: "/x",
+				problem: "not-fresh",
+				detail: "why",
+			});
+			expect(await finish(back())).toBe(
+				"/confirm?redirect=%2Fx&error=not-fresh",
+			);
+			expect(auditConfirmation).toHaveBeenLastCalledWith(
+				"pool",
+				expect.objectContaining({ userId: "u1", reason: "not-fresh" }),
+			);
+		});
+
+		it("records nothing about a session that has ended meanwhile", async () => {
+			auditConfirmation.mockClear();
+			getSession.mockResolvedValueOnce(null);
+			confirmation.finish.mockResolvedValueOnce({ to: "/x", problem: "ended" });
+			expect(await finish(back())).toBe("/confirm?redirect=%2Fx&error=ended");
+			expect(confirmation.finish).toHaveBeenLastCalledWith(
+				expect.anything(),
+				"sealed",
+				undefined,
+			);
+			expect(auditConfirmation).not.toHaveBeenCalled();
+		});
 	});
 
 	it("leaves better-auth's other paths to the app, which answers 404", async () => {

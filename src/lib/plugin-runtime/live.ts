@@ -5,6 +5,7 @@
  * re-reads the enablement then. Requests also re-read it after a safety-net time to live, so a lost
  * message cannot leave the instance behind for long.
  */
+import { getRequestEvent } from "$app/server";
 import { displayOf } from "#lib/editor/preview/display.ts";
 import type {
 	PluginId,
@@ -95,6 +96,7 @@ import { instanceIndexerDeps } from "../server/indexer/index.ts";
 import { toPlainText } from "#lib/syntax/plain-text.ts";
 import { auth } from "../server/auth/index.ts";
 import { availableLocales } from "../server/i18n.ts";
+import type { Actor } from "../server/permissions/types.ts";
 import { acting, userActor } from "./acting.ts";
 import { actionActorOf } from "./actions.ts";
 import { startPluginRelay } from "./events.ts";
@@ -543,6 +545,28 @@ const zoneForPlugin = ({
 		user: refOf(userId),
 	});
 
+/**
+ * Until when the user of this request has confirmed that it is them (`ctx.auth.confirmedUntil`). It belongs to the
+ * session, so nobody has outside a request, and neither has another user than the one who sent it.
+ */
+export async function liveConfirmedUntil(
+	actor: Actor,
+): Promise<Temporal.Instant | undefined> {
+	let locals: App.Locals;
+	try {
+		({ locals } = getRequestEvent());
+	} catch {
+		return undefined;
+	}
+	const { session, user } = locals;
+	return user && session && actor.kind === "user" && actor.id === user.id
+		? auth().confirmation.confirmedUntil({
+				userId: user.id,
+				sessionId: session.id,
+			})
+		: undefined;
+}
+
 /** The server context of one plugin, from this instance's services. */
 function contextFor(
 	entry: SetupEntry,
@@ -577,6 +601,7 @@ function contextFor(
 			if (!row) throw new Error(`No user ${userId} has a saved language`);
 			return row.locale;
 		},
+		confirmedUntil: () => liveConfirmedUntil(acting.current()),
 		users: userDirectory(),
 		timeZone: zoneForPlugin,
 		languages: () => availableLocales().map(({ locale }) => locale),

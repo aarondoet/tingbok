@@ -32,6 +32,11 @@ export type MockUser = {
 	groups?: string[];
 	/** Any further claims, nested objects allowed (e.g. `realm_access: { roles: [...] }`). */
 	claims?: Record<string, unknown>;
+	/**
+	 * What the ID token says about when the user signed in (`auth_time`): seconds since then, or `null` for a
+	 * provider that does not say. By default the user signed in just now.
+	 */
+	signedInAgo?: number | null;
 };
 
 export type MockOidcOptions = {
@@ -263,7 +268,9 @@ export class MockOidc {
 				...common,
 				aud: clientId,
 				azp: clientId,
-				auth_time: now,
+				...(user.signedInAgo === null
+					? {}
+					: { auth_time: now - (user.signedInAgo ?? 0) }),
 				...(nonce === undefined ? {} : { nonce }),
 			}),
 		};

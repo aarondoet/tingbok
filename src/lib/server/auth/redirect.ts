@@ -1,6 +1,21 @@
 const BASE = "http://tingbok.invalid";
 
 /**
+ * Why signing in again to confirm a step failed: `time-missing` and `not-fresh` when the provider does not say that
+ * the user signed in just now, `other-user` for another account, `ended` for an attempt that took too long or belongs
+ * to another session, and `failed` for the rest.
+ */
+export const CONFIRM_PROBLEMS = [
+	"time-missing",
+	"not-fresh",
+	"other-user",
+	"ended",
+	"rate-limited",
+	"failed",
+] as const;
+export type ConfirmProblem = (typeof CONFIRM_PROBLEMS)[number];
+
+/**
  * A path on this site to return to after signing in, from untrusted input (a form field or a query
  * parameter): its path, query and fragment if it is a same-site path, otherwise the start page.
  * Absolute URLs, protocol-relative `//host` and `/\host` (which browsers read as `//host`) are
@@ -67,6 +82,21 @@ export function loginPath(to: string, problem?: LoginProblem): string {
 	if (problem) query.set("error", problem);
 	const search = query.toString();
 	return search ? `/login?${search}` : "/login";
+}
+
+/** The page where somebody who is signed in confirms that it is them, returning to `to` afterwards. */
+export function confirmPath(to: string, problem?: ConfirmProblem): string {
+	const query = new URLSearchParams({ redirect: to });
+	if (problem) query.set("error", problem);
+	return `/confirm?${query}`;
+}
+
+/** The problem named by that page's `error` parameter. */
+export function confirmProblem(
+	value: string | null,
+): ConfirmProblem | undefined {
+	if (!value) return undefined;
+	return CONFIRM_PROBLEMS.find((problem) => problem === value) ?? "failed";
 }
 
 /** The problem named by the sign-in page's `error` parameter (better-auth sets its own codes). */

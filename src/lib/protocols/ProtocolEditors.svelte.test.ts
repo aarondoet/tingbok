@@ -151,6 +151,43 @@ describe("the editors of a protocol", () => {
 		expect(setProtocolLayout).toHaveBeenCalledWith({ layout: "visual" });
 	});
 
+	it.each([
+		{ button: "Expand all", planned: true, collapsed: false },
+		{ button: "Collapse all", planned: false, collapsed: true },
+		{ button: undefined, planned: true, collapsed: true },
+		{ button: undefined, planned: false, collapsed: false },
+	])(
+		"opens the sections as the user chose while the text was loading ($button, planned: $planned)",
+		async ({ button, planned, collapsed }) => {
+			rooms.options.length = 0;
+			const screen = await renderEditors({
+				...base,
+				layout: "visual",
+				planned,
+				canEdit: true,
+			});
+			if (button !== undefined) {
+				// The bar above the panes; the toolbar of the visual editor has the same buttons.
+				await userEvent.click(
+					screen.getByRole("button", { name: button }).first(),
+				);
+			}
+			const source = rooms.options.at(-1)!.doc.get("source");
+			source.insert(0, "## Budget\n\nThe numbers are fine.\n");
+			const toggle = () =>
+				screen.container.querySelector('[aria-label$="agenda item: Budget"]');
+			await expect.poll(toggle).not.toBeNull();
+			await expect
+				.poll(() => toggle()!.getAttribute("aria-expanded"))
+				.toBe(String(!collapsed));
+			// Later changes of the text leave the sections as they are.
+			source.insert(0, "Intro\n\n");
+			await expect
+				.poll(() => toggle()!.getAttribute("aria-expanded"))
+				.toBe(String(!collapsed));
+		},
+	);
+
 	it("lints a drafted protocol from the instant it was drafted", async () => {
 		rooms.options.length = 0;
 		await renderEditors({

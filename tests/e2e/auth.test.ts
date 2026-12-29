@@ -54,6 +54,52 @@ test(
 	},
 );
 
+test(
+	"signs in again to confirm a step, and only with the same account",
+	{ tag: ["@smoke", "@no-js"] },
+	async ({ page, expectAccessible }) => {
+		const id = randomUUID();
+		const email = `fay-${id}@example.org`;
+		const other = `ole-${id}@example.org`;
+		await upsertMockUser({ name: "Fay Fresh", email });
+		await upsertMockUser({ name: "Ole Other", email: other });
+		// Somebody without a session signs in first.
+		await page.goto("/confirm?redirect=%2Fsettings");
+		await expect(page).toHaveURL(/\/login\?/);
+		const choose = (mail: string) =>
+			page
+				.getByRole("listitem")
+				.filter({ hasText: mail })
+				.getByRole("button")
+				.click();
+		await page
+			.getByRole("main")
+			.getByRole("button", { name: "Sign in" })
+			.click();
+		await choose(email);
+		const heading = page.getByRole("heading", { level: 1 });
+		await expect(heading).toHaveText("Confirm that it is you");
+		await expectAccessible();
+
+		const signInAgainAs = async (mail: string) => {
+			await page.getByRole("button", { name: "Sign in again" }).click();
+			await choose(mail);
+		};
+		await signInAgainAs(other);
+		await expect(page.getByRole("alert").first()).toContainText(
+			"You signed in with another account.",
+		);
+		await expect(
+			page.getByRole("banner").getByRole("button", { name: "Fay Fresh" }),
+		).toBeVisible();
+		await signInAgainAs(email);
+		await expect(page).toHaveURL("/settings");
+		await expect(
+			page.getByRole("banner").getByRole("button", { name: "Fay Fresh" }),
+		).toBeVisible();
+	},
+);
+
 test("a signed-in user is sent on from the sign-in page", async ({
 	page,
 	loginAs,

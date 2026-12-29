@@ -19,7 +19,8 @@
 			"enabled": true,
 			"publicClient": false,
 			"secret": "tingbok-keycloak-secret",
-			"standardFlowEnabled": false,
+			"standardFlowEnabled": true,
+			"redirectUris": ["http://localhost:4173/*"],
 			"directAccessGrantsEnabled": true,
 			"protocolMappers": [
 				{
