@@ -350,40 +350,50 @@ export async function renderExport(
 			: input.text;
 	const tree = input.display(parse(text, options));
 
+	const blockHtml = async (node: RootContent & BlockNode): Promise<string> => {
+		const block = node as unknown as BlockNode;
+		const attributes =
+			block.frontMatter.error === undefined ? block.frontMatter.data : {};
+		if (block.lang === INTERNAL_LANG) {
+			if ((node as { access?: string }).access !== "internal") {
+				return placeholder(
+					(attributes as { title?: unknown }).title,
+					input.lang,
+				);
+			}
+			// Its blocks are those of plugins too, as on the page.
+			const parts: string[] = [];
+			for (const child of (block as { children?: RootContent[] }).children!) {
+				parts.push(
+					isBlock(child)
+						? await blockHtml(child)
+						: await htmlOf([child], version, attachments),
+				);
+			}
+			return `<div class="internal-part">${parts.join("\n")}</div>`;
+		}
+		return (await hooks.run(
+			"export.pdf.block",
+			{
+				protocolId: protocol.id,
+				typeId: type.id,
+				block: block.lang,
+				attributes,
+				body: bodyOf(block, text),
+				version,
+			},
+			{ inner: () => blockBody(block, text, version, attachments) },
+		)) as unknown as string;
+	};
+
 	const intro: string[] = [];
 	const agenda: AgendaItem[] = [];
 	const body: string[] = [];
 	for (const node of tree.children) {
 		if (node.type === "yaml") continue;
 		let html: string;
-		if (isBlock(node)) {
-			const block = node as unknown as BlockNode;
-			const attributes =
-				block.frontMatter.error === undefined ? block.frontMatter.data : {};
-			if (block.lang === INTERNAL_LANG) {
-				const access = (node as { access?: string }).access;
-				html =
-					access === "internal"
-						? `<div class="internal-part">${await blockBody(block, text, version, attachments)}</div>`
-						: placeholder(
-								(attributes as { title?: unknown }).title,
-								input.lang,
-							);
-			} else {
-				html = (await hooks.run(
-					"export.pdf.block",
-					{
-						protocolId: protocol.id,
-						typeId: type.id,
-						block: block.lang,
-						attributes,
-						body: bodyOf(block, text),
-						version,
-					},
-					{ inner: () => blockBody(block, text, version, attachments) },
-				)) as unknown as string;
-			}
-		} else {
+		if (isBlock(node)) html = await blockHtml(node);
+		else {
 			html = await htmlOf([node], version, attachments);
 			if (
 				version === "internal" &&
