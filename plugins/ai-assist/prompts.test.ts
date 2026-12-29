@@ -34,8 +34,8 @@ describe("the request for a text", () => {
 		const [system, user] = suggestionRequest({ ...base, notes: "Said." });
 		expect(system!.content).toContain("Add nothing that was not said");
 		expect(system!.content).toContain("short, neutral minutes");
-		expect(user!.content).toBe(
-			"Title of the agenda item: Budget\n\nNotes:\nSaid.",
+		expect(user!.content).toMatch(
+			/^Title of the agenda item: Budget\n\nNotes:\nSaid\.\n\nNow write .+ Do not translate it\.$/,
 		);
 	});
 
@@ -52,7 +52,7 @@ describe("the request for a text", () => {
 		expect(system!.content).not.toContain("short, neutral");
 		expect(user!.content).toContain("portion 2 of 3");
 		expect(user!.content).toContain(`${"n".repeat(4000)}\n\nTranscript`);
-		expect(user!.content).toMatch(/Hello\.$/);
+		expect(user!.content).toMatch(/Hello\.\n\nNow write .+$/);
 	});
 
 	it("leaves out notes that are not there", () => {

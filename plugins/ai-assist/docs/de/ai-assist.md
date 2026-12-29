@@ -107,6 +107,8 @@ Wähle unter **KI-Dienste** den Knopf **Dienst hinzufügen**. Jeder Dienst mit d
 | **Modell für Aufnahmen** | Dasselbe für Abschriften, etwa `whisper-large-v3`. |
 | **Dieser Dienst darf Internes bekommen** | Ohne das kann ihn keine Sitzungsart für interne Teile, Abschriften oder Aufnahmen nutzen. |
 
+Für Texte auf einem eigenen Rechner ist ein Modell mit mindestens 4 Milliarden Parametern ein guter Anfang. Kleinere übersehen Tagesordnungspunkte und antworten oft auf Englisch. Schreibe dann die Sprache in die **Wünsche für die Texte**, etwa „Schreibe auf Deutsch“. Ein Modell, das vor der Antwort „nachdenkt“, kann ohne Grafikkarte viele Minuten brauchen.
+
 Wähle danach **Testen**: Tingbok sendet jedem Modell eine kurze Anfrage ohne eigene Inhalte.
 
 Änderst du die Adresse, gilt der Dienst als neuer. Jede Sitzungsart muss ihn dann noch einmal auswählen, damit keine Inhalte an einen Ort gehen, dem niemand zugestimmt hat.

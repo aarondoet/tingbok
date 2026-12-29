@@ -31,7 +31,7 @@ export interface Service {
 }
 
 /** A model on a small machine takes its time. An attempt stays within the quarter of an hour that a job has. */
-export const WRITE_TIMEOUT_MS = 5 * 60_000;
+export const WRITE_TIMEOUT_MS = 12 * 60_000;
 export const HEAR_TIMEOUT_MS = 12 * 60_000;
 const CHECK_TIMEOUT_MS = 60_000;
 

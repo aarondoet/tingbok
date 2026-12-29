@@ -107,6 +107,8 @@ Under **AI services**, choose **Add a service**. Every service with the interfac
 | **Model for recordings** | The same for transcripts, such as `whisper-large-v3`. |
 | **This service may get internal content** | Without this, no meeting type can use it for internal parts, transcripts or recordings. |
 
+For texts on your own machine, a model with 4 billion parameters or more is a sensible start. Smaller ones miss agenda items and often answer in English. If that happens, write the language into the **Wishes for the texts**, for example “Write in German”. A model that “thinks” before it answers can take many minutes without a graphics card.
+
 Then choose **Test**: Tingbok sends each model a short request without any content of yours.
 
 If you change the address, the service counts as a new one. Each meeting type then has to choose it again, so that no content goes to a place that nobody agreed to.
