@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
 	import { A } from "@tingbok/plugin-sdk/ui";
-	import { isMeetingUrl } from "./block.ts";
+	import { shownMeeting } from "./block.ts";
 	import { m } from "./i18n.gen.js";
 
 	const {
@@ -15,32 +15,21 @@
 		body: string;
 	} = $props();
 
-	const text = (value: unknown) => (typeof value === "string" ? value : "");
-	/** The URL as a link only when it is a valid `https` URL: the text may hold anything while it is typed. */
-	const url = $derived(
-		isMeetingUrl(text(attributes.url).trim())
-			? text(attributes.url).trim()
-			: "",
-	);
-	const agenda = $derived(
-		Array.isArray(attributes.agenda)
-			? attributes.agenda.filter(
-					(item): item is string => typeof item === "string",
-				)
-			: [],
+	const { date, title, location, url, agenda } = $derived(
+		shownMeeting(attributes),
 	);
 </script>
 
 <section class="meeting-block" aria-label={m.block_label()}>
 	<p class="text-sm font-medium">
-		{[m.block_label(), text(attributes.title)].filter(Boolean).join(": ")}
+		{[m.block_label(), title].filter(Boolean).join(": ")}
 	</p>
 	<dl class="grid grid-cols-[auto_1fr] gap-x-3 text-sm">
 		<dt>{m.block_date()}</dt>
-		<dd>{text(attributes.date)}</dd>
-		{#if text(attributes.location)}
+		<dd>{date}</dd>
+		{#if location}
 			<dt>{m.block_location()}</dt>
-			<dd>{text(attributes.location)}</dd>
+			<dd>{location}</dd>
 		{/if}
 		{#if url}
 			<dt>{m.block_url()}</dt>

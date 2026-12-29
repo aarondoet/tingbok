@@ -88,3 +88,32 @@ export const meetingBlock = v.object({
 });
 
 export type MeetingBlockData = v.InferOutput<typeof meetingBlock>;
+
+/** What a block says of its meeting. A text that is still being written may hold anything, or nothing. */
+export type ShownMeeting = {
+	date: string;
+	title: string;
+	location: string;
+	/** Only a URL a block may name, since it becomes a link. */
+	url: string;
+	agenda: string[];
+};
+
+/** The fields of a block as the page and the exports show them; empty for what is not there or is not text. */
+export function shownMeeting(
+	attributes: Record<string, unknown>,
+): ShownMeeting {
+	const text = (value: unknown) => (typeof value === "string" ? value : "");
+	const url = text(attributes.url).trim();
+	return {
+		date: text(attributes.date),
+		title: text(attributes.title),
+		location: text(attributes.location),
+		url: isMeetingUrl(url) ? url : "",
+		agenda: Array.isArray(attributes.agenda)
+			? attributes.agenda.filter(
+					(item): item is string => typeof item === "string",
+				)
+			: [],
+	};
+}

@@ -443,6 +443,25 @@ describe("the meeting identity", () => {
 	});
 });
 
+describe("a meeting block in an export", () => {
+	const render = (block: string, attributes: Record<string, unknown>) =>
+		host.hooks.run(
+			"export.pdf.block" as never,
+			{
+				...{ protocolId: "p-1", typeId: BOARD, version: "public" },
+				...{ block, attributes, body: "" },
+			} as never,
+			{ inner: async () => "<p>Notes</p>" } as never,
+		);
+
+	it("prints its fields above its text, and leaves everything else to core", async () => {
+		const own = String(await render("meeting", { date: "2027-02-01" }));
+		expect(own).toMatch(/^<p>.*2027-02-01.*<p>Notes<\/p>$/);
+		expect(await render("meeting", {})).toBe("<p>Notes</p>");
+		expect(await render("motion", { date: "2027-02-01" })).toBe("<p>Notes</p>");
+	});
+});
+
 describe("the calendar events of meetings", () => {
 	it("writes the protocol's event for everyone who may read the type, through the calendar plugin", async () => {
 		calendar.upserts.length = 0;
