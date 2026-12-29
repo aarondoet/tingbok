@@ -759,7 +759,8 @@ describe("the voting box in another plugin", () => {
 		expect(cast).toMatchObject([{ option: "red" }]);
 		const told = JSON.stringify(seen);
 		expect(told).not.toContain(cast[0]!.token);
-		expect(told).not.toContain("red");
+		// As a word of its own: the letters can stand by chance within a blinded paper, which is random.
+		expect(told).not.toMatch(/(?<![\w-])red(?![\w-])/);
 
 		const { forgetPapers } = client.setup({
 			ui: { route: () => {}, slot: () => {} },

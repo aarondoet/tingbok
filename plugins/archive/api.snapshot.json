@@ -1,0 +1,65 @@
+{
+	"api": {
+		"actions": {
+			"panel": "core:protocol.edit",
+			"removeTarget": "tingbok:archive.manage",
+			"retry": "tingbok:archive.manage",
+			"saveTarget": "tingbok:archive.manage",
+			"saveTypeSettings": "core:meeting-type.manage",
+			"send": "core:protocol.edit",
+			"sendEarlier": "core:meeting-type.manage",
+			"targets": "tingbok:archive.manage",
+			"testTarget": "tingbok:archive.manage",
+			"typeSettings": "core:meeting-type.manage",
+			"unsent": "tingbok:archive.manage"
+		},
+		"components": {},
+		"events": {},
+		"exports": {
+			"client": {},
+			"server": {}
+		},
+		"frontmatter": {},
+		"hookPoints": {},
+		"permissions": {
+			"tingbok:archive.manage": {
+				"scope": "global"
+			}
+		},
+		"ruleActions": {},
+		"ruleTriggers": {},
+		"settings": {
+			"meetingType": {
+				"entries": {
+					"targets": {
+						"schema": "optional",
+						"wrapped": {
+							"item": {
+								"entries": {
+									"moment": {
+										"options": [
+											"published",
+											"approved",
+											"signed"
+										],
+										"schema": "picklist"
+									},
+									"target": {
+										"schema": "string"
+									}
+								},
+								"schema": "object"
+							},
+							"schema": "array"
+						}
+					}
+				},
+				"schema": "object"
+			}
+		},
+		"slots": {},
+		"syntax": {}
+	},
+	"id": "tingbok:archive",
+	"version": "0.0.0"
+}
