@@ -226,8 +226,9 @@ describe("the dialog that changes an event", () => {
 		await picker.fill("Jane");
 		await screen.getByRole("option", { name: /Jane Doe/ }).click();
 		await screen.getByRole("button", { name: "Save changes" }).click();
+		// Not the last call: the picker, which is empty again, searches a moment after somebody was chosen.
 		await vi.waitFor(() =>
-			expect(call).toHaveBeenLastCalledWith(
+			expect(call).toHaveBeenCalledWith(
 				"builtin:calendar",
 				"changeEvent",
 				expect.objectContaining({ rule, people: ["P-1"] }),

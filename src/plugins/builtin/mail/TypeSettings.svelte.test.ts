@@ -238,6 +238,17 @@ describe("the mail settings of a type", () => {
 		}
 	});
 
+	it("warn twice about a handle that is entered twice", async () => {
+		const warning = { target: "@nobody", reason: "unknown-handle" };
+		const { screen, save } = await mount({
+			saveTypeSettings: () => ({ ...ok, warnings: [warning, warning] }),
+		});
+		expect(await save()).toBe(true);
+		await expect
+			.poll(() => screen.getByText(/^@nobody is unknown/).elements().length)
+			.toBe(2);
+	});
+
 	it("offer every language of the instance, and any other with a template, by its own name", async () => {
 		const { screen, save, saved } = await mount({
 			typeSettings: () => ({

@@ -275,6 +275,23 @@ describe("BlockEvents", () => {
 			.toBeInTheDocument();
 	});
 
+	it("shows two captured events that read the same", async () => {
+		const { screen } = await mountPluginComponent({
+			pluginId: "builtin:calendar",
+			entry: client,
+			target: BlockEvents,
+			props: props(
+				"- 2027-03-02 Offsite (Office)\n- 2027-03-02 Offsite (Office)",
+			),
+			answers: {
+				blockEvents: () => ({ mode: "captured", events: [], addable: [] }),
+			},
+		});
+		await expect
+			.poll(() => screen.getByRole("listitem").elements().length)
+			.toBe(2);
+	});
+
 	it("names a failure to read the events in an alert", async () => {
 		const { screen } = await mountPluginComponent({
 			pluginId: "builtin:calendar",

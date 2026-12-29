@@ -122,7 +122,7 @@
 			<P>{m.block_empty()}</P>
 		{:else}
 			<ul aria-label={m.block_list_label()} class="list-disc pl-5">
-				{#each captured as line (line)}
+				{#each captured as line, index (index)}
 					<li>{line}</li>
 				{/each}
 			</ul>
