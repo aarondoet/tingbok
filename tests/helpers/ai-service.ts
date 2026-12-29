@@ -33,7 +33,7 @@ export async function startAiService() {
 		/** What is heard in a part, or a status that refuses it. */
 		hear: (() => ({ text: "Good evening." })) as (
 			part: Asked & { kind: "hear" },
-		) => Json | number,
+		) => Json | number | Promise<Json>,
 		url: "",
 		close: () =>
 			new Promise<void>((resolve) => {
@@ -77,7 +77,7 @@ export async function startAiService() {
 					bytes: new Uint8Array(await file.arrayBuffer()),
 				};
 				asked.push(part);
-				answer = service.hear(part);
+				answer = await service.hear(part);
 			} else answer = 404;
 
 			const forced = service.answers.shift();

@@ -98,9 +98,9 @@ export async function runTask(deps: TaskDeps, id: string): Promise<void> {
 
 	const next = deps.now();
 	const isKept = await db.transaction(async (tx) => {
-		const rows = done.isLast
-			? await tx.delete(task).where(own).returning({ id: task.id })
-			: await tx
+		const rows = await (done.isLast
+			? tx.delete(task).where(own).returning({ id: task.id })
+			: tx
 					.update(task)
 					.set({
 						step: found.step + 1,
@@ -109,7 +109,7 @@ export async function runTask(deps: TaskDeps, id: string): Promise<void> {
 						dueAt: isoOf(next),
 					})
 					.where(own)
-					.returning({ id: task.id });
+					.returning({ id: task.id }));
 		if (rows.length > 0) {
 			await done.save(tx);
 			await deps.notify(tx, found.protocolId);

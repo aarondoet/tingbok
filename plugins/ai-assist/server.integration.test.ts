@@ -1046,15 +1046,13 @@ describe("a recording", () => {
 	it("does not come back when it is deleted while it is heard", async () => {
 		const { found } = await everything();
 		const id = await upload(found);
-		let removal: Promise<unknown> | undefined;
-		ai.hear = () => {
-			removal = call(EDITOR, "removeRecording", {
+		ai.hear = async () => {
+			await call(EDITOR, "removeRecording", {
 				...{ protocolId: found.id, recordingId: id },
 			});
 			return { text: "Too late." };
 		};
 		await work();
-		await removal;
 		expect((await panel(found)).passages).toEqual([]);
 		expect(await tasks()).toEqual([]);
 	});
