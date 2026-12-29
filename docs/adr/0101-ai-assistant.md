@@ -40,5 +40,5 @@ Alternatives that were rejected by the owner:
 - A recording made by a browser without support for compression, or on a page without `https`, is uploaded in parts of about 19 MB, not 2.
 - Models that return no times get estimated ones: a passage lies where its share of the text is.
 - Whatever a service keeps is outside Tingbok's control. The guide says so, and that the notice should tell it.
-- The tests use a stand-in for the service. No real service was tried.
+- The tests use a stand-in for the service. By hand, the plugin's code was tried with Ollama 0.34.4 (models of 1.7 and 4 billion parameters) and Speaches with Whisper base, in English, German and French. The wording of the requests comes from that. Small models still miss agenda items or answer in English, which the guide says. No paid service was tried.
 - Cutting was tried by hand with MP3, M4A, WAV and WebM in Chromium 161, Firefox 162 and WebKit 27.2: each compresses. Safari itself was not tried.
