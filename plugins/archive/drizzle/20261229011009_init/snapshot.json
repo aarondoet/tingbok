@@ -1,0 +1,718 @@
+{
+	"type": "base",
+	"version": "10",
+	"dialect": "postgres",
+	"id": "928a0481-2104-4f3b-b48c-47954ddd2155",
+	"prevIds": ["00000000-0000-0000-0000-000000000000"],
+	"footprints": [
+		{
+			"statementType": "create_schema",
+			"statementTarget": ["schema", "plugin_tingbok_archive"],
+			"writes": [
+				"s|sch|plugin_tingbok_archive",
+				"n|sch|plugin_tingbok_archive",
+				"e|sch|plugin_tingbok_archive"
+			]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_tingbok_archive", "entry"],
+			"writes": [
+				"s|tbl|plugin_tingbok_archive.entry",
+				"n|tbl|plugin_tingbok_archive.entry",
+				"e|tbl|plugin_tingbok_archive.entry",
+				"n|rel|plugin_tingbok_archive.entry",
+				"n|type|plugin_tingbok_archive.entry",
+				"n|rel|plugin_tingbok_archive.entry_pkey",
+				"n|rel|plugin_tingbok_archive.entry_base"
+			],
+			"reads": ["n|sch|plugin_tingbok_archive"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_tingbok_archive", "target"],
+			"writes": [
+				"s|tbl|plugin_tingbok_archive.target",
+				"n|tbl|plugin_tingbok_archive.target",
+				"e|tbl|plugin_tingbok_archive.target",
+				"n|rel|plugin_tingbok_archive.target",
+				"n|type|plugin_tingbok_archive.target",
+				"n|rel|plugin_tingbok_archive.target_pkey",
+				"n|rel|plugin_tingbok_archive.target_name_key"
+			],
+			"reads": ["n|sch|plugin_tingbok_archive"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_tingbok_archive", "upload"],
+			"writes": [
+				"s|tbl|plugin_tingbok_archive.upload",
+				"n|tbl|plugin_tingbok_archive.upload",
+				"e|tbl|plugin_tingbok_archive.upload",
+				"n|rel|plugin_tingbok_archive.upload",
+				"n|type|plugin_tingbok_archive.upload",
+				"n|rel|plugin_tingbok_archive.upload_pkey",
+				"n|rel|plugin_tingbok_archive.upload_once"
+			],
+			"reads": ["n|sch|plugin_tingbok_archive"]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_tingbok_archive",
+				"upload",
+				"upload_created"
+			],
+			"writes": [
+				"s|idx|plugin_tingbok_archive.upload_created",
+				"n|idx|plugin_tingbok_archive.upload_created",
+				"e|idx|plugin_tingbok_archive.upload_created",
+				"n|rel|plugin_tingbok_archive.upload_created"
+			],
+			"reads": [
+				"n|tbl|plugin_tingbok_archive.upload",
+				"n|sch|plugin_tingbok_archive",
+				"n|col|plugin_tingbok_archive.upload.created_at"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "plugin_tingbok_archive", "entry"],
+			"writes": [
+				"s|fk|plugin_tingbok_archive.entry.entry_target_id_target_id_fkey",
+				"n|fk|plugin_tingbok_archive.entry.entry_target_id_target_id_fkey",
+				"e|fk|plugin_tingbok_archive.entry.entry_target_id_target_id_fkey",
+				"n|con|plugin_tingbok_archive.entry.entry_target_id_target_id_fkey"
+			],
+			"reads": [
+				"n|tbl|plugin_tingbok_archive.entry",
+				"n|sch|plugin_tingbok_archive",
+				"n|tbl|plugin_tingbok_archive.target",
+				"n|sch|plugin_tingbok_archive",
+				"n|col|plugin_tingbok_archive.entry.target_id",
+				"n|col|plugin_tingbok_archive.target.id",
+				"e|uniqueness|plugin_tingbok_archive.target.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "plugin_tingbok_archive", "upload"],
+			"writes": [
+				"s|fk|plugin_tingbok_archive.upload.upload_entry",
+				"n|fk|plugin_tingbok_archive.upload.upload_entry",
+				"e|fk|plugin_tingbok_archive.upload.upload_entry",
+				"n|con|plugin_tingbok_archive.upload.upload_entry"
+			],
+			"reads": [
+				"n|tbl|plugin_tingbok_archive.upload",
+				"n|sch|plugin_tingbok_archive",
+				"n|tbl|plugin_tingbok_archive.entry",
+				"n|sch|plugin_tingbok_archive",
+				"n|col|plugin_tingbok_archive.upload.target_id",
+				"n|col|plugin_tingbok_archive.upload.protocol_id",
+				"n|col|plugin_tingbok_archive.entry.target_id",
+				"n|col|plugin_tingbok_archive.entry.protocol_id",
+				"e|uniqueness|plugin_tingbok_archive.entry.protocol_id.target_id"
+			]
+		}
+	],
+	"ddl": [
+		{
+			"name": "plugin_tingbok_archive",
+			"entityType": "schemas"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"name": "entry",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"name": "target",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"name": "upload",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "entry",
+			"name": "target_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "entry",
+			"name": "protocol_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "entry",
+			"name": "base",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "entry",
+			"name": "current",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "target",
+			"name": "id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "target",
+			"name": "name",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "target",
+			"name": "kind",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "target",
+			"name": "address",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "target",
+			"name": "login",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "target",
+			"name": "secret",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "target",
+			"name": "version",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "target",
+			"name": "correction",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "target",
+			"name": "folder",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "target",
+			"name": "file",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "target",
+			"name": "tags",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 1,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "target",
+			"name": "correspondent",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "target",
+			"name": "document_type",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "target",
+			"name": "is_failing",
+			"type": "boolean",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": "false",
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "target",
+			"name": "recoveries",
+			"type": "integer",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": "0",
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "upload",
+			"name": "id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "upload",
+			"name": "target_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "upload",
+			"name": "protocol_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "upload",
+			"name": "moment",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "upload",
+			"name": "version",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "upload",
+			"name": "hash",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "upload",
+			"name": "published_at",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "upload",
+			"name": "state",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "upload",
+			"name": "attempts",
+			"type": "integer",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "upload",
+			"name": "due_at",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "upload",
+			"name": "last_error",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "upload",
+			"name": "task",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "upload",
+			"name": "place",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "upload",
+			"name": "created_at",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "upload",
+			"name": "sent_at",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "upload",
+			"name": "upload_created",
+			"nameExplicit": true,
+			"columns": [
+				{
+					"value": "created_at",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"with": "",
+			"method": "btree",
+			"entityType": "indexes"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "entry",
+			"name": "entry_target_id_target_id_fkey",
+			"nameExplicit": false,
+			"columns": ["target_id"],
+			"schemaTo": "plugin_tingbok_archive",
+			"tableTo": "target",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"entityType": "fks"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "upload",
+			"name": "upload_entry",
+			"nameExplicit": true,
+			"columns": ["target_id", "protocol_id"],
+			"schemaTo": "plugin_tingbok_archive",
+			"tableTo": "entry",
+			"columnsTo": ["target_id", "protocol_id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"entityType": "fks"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "entry",
+			"name": "entry_pkey",
+			"columns": ["target_id", "protocol_id"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "target",
+			"name": "target_pkey",
+			"columns": ["id"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "upload",
+			"name": "upload_pkey",
+			"columns": ["id"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "entry",
+			"name": "entry_base",
+			"nameExplicit": true,
+			"columns": ["target_id", "base"],
+			"nullsNotDistinct": false,
+			"entityType": "uniques"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "upload",
+			"name": "upload_once",
+			"nameExplicit": true,
+			"columns": ["target_id", "protocol_id", "hash"],
+			"nullsNotDistinct": false,
+			"entityType": "uniques"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "target",
+			"name": "target_name_key",
+			"nameExplicit": false,
+			"columns": ["name"],
+			"nullsNotDistinct": false,
+			"entityType": "uniques"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "target",
+			"name": "target_kind",
+			"value": "\"kind\" in ('webdav', 'paperless')",
+			"entityType": "checks"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "target",
+			"name": "target_version",
+			"value": "\"version\" in ('public', 'complete')",
+			"entityType": "checks"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "target",
+			"name": "target_correction",
+			"value": "\"correction\" in ('keep', 'replace')",
+			"entityType": "checks"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "upload",
+			"name": "upload_state",
+			"value": "\"state\" in ('queued', 'sent', 'failed')",
+			"entityType": "checks"
+		},
+		{
+			"schema": "plugin_tingbok_archive",
+			"table": "upload",
+			"name": "upload_moment",
+			"value": "\"moment\" in ('published', 'approved', 'signed')",
+			"entityType": "checks"
+		}
+	]
+}
