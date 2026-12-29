@@ -1217,6 +1217,22 @@ it("does nothing for what was deleted a moment ago", async () => {
 	expect(ai.asked).toEqual([]);
 });
 
+it("says in an export which text nobody has checked", async () => {
+	const render = (block: string) =>
+		host.hooks.run(
+			"export.pdf.block" as never,
+			{
+				...{ protocolId: "p", typeId: "board", version: "public" },
+				...{ block, attributes: {}, body: "" },
+			} as never,
+			{ inner: async () => "<p>We buy chairs.</p>" } as never,
+		);
+	expect(await render("ai-text")).toBe(
+		"<blockquote><p><strong>Written by AI, not checked yet</strong></p><p>We buy chairs.</p></blockquote>",
+	);
+	expect(await render("motion")).toBe("<p>We buy chairs.</p>");
+});
+
 describe("a service that does not answer", () => {
 	it("is asked again for a while, longer after each time", async () => {
 		const { found } = await everything();

@@ -10,6 +10,7 @@ import { declared } from "./actions.ts";
 import { isComplete, putPiece, removeAudio } from "./audio.ts";
 import { blockOf } from "./block.ts";
 import { registerDatasets } from "./datasets.ts";
+import { m } from "./i18n.gen.js";
 import { forgetProtocol, tidy } from "./keeping.ts";
 import manifest from "./manifest.ts";
 import { passagesFor } from "./passages.ts";
@@ -159,6 +160,14 @@ export default defineServer({
 		);
 
 		registerDatasets(ctx);
+
+		// A PDF of a draft says too which text nobody has checked. A quote shows where it ends, also in other formats.
+		ctx.hooks.wrap("export.pdf.block", async (next, { block }) => {
+			const inner = (await next()) as unknown as string;
+			return block === BLOCK_LANG
+				? `<blockquote><p><strong>${m.block_label()}</strong></p>${inner}</blockquote>`
+				: inner;
+		});
 
 		// -- The administration ------------------------------------------------------------------------------
 

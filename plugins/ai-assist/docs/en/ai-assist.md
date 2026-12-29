@@ -49,7 +49,7 @@ Choose **Suggest a text** at an agenda item. This works without a recording too:
 
 ### Checking a text
 
-In the protocol the text stands in a marked block, **Written by AI, not checked yet**. Compare it with what was said and correct it. Then choose **Checked** at the block in the preview, and it becomes normal text.
+In the protocol the text stands in a marked block, **Written by AI, not checked yet**. Compare it with what was said and correct it. Then choose **Checked** at the block in the preview, and it becomes normal text. PDFs and other exports of a draft show the mark too.
 
 **A protocol with an unchecked block cannot be published.** You can also delete the block. In the source text it looks like this:
 
