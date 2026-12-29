@@ -1,0 +1,1208 @@
+{
+	"type": "base",
+	"version": "10",
+	"dialect": "postgres",
+	"id": "3b5baca0-264a-4eeb-8e8f-e17a54cf402c",
+	"prevIds": ["00000000-0000-0000-0000-000000000000"],
+	"footprints": [
+		{
+			"statementType": "create_schema",
+			"statementTarget": ["schema", "plugin_tingbok_ai-assist"],
+			"writes": [
+				"s|sch|plugin_tingbok_ai-assist",
+				"n|sch|plugin_tingbok_ai-assist",
+				"e|sch|plugin_tingbok_ai-assist"
+			]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_tingbok_ai-assist", "confirmation"],
+			"writes": [
+				"s|tbl|plugin_tingbok_ai-assist.confirmation",
+				"n|tbl|plugin_tingbok_ai-assist.confirmation",
+				"e|tbl|plugin_tingbok_ai-assist.confirmation",
+				"n|rel|plugin_tingbok_ai-assist.confirmation",
+				"n|type|plugin_tingbok_ai-assist.confirmation",
+				"n|rel|plugin_tingbok_ai-assist.confirmation_pkey"
+			],
+			"reads": ["n|sch|plugin_tingbok_ai-assist"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_tingbok_ai-assist", "part"],
+			"writes": [
+				"s|tbl|plugin_tingbok_ai-assist.part",
+				"n|tbl|plugin_tingbok_ai-assist.part",
+				"e|tbl|plugin_tingbok_ai-assist.part",
+				"n|rel|plugin_tingbok_ai-assist.part",
+				"n|type|plugin_tingbok_ai-assist.part",
+				"n|rel|plugin_tingbok_ai-assist.part_pkey"
+			],
+			"reads": ["n|sch|plugin_tingbok_ai-assist"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_tingbok_ai-assist", "passage"],
+			"writes": [
+				"s|tbl|plugin_tingbok_ai-assist.passage",
+				"n|tbl|plugin_tingbok_ai-assist.passage",
+				"e|tbl|plugin_tingbok_ai-assist.passage",
+				"n|rel|plugin_tingbok_ai-assist.passage",
+				"n|type|plugin_tingbok_ai-assist.passage",
+				"n|rel|plugin_tingbok_ai-assist.passage_pkey"
+			],
+			"reads": ["n|sch|plugin_tingbok_ai-assist"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_tingbok_ai-assist", "recording"],
+			"writes": [
+				"s|tbl|plugin_tingbok_ai-assist.recording",
+				"n|tbl|plugin_tingbok_ai-assist.recording",
+				"e|tbl|plugin_tingbok_ai-assist.recording",
+				"n|rel|plugin_tingbok_ai-assist.recording",
+				"n|type|plugin_tingbok_ai-assist.recording",
+				"n|rel|plugin_tingbok_ai-assist.recording_pkey"
+			],
+			"reads": ["n|sch|plugin_tingbok_ai-assist"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_tingbok_ai-assist", "service"],
+			"writes": [
+				"s|tbl|plugin_tingbok_ai-assist.service",
+				"n|tbl|plugin_tingbok_ai-assist.service",
+				"e|tbl|plugin_tingbok_ai-assist.service",
+				"n|rel|plugin_tingbok_ai-assist.service",
+				"n|type|plugin_tingbok_ai-assist.service",
+				"n|rel|plugin_tingbok_ai-assist.service_pkey",
+				"n|rel|plugin_tingbok_ai-assist.service_name_key"
+			],
+			"reads": ["n|sch|plugin_tingbok_ai-assist"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_tingbok_ai-assist", "start"],
+			"writes": [
+				"s|tbl|plugin_tingbok_ai-assist.start",
+				"n|tbl|plugin_tingbok_ai-assist.start",
+				"e|tbl|plugin_tingbok_ai-assist.start",
+				"n|rel|plugin_tingbok_ai-assist.start",
+				"n|type|plugin_tingbok_ai-assist.start",
+				"n|rel|plugin_tingbok_ai-assist.start_pkey"
+			],
+			"reads": ["n|sch|plugin_tingbok_ai-assist"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_tingbok_ai-assist", "suggestion"],
+			"writes": [
+				"s|tbl|plugin_tingbok_ai-assist.suggestion",
+				"n|tbl|plugin_tingbok_ai-assist.suggestion",
+				"e|tbl|plugin_tingbok_ai-assist.suggestion",
+				"n|rel|plugin_tingbok_ai-assist.suggestion",
+				"n|type|plugin_tingbok_ai-assist.suggestion",
+				"n|rel|plugin_tingbok_ai-assist.suggestion_pkey",
+				"n|rel|plugin_tingbok_ai-assist.suggestion_item"
+			],
+			"reads": ["n|sch|plugin_tingbok_ai-assist"]
+		},
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "plugin_tingbok_ai-assist", "task"],
+			"writes": [
+				"s|tbl|plugin_tingbok_ai-assist.task",
+				"n|tbl|plugin_tingbok_ai-assist.task",
+				"e|tbl|plugin_tingbok_ai-assist.task",
+				"n|rel|plugin_tingbok_ai-assist.task",
+				"n|type|plugin_tingbok_ai-assist.task",
+				"n|rel|plugin_tingbok_ai-assist.task_pkey"
+			],
+			"reads": ["n|sch|plugin_tingbok_ai-assist"]
+		},
+		{
+			"statementType": "create_index",
+			"statementTarget": [
+				"index",
+				"plugin_tingbok_ai-assist",
+				"recording",
+				"recording_protocol"
+			],
+			"writes": [
+				"s|idx|plugin_tingbok_ai-assist.recording_protocol",
+				"n|idx|plugin_tingbok_ai-assist.recording_protocol",
+				"e|idx|plugin_tingbok_ai-assist.recording_protocol",
+				"n|rel|plugin_tingbok_ai-assist.recording_protocol"
+			],
+			"reads": [
+				"n|tbl|plugin_tingbok_ai-assist.recording",
+				"n|sch|plugin_tingbok_ai-assist",
+				"n|col|plugin_tingbok_ai-assist.recording.protocol_id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "plugin_tingbok_ai-assist", "part"],
+			"writes": [
+				"s|fk|plugin_tingbok_ai-assist.part.part_recording_id_recording_id_fkey",
+				"n|fk|plugin_tingbok_ai-assist.part.part_recording_id_recording_id_fkey",
+				"e|fk|plugin_tingbok_ai-assist.part.part_recording_id_recording_id_fkey",
+				"n|con|plugin_tingbok_ai-assist.part.part_recording_id_recording_id_fkey"
+			],
+			"reads": [
+				"n|tbl|plugin_tingbok_ai-assist.part",
+				"n|sch|plugin_tingbok_ai-assist",
+				"n|tbl|plugin_tingbok_ai-assist.recording",
+				"n|sch|plugin_tingbok_ai-assist",
+				"n|col|plugin_tingbok_ai-assist.part.recording_id",
+				"n|col|plugin_tingbok_ai-assist.recording.id",
+				"e|uniqueness|plugin_tingbok_ai-assist.recording.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "plugin_tingbok_ai-assist", "passage"],
+			"writes": [
+				"s|fk|plugin_tingbok_ai-assist.passage.passage_part",
+				"n|fk|plugin_tingbok_ai-assist.passage.passage_part",
+				"e|fk|plugin_tingbok_ai-assist.passage.passage_part",
+				"n|con|plugin_tingbok_ai-assist.passage.passage_part"
+			],
+			"reads": [
+				"n|tbl|plugin_tingbok_ai-assist.passage",
+				"n|sch|plugin_tingbok_ai-assist",
+				"n|tbl|plugin_tingbok_ai-assist.part",
+				"n|sch|plugin_tingbok_ai-assist",
+				"n|col|plugin_tingbok_ai-assist.passage.recording_id",
+				"n|col|plugin_tingbok_ai-assist.passage.part",
+				"n|col|plugin_tingbok_ai-assist.part.recording_id",
+				"n|col|plugin_tingbok_ai-assist.part.number",
+				"e|uniqueness|plugin_tingbok_ai-assist.part.number.recording_id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "plugin_tingbok_ai-assist", "start"],
+			"writes": [
+				"s|fk|plugin_tingbok_ai-assist.start.start_passage",
+				"n|fk|plugin_tingbok_ai-assist.start.start_passage",
+				"e|fk|plugin_tingbok_ai-assist.start.start_passage",
+				"n|con|plugin_tingbok_ai-assist.start.start_passage"
+			],
+			"reads": [
+				"n|tbl|plugin_tingbok_ai-assist.start",
+				"n|sch|plugin_tingbok_ai-assist",
+				"n|tbl|plugin_tingbok_ai-assist.passage",
+				"n|sch|plugin_tingbok_ai-assist",
+				"n|col|plugin_tingbok_ai-assist.start.recording_id",
+				"n|col|plugin_tingbok_ai-assist.start.part",
+				"n|col|plugin_tingbok_ai-assist.start.place",
+				"n|col|plugin_tingbok_ai-assist.passage.recording_id",
+				"n|col|plugin_tingbok_ai-assist.passage.part",
+				"n|col|plugin_tingbok_ai-assist.passage.place",
+				"e|uniqueness|plugin_tingbok_ai-assist.passage.part.place.recording_id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "plugin_tingbok_ai-assist", "task"],
+			"writes": [
+				"s|fk|plugin_tingbok_ai-assist.task.task_recording_id_recording_id_fkey",
+				"n|fk|plugin_tingbok_ai-assist.task.task_recording_id_recording_id_fkey",
+				"e|fk|plugin_tingbok_ai-assist.task.task_recording_id_recording_id_fkey",
+				"n|con|plugin_tingbok_ai-assist.task.task_recording_id_recording_id_fkey"
+			],
+			"reads": [
+				"n|tbl|plugin_tingbok_ai-assist.task",
+				"n|sch|plugin_tingbok_ai-assist",
+				"n|tbl|plugin_tingbok_ai-assist.recording",
+				"n|sch|plugin_tingbok_ai-assist",
+				"n|col|plugin_tingbok_ai-assist.task.recording_id",
+				"n|col|plugin_tingbok_ai-assist.recording.id",
+				"e|uniqueness|plugin_tingbok_ai-assist.recording.id"
+			]
+		},
+		{
+			"statementType": "create_fk",
+			"statementTarget": ["table", "plugin_tingbok_ai-assist", "task"],
+			"writes": [
+				"s|fk|plugin_tingbok_ai-assist.task.task_suggestion_id_suggestion_id_fkey",
+				"n|fk|plugin_tingbok_ai-assist.task.task_suggestion_id_suggestion_id_fkey",
+				"e|fk|plugin_tingbok_ai-assist.task.task_suggestion_id_suggestion_id_fkey",
+				"n|con|plugin_tingbok_ai-assist.task.task_suggestion_id_suggestion_id_fkey"
+			],
+			"reads": [
+				"n|tbl|plugin_tingbok_ai-assist.task",
+				"n|sch|plugin_tingbok_ai-assist",
+				"n|tbl|plugin_tingbok_ai-assist.suggestion",
+				"n|sch|plugin_tingbok_ai-assist",
+				"n|col|plugin_tingbok_ai-assist.task.suggestion_id",
+				"n|col|plugin_tingbok_ai-assist.suggestion.id",
+				"e|uniqueness|plugin_tingbok_ai-assist.suggestion.id"
+			]
+		}
+	],
+	"ddl": [
+		{
+			"name": "plugin_tingbok_ai-assist",
+			"entityType": "schemas"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"name": "confirmation",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"name": "part",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"name": "passage",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"name": "recording",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"name": "service",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"name": "start",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"name": "suggestion",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"name": "task",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "confirmation",
+			"name": "user_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "confirmation",
+			"name": "notice",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "confirmation",
+			"name": "at",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "part",
+			"name": "recording_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "part",
+			"name": "number",
+			"type": "integer",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "part",
+			"name": "pieces",
+			"type": "integer",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "part",
+			"name": "type",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "part",
+			"name": "is_heard",
+			"type": "boolean",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": "false",
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "passage",
+			"name": "recording_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "passage",
+			"name": "part",
+			"type": "integer",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "passage",
+			"name": "place",
+			"type": "integer",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "passage",
+			"name": "at",
+			"type": "integer",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "passage",
+			"name": "text",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "recording",
+			"name": "id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "recording",
+			"name": "protocol_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "recording",
+			"name": "type_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "recording",
+			"name": "name",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "recording",
+			"name": "size",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "recording",
+			"name": "seconds",
+			"type": "integer",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "recording",
+			"name": "parts",
+			"type": "integer",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "recording",
+			"name": "user_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "recording",
+			"name": "created_at",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "service",
+			"name": "id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "service",
+			"name": "name",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "service",
+			"name": "address",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "service",
+			"name": "secret",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "service",
+			"name": "text_model",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "service",
+			"name": "speech_model",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "service",
+			"name": "allows_internal",
+			"type": "boolean",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "start",
+			"name": "protocol_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "start",
+			"name": "anchor",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "start",
+			"name": "title",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "start",
+			"name": "recording_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "start",
+			"name": "part",
+			"type": "integer",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "start",
+			"name": "place",
+			"type": "integer",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "suggestion",
+			"name": "id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "suggestion",
+			"name": "protocol_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "suggestion",
+			"name": "type_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "suggestion",
+			"name": "anchor",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "suggestion",
+			"name": "title",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "suggestion",
+			"name": "source",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "suggestion",
+			"name": "text",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": "''",
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "suggestion",
+			"name": "user_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "suggestion",
+			"name": "created_at",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "task",
+			"name": "id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "task",
+			"name": "kind",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "task",
+			"name": "protocol_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "task",
+			"name": "recording_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "task",
+			"name": "part",
+			"type": "integer",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "task",
+			"name": "suggestion_id",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "task",
+			"name": "step",
+			"type": "integer",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": "0",
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "task",
+			"name": "is_failed",
+			"type": "boolean",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": "false",
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "task",
+			"name": "attempts",
+			"type": "integer",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": "0",
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "task",
+			"name": "claims",
+			"type": "integer",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": "0",
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "task",
+			"name": "due_at",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "task",
+			"name": "last_error",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": false,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "recording",
+			"name": "recording_protocol",
+			"nameExplicit": true,
+			"columns": [
+				{
+					"value": "protocol_id",
+					"isExpression": false,
+					"asc": true,
+					"nullsFirst": false,
+					"opclass": null
+				}
+			],
+			"isUnique": false,
+			"where": null,
+			"with": "",
+			"method": "btree",
+			"entityType": "indexes"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "part",
+			"name": "part_recording_id_recording_id_fkey",
+			"nameExplicit": false,
+			"columns": ["recording_id"],
+			"schemaTo": "plugin_tingbok_ai-assist",
+			"tableTo": "recording",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"entityType": "fks"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "passage",
+			"name": "passage_part",
+			"nameExplicit": true,
+			"columns": ["recording_id", "part"],
+			"schemaTo": "plugin_tingbok_ai-assist",
+			"tableTo": "part",
+			"columnsTo": ["recording_id", "number"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"entityType": "fks"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "start",
+			"name": "start_passage",
+			"nameExplicit": true,
+			"columns": ["recording_id", "part", "place"],
+			"schemaTo": "plugin_tingbok_ai-assist",
+			"tableTo": "passage",
+			"columnsTo": ["recording_id", "part", "place"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"entityType": "fks"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "task",
+			"name": "task_recording_id_recording_id_fkey",
+			"nameExplicit": false,
+			"columns": ["recording_id"],
+			"schemaTo": "plugin_tingbok_ai-assist",
+			"tableTo": "recording",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"entityType": "fks"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "task",
+			"name": "task_suggestion_id_suggestion_id_fkey",
+			"nameExplicit": false,
+			"columns": ["suggestion_id"],
+			"schemaTo": "plugin_tingbok_ai-assist",
+			"tableTo": "suggestion",
+			"columnsTo": ["id"],
+			"onUpdate": "NO ACTION",
+			"onDelete": "CASCADE",
+			"entityType": "fks"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "part",
+			"name": "part_pkey",
+			"columns": ["recording_id", "number"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "passage",
+			"name": "passage_pkey",
+			"columns": ["recording_id", "part", "place"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "start",
+			"name": "start_pkey",
+			"columns": ["protocol_id", "anchor"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "confirmation",
+			"name": "confirmation_pkey",
+			"columns": ["user_id"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "recording",
+			"name": "recording_pkey",
+			"columns": ["id"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "service",
+			"name": "service_pkey",
+			"columns": ["id"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "suggestion",
+			"name": "suggestion_pkey",
+			"columns": ["id"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "task",
+			"name": "task_pkey",
+			"columns": ["id"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "suggestion",
+			"name": "suggestion_item",
+			"nameExplicit": true,
+			"columns": ["protocol_id", "anchor"],
+			"nullsNotDistinct": false,
+			"entityType": "uniques"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "service",
+			"name": "service_name_key",
+			"nameExplicit": false,
+			"columns": ["name"],
+			"nullsNotDistinct": false,
+			"entityType": "uniques"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "suggestion",
+			"name": "suggestion_source",
+			"value": "\"source\" in ('transcript', 'notes')",
+			"entityType": "checks"
+		},
+		{
+			"schema": "plugin_tingbok_ai-assist",
+			"table": "task",
+			"name": "task_kind",
+			"value": "\"kind\" in ('hear', 'assign', 'write')",
+			"entityType": "checks"
+		}
+	]
+}
