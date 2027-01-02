@@ -18,6 +18,8 @@ This guide is for everyone who changes the code: people and coding agents alike.
 | `npm run verify` | Everything CI checks: types, lint, format, tooling tests, all test layers with the coverage gate, build and e2e |
 | `npm test` | Unit, component and integration tests with the 100% coverage gate |
 | `npm run test:unit`, `test:component`, `test:integration`, `test:multi-instance`, `test:e2e`, `test:tooling` | One layer |
+| `npm run size` | Builds the app and checks that no page loads more than 150 kB (gzip) before it is interactive |
+| `npm run test:load` | The collaboration load test (not part of `verify`) |
 | `npm run test:idp-keycloak` | The groups snapshot against a real Keycloak container (not part of `verify`) |
 | `npm run test:fuzz` | The bridge's convergence fuzz test with 10 000 seeded runs (`tests/collab/`); the nightly job runs it, `npm test` runs 500 of them |
 | `npm run pack -w @tingbok/plugin-sdk` | Builds the plugin SDK and packs it into `build/sdk/` (the release attaches the same tarball) |
@@ -157,6 +159,7 @@ Coverage of `src/` and `packages/*/src/` must stay at **100%** (statements, bran
 | End-to-end | `tests/e2e/` | User journeys in Playwright; `@smoke` also runs in Firefox and WebKit, `@no-js` also without JavaScript |
 | Plugin matrix | `tests/matrix/` (`npm run test:plugin-matrix`) | A smoke journey through two instances for each plugin configuration (all built-ins, only core, each built-in alone with its required plugins, and the with/without variants): the plugins that are enabled, their pages and their navigation. Its configurations are in `tests/matrix/configurations.ts`; a built-in plugin missing from them fails `tests/tooling/plugin-matrix.test.ts`. Runs in its own server, so it is not part of the end-to-end suite |
 | Visual | `tests/e2e/visual.test.ts` | Screenshots of every gallery example, compared with the baselines in `tests/e2e/__screenshots__/`; catches styling regressions, not a coverage metric |
+| Load | `tests/load/` | The time budgets on several app instances: ten people typing in a document of 200 kB on three instances, where a keystroke reaches the other instances in under 300 ms (95th percentile). Prints the latencies, the bus heartbeat and the use of the notification queue. Run on request (`npm run test:load`) and nightly; not in `verify` or the coverage |
 | Identity provider | `tests/idp/` | The groups snapshot against a real identity provider in a container (Keycloak: group mapper, signatures, refresh-token rotation, revocation). Run on request and nightly; not in `verify` or the coverage |
 | Fuzz (unit project) | `tests/collab/` | The visual↔source bridge converges under random visual and source edits, undo and redo, with delayed, duplicated and reordered delivery: 500 seeds in `npm test`, 10 000 nightly (`npm run test:fuzz`). A failing seed is replayed with `FUZZ_SEED=<seed>`. |
 | Tooling | `tests/tooling/` | The lint and format setup, CI and documentation consistency |
@@ -325,13 +328,15 @@ GitHub Actions runs `.github/workflows/ci.yml` on every pull request (also when 
 | check | `plugin-versions` | Pull requests only: the public-API snapshots of the built-in plugins match their code, and their versions follow the base commit (`npm run plugin:api` writes the snapshots). |
 | test | `official-plugins` | The official plugins and the fixture that stands in for one: `official:check` and `official:test` (100% coverage), against a `postgres:19` service container. |
 | test | `official-plugins:installed` | `official:test:installed`: builds the app with them through the image builder and runs their multi-instance and end-to-end tests. |
-| build | `build:app` | `npm run build`, uploaded as the `app-build` artifact. Fails when it contains an official plugin. |
+| build | `build:app` | `npm run build`, uploaded as the `app-build` artifact. Fails when it contains an official plugin. Then `npm run size` checks the bundle budget on a build without test-only routes. |
 | build | `build:image` | The Docker image (Buildx, default target). Pull requests: build only, handed on as an artifact. Pushes: pushed to GHCR as `sha-<short>`, plus `edge` from `master`. Needs `packages: write`. |
 | verify-image | `scan:image` | Trivy scan of the built image; fails on HIGH or CRITICAL vulnerabilities that have a fix, and when the image contains test-only code or an official plugin. |
 | verify-image | `sbom` | CycloneDX SBOM of the built image, kept as the `sbom` artifact. |
 | release | `release:publish` | Tags `v*` only: see "Releases". Not a required check. |
 
 The workflow `idp-keycloak.yml` runs `test:idp-keycloak` nightly and on demand ("Run workflow"). It is not a required check: a new Keycloak release must not block pull requests, so a failure there is fixed in its own pull request.
+
+The workflow `timing-nightly.yml` runs the time budgets nightly and on demand, each alone on a runner: `test:timing` (a 20-page PDF in under 5 s) and `test:load`. It is not a required check, because a shared runner can be slow.
 
 The workflow `fuzz-nightly.yml` runs `test:fuzz` (10 000 seeded runs of the bridge) nightly and on demand. It is not a required check: a seed that fails is fixed in its own pull request.
 
