@@ -10,6 +10,7 @@ import type { LoadedPlugin } from "./validate.ts";
 
 export const VIRTUAL_PLUGIN_MODULES = [
 	"manifests",
+	"summaries",
 	"server",
 	"client",
 	"migrations",
@@ -63,6 +64,7 @@ export function virtualPluginModules(
 					`\t{ id: ${str(m.id)}, sourceId: ${pluginSourceId(index)}, manifest: p${index} },\n`,
 			)
 			.join("")}];\n`,
+		summaries: summariesModule(loaded),
 		server: entryMap(
 			"servers",
 			loaded.flatMap((p) => (p.server ? [{ id: p.id, file: p.server }] : [])),
@@ -81,6 +83,23 @@ export function virtualPluginModules(
 			)
 			.join("")}];\n`,
 	};
+}
+
+/**
+ * `virtual:plugins/summaries`: what the browser's runtime reads of each manifest, as plain data. The manifests
+ * themselves hold schemas, parsers and lint rules, which only the editors need.
+ */
+function summariesModule(loaded: readonly LoadedPlugin[]): string {
+	const namesOf = (surfaces: readonly { name: string }[] | undefined) =>
+		surfaces?.map(({ name }) => ({ name }));
+	const summaries = loaded.map(({ id, definition }) => ({
+		id,
+		version: definition.version,
+		dependencies: definition.dependencies,
+		slots: namesOf(definition.slots),
+		components: namesOf(definition.components),
+	}));
+	return `export const summaries = ${JSON.stringify(summaries, null, "\t")};\n`;
 }
 
 /**

@@ -47,6 +47,31 @@ describe("virtualPluginModules", () => {
 		);
 	});
 
+	it("gives the browser only the plain data of the manifests", () => {
+		const loaded = plugin("acme:a");
+		loaded.definition = {
+			id: "acme:a",
+			version: "1.2.0",
+			title: () => "Title",
+			dependencies: { optional: { "builtin:b": "^1.0.0" } },
+			slots: [{ name: "card", description: "Below the card" }],
+			settings: { global: {} },
+		} as unknown as PluginManifest;
+		const { summaries } = virtualPluginModules([loaded, plugin("acme:b")]);
+		expect(summaries).toMatch(/^export const summaries = \[[\s\S]*\];\n$/);
+		expect(
+			JSON.parse(summaries.slice("export const summaries = ".length, -2)),
+		).toEqual([
+			{
+				id: "acme:a",
+				version: "1.2.0",
+				dependencies: { optional: { "builtin:b": "^1.0.0" } },
+				slots: [{ name: "card" }],
+			},
+			{ id: "acme:b" },
+		]);
+	});
+
 	it("names the copies in the build output for a build, relative to the application's root", () => {
 		const modules = virtualPluginModules(
 			[plugin("builtin:a", { migrationsDir: "/repo/a/drizzle" }), plugin("builtin:b")],

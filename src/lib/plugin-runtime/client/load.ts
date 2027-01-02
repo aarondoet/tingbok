@@ -1,11 +1,10 @@
 /*
  * The client runtime of the enabled plugins, built from the plugins bundled into this build. The
- * server reports the enabled ids (root layout data); the bundled manifests give their versions and
+ * server reports the enabled ids (root layout data); the bundled summaries give their versions and
  * the bundled client entries their registrations.
  */
 import { clients } from "virtual:plugins/client";
-import { manifests } from "virtual:plugins/manifests";
-import type { PluginId } from "@tingbok/plugin-sdk";
+import { summaries } from "virtual:plugins/summaries";
 import { callPluginAction } from "#lib/remote/plugin-actions.remote.ts";
 import { LiveClient } from "#lib/live/client.ts";
 import type { Availability } from "./availability.svelte.ts";
@@ -39,16 +38,10 @@ export function runtimeFor(
 	availability?: Availability,
 ): ClientRuntime {
 	const plugins = active.flatMap((id): LoadedClientPlugin[] => {
-		const bundled = manifests.find((entry) => entry.id === id);
-		if (!bundled) return [];
-		return [
-			{
-				id: bundled.id as PluginId,
-				version: bundled.manifest.version,
-				manifest: bundled.manifest,
-				entry: clients[id],
-			},
-		];
+		const summary = summaries.find((entry) => entry.id === id);
+		if (!summary) return [];
+		const { version } = summary;
+		return [{ id: summary.id, version, manifest: summary, entry: clients[id] }];
 	});
 	return new ClientRuntime(
 		plugins,

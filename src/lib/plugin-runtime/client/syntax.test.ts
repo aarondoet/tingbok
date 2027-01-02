@@ -9,12 +9,10 @@ vi.mock("svelte", async (importOriginal) => ({
 }));
 
 const {
-	CLAIMS_CONTEXT,
 	clientFrontMatterClaims,
 	clientSyntaxRegistry,
 	frontMatterClaims,
 	syntaxRegistry,
-	SYNTAX_CONTEXT,
 } = await import("./syntax.ts");
 
 describe("the browser's syntax registry", () => {
@@ -33,16 +31,14 @@ describe("the browser's syntax registry", () => {
 		expect(clientSyntaxRegistry([])).not.toBe(withPeople);
 	});
 
-	it("is the registry the root layout provides", () => {
-		const registry = clientSyntaxRegistry([]);
-		context.value = registry;
-		expect(syntaxRegistry()).toBe(registry);
-		expect(typeof SYNTAX_CONTEXT).toBe("symbol");
+	it("is the registry of the plugins the root layout names", () => {
+		context.value = ["builtin:people"];
+		expect(syntaxRegistry()).toBe(clientSyntaxRegistry(["builtin:people"]));
 	});
 
-	it("refuses to parse without a provided registry", () => {
+	it("refuses to parse when the layout names no plugins", () => {
 		expect(() => syntaxRegistry()).toThrow(
-			"The syntax registry is not provided by the root layout",
+			"The root layout does not provide the enabled plugins",
 		);
 	});
 
@@ -61,11 +57,10 @@ describe("the browser's syntax registry", () => {
 		expect(clientFrontMatterClaims(["builtin:people"])).toEqual([]);
 	});
 
-	it("gives the claims the root layout provides, and none without them", () => {
-		expect(frontMatterClaims()).toEqual([]);
-		const claims = clientFrontMatterClaims(["builtin:attendance"]);
-		context.value = claims;
-		expect(frontMatterClaims()).toBe(claims);
-		expect(typeof CLAIMS_CONTEXT).toBe("symbol");
+	it("gives the claims of the plugins the root layout names", () => {
+		context.value = ["builtin:attendance"];
+		expect(frontMatterClaims()).toEqual(
+			clientFrontMatterClaims(["builtin:attendance"]),
+		);
 	});
 });

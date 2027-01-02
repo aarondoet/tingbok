@@ -5,10 +5,7 @@ import { Temporal } from "#lib/time/temporal.ts";
 import { setProtocolLayout } from "#lib/remote/layout.remote.ts";
 import { render } from "vitest-browser-svelte";
 import type { ComponentProps } from "svelte";
-import {
-	clientSyntaxRegistry,
-	SYNTAX_CONTEXT,
-} from "#lib/plugin-runtime/client/syntax.ts";
+import { PLUGINS_CONTEXT } from "#lib/plugin-runtime/client/active.ts";
 import { RUNTIME_CONTEXT } from "@tingbok/plugin-sdk/client";
 import { useLocale } from "../../../tests/helpers/i18n.ts";
 import { runtimeWithEditor } from "../../../tests/helpers/plugin-client/slots.ts";
@@ -70,17 +67,16 @@ vi.mock("#lib/remote/layout.remote.ts", () => ({
 
 useLocale("en");
 
-/** The registry the root layout provides: core alone, as no plugin is enabled in these tests. */
-/** Renders the editors with a syntax registry (core alone unless the test names plugins). */
+/** Renders the editors with the syntax of the enabled plugins (core alone unless the test names plugins). */
 const renderEditors = (
 	props: ComponentProps<typeof ProtocolEditors>,
-	registry = clientSyntaxRegistry([]),
+	plugins: string[] = [],
 	runtime?: ReturnType<typeof runtimeWithEditor>,
 ) =>
 	render(ProtocolEditors, {
 		props,
 		context: new Map<symbol, unknown>([
-			[SYNTAX_CONTEXT, registry],
+			[PLUGINS_CONTEXT, plugins],
 			[RUNTIME_CONTEXT, runtime],
 		]),
 	});
@@ -220,7 +216,7 @@ describe("the editors of a protocol", () => {
 		const show = async (draftedAt: Temporal.Instant | null) => {
 			const screen = await renderEditors(
 				{ ...base, canEdit: true, layout: "visual", draftedAt },
-				clientSyntaxRegistry(["builtin:todos"]),
+				["builtin:todos"],
 				runtime,
 			);
 			const source = rooms.options.at(-1)!.doc.get("source");
@@ -253,10 +249,9 @@ describe("the editors of a protocol", () => {
 
 	it("draws a block of an enabled plugin in the preview, with the default view when no renderer draws it", async () => {
 		rooms.options.length = 0;
-		const screen = await renderEditors(
-			{ ...base, canEdit: true },
-			clientSyntaxRegistry(["builtin:calendar"]),
-		);
+		const screen = await renderEditors({ ...base, canEdit: true }, [
+			"builtin:calendar",
+		]);
 		rooms.options
 			.at(-1)!
 			.doc.get("source")

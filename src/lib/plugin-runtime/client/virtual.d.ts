@@ -9,6 +9,13 @@ declare module "virtual:plugins/manifests" {
 	}[];
 }
 
+declare module "virtual:plugins/summaries" {
+	import type { PluginId } from "@tingbok/plugin-sdk";
+	import type { PluginSummary } from "#lib/plugin-runtime/client/runtime.ts";
+	/** What the browser's runtime reads of every bundled plugin's manifest, in build order. */
+	export const summaries: (PluginSummary & { id: PluginId })[];
+}
+
 declare module "virtual:plugins/client" {
 	import type { ClientEntry } from "@tingbok/plugin-sdk";
 	export const clients: Record<string, ClientEntry<unknown>>;
