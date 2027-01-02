@@ -250,9 +250,40 @@ describe("the rooms of an instance", () => {
 		const before = room.bytes;
 		await rooms.resync(room);
 		expect(room.watermark).toBe(4);
-		expect(room.bytes).toBe(before + first.byteLength + second.byteLength);
+		// One update for both: what the peers get is what counts towards the size.
+		expect(peer.frames).toHaveLength(1);
+		expect(room.bytes).toBeGreaterThan(before + first.byteLength);
+		expect(room.bytes).toBeLessThanOrEqual(
+			before + first.byteLength + second.byteLength,
+		);
 		expect(room.doc.get("t").toString()).toContain("one");
-		expect(peer.frames.length).toBe(1);
+	});
+
+	it("counts an update that it reads again only once, also after a deletion", async () => {
+		const writer = new Y.Doc();
+		const log: { id: number; update: Uint8Array }[] = [];
+		writer.on("update", (update: Uint8Array) =>
+			log.push({ id: log.length + 1, update }),
+		);
+		writer.get("t").insert(0, "a long document ".repeat(1000));
+		writer.get("t").delete(0, 2);
+		const { rooms } = setup({
+			readSince: async () => ({ kind: "updates", updates: [...log] }),
+		});
+		const peer = new FakePeer();
+		const room = await rooms.open(PROTOCOL, peer);
+		await rooms.resync(room);
+		const loaded = room.bytes;
+
+		for (let typed = 0; typed < 20; typed++) {
+			writer.get("t").insert(0, "x");
+			await rooms.resync(room);
+		}
+		expect(room.doc.get("t").toString()).toBe(writer.get("t").toString());
+		expect(room.bytes - loaded).toBeLessThan(20 * 50);
+		// Each keystroke alone is sent on, not the document again.
+		expect(peer.frames).toHaveLength(21);
+		expect(peer.frames.at(-1)!.byteLength).toBeLessThan(50);
 	});
 
 	it("sends nothing when the catch-up changes nothing", async () => {
