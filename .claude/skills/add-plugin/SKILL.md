@@ -30,7 +30,7 @@ Files in the folder:
 | `package.json` | The `tingbokPlugin` block: `id`, `manifest`, `server`, `client`, and `binaries` for programs that cannot be bundled (address, SHA-256 and file for each platform; `ctx.binaries.path`). The build reads the id from here, before evaluating any code, and checks it equals the manifest's. A built-in's name is `@tingbok/builtin-<name>`, `private`, `type: module` |
 | `manifest.ts` | `definePlugin({ … })`, see step 2 |
 | `server.ts` | `defineServer({ manifest, actions, setup })` |
-| `client.ts` | `defineClient(({ ui }) => …)` if it has UI, with `.svelte` components |
+| `client.ts` | `defineClient(({ ui }) => …)` if it has UI, with `.svelte` components through `lazy` |
 | `schema.ts` + `drizzle/` | Its tables and migrations (step 4) |
 | `messages/en.json`, `messages/de.json` | Its own messages. A large plugin may split them into topic files: `messages/en/<topic>.json`, `messages/de/<topic>.json` (both layouts may be mixed; the files of a locale are merged) |
 | `docs/en/<name>.md`, `docs/de/<name>.md` | Its guide |
@@ -94,7 +94,7 @@ Declare each point in the manifest's `hookPoints` and fire it: a declared point 
 
 ## 5. Client
 
-`defineClient(({ ui }) => …)`: `ui.route(path, Component, { title })` (pages are served under `/x/<ns>/<name>/…`), `ui.navItem`, `ui.slot`, `ui.dashboardWidget`, `ui.render(lang, Editor, { view })` (a block in the editors' preview and, as `view`, where a protocol is read: rendered on the server, with data from `ctx.views.define(lang, { load })` in the server entry, which runs for the reader), `ui.settingsPanel("user" | "admin", …)`, `ui.settingWidget`. Components use the SDK's `/ui` components and `m.<key>` messages (`components.md`, `a11y.md`: both pointer modes, axe, keyboard).
+Register every component through `lazy` (`const Page = lazy(() => import("./Page.svelte"))`, from `@tingbok/plugin-sdk/client`), and import nothing large in `client.ts`: it is on every page, and `npm run size` fails when a page grows over 150 kB. `defineClient(({ ui }) => …)`: `ui.route(path, Component, { title })` (pages are served under `/x/<ns>/<name>/…`), `ui.navItem`, `ui.slot`, `ui.dashboardWidget`, `ui.render(lang, Editor, { view })` (a block in the editors' preview and, as `view`, where a protocol is read: rendered on the server, with data from `ctx.views.define(lang, { load })` in the server entry, which runs for the reader), `ui.settingsPanel("user" | "admin", …)`, `ui.settingWidget`. Components use the SDK's `/ui` components and `m.<key>` messages (`components.md`, `a11y.md`: both pointer modes, axe, keyboard).
 
 ## 6. Messages and docs
 

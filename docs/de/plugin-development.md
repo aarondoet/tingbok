@@ -865,6 +865,27 @@ Manche Aufgaben brauchen ein Programm, das sich nicht einbündeln lässt, etwa e
 - **Behandle es als Gast.** Gib jedem Lauf ein Zeitlimit, ein Speicherlimit und eine leere Umgebung, lass nur wenige gleichzeitig laufen, und übergib keine Texte auf der Kommandozeile, denn die kann jeder Prozess lesen.
 - **In Tests** holt `fetchBinaries` aus `@tingbok/plugin-sdk/tooling` die Programme von `readPluginPackage(folder)` in einen Cache-Ordner, und `createTestHost({ binaries: { "acme:convert": paths } })` gibt sie dem Plugin.
 
+## Komponenten bei Bedarf laden
+
+Die Client-Einstiege aller aktiven Plugins laufen auf jeder Seite der App. Eine Komponente, die `client.ts` direkt importiert, wird deshalb überall heruntergeladen, auch wo niemand sie sieht. Umgib sie mit `lazy`, dann lädt der Browser sie, wenn eine Seite sie zum ersten Mal zeigt:
+
+```ts
+// client.ts
+import { defineClient } from "@tingbok/plugin-sdk";
+import { lazy } from "@tingbok/plugin-sdk/client";
+
+const PollPage = lazy(() => import("./PollPage.svelte"));
+
+export default defineClient(({ ui }) => {
+	ui.route("/polls/:id", PollPage, { title: m.title });
+});
+```
+
+- **Verwende es für jede Komponente, die du registrierst**: Seiten, Slots, Widgets, Ansichten, Ersetzungen und Einstellungen. Sie nimmt dieselben Props und Bindungen wie die Komponente selbst, und auch der Server gibt sie aus; eine Seite funktioniert also weiterhin ohne JavaScript.
+- **Halte `client.ts` klein.** Was es selbst importiert, liegt auf jeder Seite. Lege Namen und kleine Funktionen, die es mit einer Komponente teilt, in eine eigene Datei, getrennt von Prüfschemas und großen Bibliotheken.
+- **Warte in einem Komponententest** auf den Inhalt (`await expect.element(…)`), statt die Seite gleich nach `render` zu lesen.
+- **`bind:this` erreicht die Komponente** hinter `lazy` nicht.
+
 ## Slots
 
 `ctx.ui.slot(name, component, { order, when })` in `defineClient` fügt eine Komponente deines Plugins an einer Stelle der App ein. Mehrere Plugins können denselben Slot nutzen; `order` sortiert die Einträge, und `when` ist eine Funktion, die deinen ausblendet, solange sie `false` liefert. Slots sind Client-Komponenten: Sie brauchen JavaScript und laden ihre Daten über deine Aktionen. Der Typ `SlotProps` des SDK nennt jeden Slot mit seinen Props, und `SlotComponent<"protocol.sidebar">` ist der Typ einer Komponente dafür.

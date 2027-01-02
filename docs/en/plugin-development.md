@@ -865,6 +865,27 @@ Some work needs a program that cannot be bundled, such as a converter. Name it i
 - **Treat it as a guest.** Give each run a time limit, a memory limit and an empty environment, let only a few run at the same time, and pass no text on the command line, where every process can read it.
 - **In tests**, `fetchBinaries` of `@tingbok/plugin-sdk/tooling` fetches the programs of `readPluginPackage(folder)` into a cache folder, and `createTestHost({ binaries: { "acme:convert": paths } })` hands them to the plugin.
 
+## Loading components on demand
+
+The client entries of all enabled plugins run on every page of the app. A component that `client.ts` imports directly is therefore downloaded everywhere, also where nobody sees it. Wrap it in `lazy`, and the browser loads it when a page first shows it:
+
+```ts
+// client.ts
+import { defineClient } from "@tingbok/plugin-sdk";
+import { lazy } from "@tingbok/plugin-sdk/client";
+
+const PollPage = lazy(() => import("./PollPage.svelte"));
+
+export default defineClient(({ ui }) => {
+	ui.route("/polls/:id", PollPage, { title: m.title });
+});
+```
+
+- **Use it for every component that you register**: pages, slots, widgets, views, overrides and settings. It takes the same props and bindings as the component itself, and the server renders it too, so a page still works without JavaScript.
+- **Keep `client.ts` small.** What it imports itself is on every page. Put names and small functions that it shares with a component into a file of their own, away from validation schemas and large libraries.
+- **In a component test**, wait for the content (`await expect.element(…)`) instead of reading the page right after `render`.
+- **`bind:this` does not reach the component** behind `lazy`.
+
 ## Slots
 
 `ctx.ui.slot(name, component, { order, when })` in `defineClient` adds a component of yours to a place in the app. Several plugins can use the same slot; `order` sorts the entries, and `when` is a function that hides yours while it answers `false`. Slots are client components: they need JavaScript, and they load their data through your actions. The type `SlotProps` of the SDK lists every slot with its props, and `SlotComponent<"protocol.sidebar">` is the type of a component for one.
