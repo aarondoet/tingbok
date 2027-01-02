@@ -23,6 +23,13 @@ import {
 import Panel from "./Panel.svelte";
 import TypeSettings from "./TypeSettings.svelte";
 import { CORRECTIONS, KINDS, MOMENTS, STATES, VERSIONS } from "./types.ts";
+import { loaded } from "../../tests/helpers/plugin-client/lazy.ts";
+
+vi.mock("@tingbok/plugin-sdk/client", async (original) =>
+	(await import("../../tests/helpers/plugin-client/lazy.ts")).recordingLazy(
+		original,
+	),
+);
 
 const ID = "tingbok:archive" as PluginId;
 
@@ -75,11 +82,11 @@ const lacks = (screen: Screen, text: string | RegExp) =>
 const answer = (screen: Screen, name: string) =>
 	screen.getByRole("dialog").getByRole("button", { name, exact: true });
 
-it("adds the administration, the panel of a protocol and the section of a meeting type", () => {
+it("adds the administration, the panel of a protocol and the section of a meeting type", async () => {
 	const added: unknown[][] = [];
 	const add = (...args: unknown[]) => added.push(args);
 	client.setup({ ui: { settingsPanel: add, slot: add } } as never);
-	expect(added).toEqual([
+	expect(await loaded(added)).toEqual([
 		["admin", ArchiveAdmin],
 		["protocol.view.footer", Panel, { order: 30 }],
 		["type.form.section", TypeSettings, { order: 75 }],

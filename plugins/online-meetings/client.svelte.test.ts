@@ -12,6 +12,13 @@ import JoinPage from "./JoinPage.svelte";
 import RoomPanel from "./RoomPanel.svelte";
 import RoomStatus from "./RoomStatus.svelte";
 import TypeSettings from "./TypeSettings.svelte";
+import { loaded } from "../../tests/helpers/plugin-client/lazy.ts";
+
+vi.mock("@tingbok/plugin-sdk/client", async (original) =>
+	(await import("../../tests/helpers/plugin-client/lazy.ts")).recordingLazy(
+		original,
+	),
+);
 
 const ID = "tingbok:online-meetings" as PluginId;
 
@@ -65,14 +72,14 @@ async function show(
 	return { screen, asked };
 }
 
-it("adds the join page, the panel of a protocol and the section of a meeting type", () => {
+it("adds the join page, the panel of a protocol and the section of a meeting type", async () => {
 	const added: unknown[][] = [];
 	const ui = {
 		route: (...args: unknown[]) => added.push(args),
 		slot: (...args: unknown[]) => added.push(args),
 	};
 	client.setup({ ui } as never);
-	expect(added).toEqual([
+	expect(await loaded(added)).toEqual([
 		["/join", JoinPage, { title: expect.anything() }],
 		["protocol.sidebar", RoomPanel, { order: 15 }],
 		["type.form.section", TypeSettings, { order: 50 }],

@@ -22,6 +22,13 @@ import Panel from "./Panel.svelte";
 import { protocolPage, publishedPath, ROOT_PATH, signedPath } from "./paths.ts";
 import TypeSettings from "./TypeSettings.svelte";
 import { NAME_MAX, ROLES_MAX } from "./types.ts";
+import { loaded } from "../../tests/helpers/plugin-client/lazy.ts";
+
+vi.mock("@tingbok/plugin-sdk/client", async (original) =>
+	(await import("../../tests/helpers/plugin-client/lazy.ts")).recordingLazy(
+		original,
+	),
+);
 
 const ID = "tingbok:signatures" as PluginId;
 
@@ -114,14 +121,14 @@ const OWN = {
 	confirmedUntil: "2027-03-28T18:05",
 };
 
-it("adds its pages, the panel, the downloads and the roles of a meeting type", () => {
+it("adds its pages, the panel, the downloads and the roles of a meeting type", async () => {
 	const added: unknown[][] = [];
 	const add = (...args: unknown[]) => added.push(args);
 	client.setup({
 		ui: { route: add, navItem: add, slot: add },
 		availability: (name: string) => name,
 	} as never);
-	expect(added).toEqual([
+	expect(await loaded(added)).toEqual([
 		["/", ListPage, { title: expect.any(Function) }],
 		["/protocol", DetailsPage, { title: expect.any(Function), public: true }],
 		[

@@ -12,6 +12,13 @@ import client from "./client.ts";
 import ImportPage from "./ImportPage.svelte";
 import { problemText, skippedText } from "./labels.ts";
 import Preview from "./Preview.svelte";
+import { loaded } from "../../tests/helpers/plugin-client/lazy.ts";
+
+vi.mock("@tingbok/plugin-sdk/client", async (original) =>
+	(await import("../../tests/helpers/plugin-client/lazy.ts")).recordingLazy(
+		original,
+	),
+);
 
 const ID = "tingbok:import" as PluginId;
 
@@ -127,12 +134,12 @@ const start = (screen: Screen, count: number) =>
 		})
 		.click();
 
-it("adds its page, and a link for those who may use it", () => {
+it("adds its page, and a link for those who may use it", async () => {
 	const ui = { route: vi.fn(), navItem: vi.fn() };
 	client.setup({ ui, availability: (name: string) => name } as never);
-	expect(ui.route).toHaveBeenCalledWith("/", ImportPage, {
-		title: expect.any(Function),
-	});
+	expect(await loaded(ui.route.mock.calls)).toEqual([
+		["/", ImportPage, { title: expect.any(Function) }],
+	]);
 	expect(ui.navItem).toHaveBeenCalledWith(
 		expect.objectContaining({ href: "/x/tingbok/import", when: "use" }),
 	);

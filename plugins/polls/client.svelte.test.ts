@@ -28,6 +28,13 @@ import ListPage from "./ListPage.svelte";
 import NewPage from "./NewPage.svelte";
 import PollPage from "./PollPage.svelte";
 import { OPTIONS_MAX } from "./types.ts";
+import { loaded } from "../../tests/helpers/plugin-client/lazy.ts";
+
+vi.mock("@tingbok/plugin-sdk/client", async (original) =>
+	(await import("../../tests/helpers/plugin-client/lazy.ts")).recordingLazy(
+		original,
+	),
+);
 
 const ID = "tingbok:polls" as PluginId;
 
@@ -186,14 +193,14 @@ const page = (
 		plugins,
 	);
 
-it("adds its pages and its place in the navigation", () => {
+it("adds its pages and its place in the navigation", async () => {
 	const added: unknown[][] = [];
 	const add = (...args: unknown[]) => added.push(args);
 	client.setup({
 		ui: { route: add, navItem: add },
 		availability: (name: string) => name,
 	} as never);
-	expect(added).toEqual([
+	expect(await loaded(added)).toEqual([
 		["/", ListPage, { title: expect.any(Function) }],
 		["/new", NewPage, { title: expect.any(Function) }],
 		["/poll", PollPage, { title: expect.any(Function) }],

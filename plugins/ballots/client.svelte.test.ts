@@ -25,6 +25,13 @@ import VoteBox from "./VoteBox.svelte";
 import VoteOnMotion from "./VoteOnMotion.svelte";
 import VotesPage from "./VotesPage.svelte";
 import VotesPanel from "./VotesPanel.svelte";
+import { loaded } from "../../tests/helpers/plugin-client/lazy.ts";
+
+vi.mock("@tingbok/plugin-sdk/client", async (original) =>
+	(await import("../../tests/helpers/plugin-client/lazy.ts")).recordingLazy(
+		original,
+	),
+);
 
 const ID = "tingbok:ballots" as PluginId;
 
@@ -182,12 +189,15 @@ async function page(
 	return { ...shown, now };
 }
 
-it("adds the page, the panel of a protocol and the link under a motion", () => {
+it("adds the page, the panel of a protocol and the link under a motion", async () => {
 	const added: unknown[][] = [];
 	const add = (...args: unknown[]) => added.push(args);
 	const shared = client.setup({ ui: { route: add, slot: add } } as never);
-	expect(shared).toEqual({ VoteBox, forgetPapers: expect.any(Function) });
-	expect(added).toEqual([
+	expect(await loaded(shared)).toEqual({
+		VoteBox,
+		forgetPapers: expect.any(Function),
+	});
+	expect(await loaded(added)).toEqual([
 		["/votes", VotesPage, { title: expect.anything() }],
 		["protocol.sidebar", VotesPanel, { order: 12 }],
 		["block.actions:motion", VoteOnMotion],

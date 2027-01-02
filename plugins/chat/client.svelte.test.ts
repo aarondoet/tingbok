@@ -12,6 +12,13 @@ import ChatAdmin from "./ChatAdmin.svelte";
 import client from "./client.ts";
 import { errorText } from "./labels.ts";
 import TypeSettings from "./TypeSettings.svelte";
+import { loaded } from "../../tests/helpers/plugin-client/lazy.ts";
+
+vi.mock("@tingbok/plugin-sdk/client", async (original) =>
+	(await import("../../tests/helpers/plugin-client/lazy.ts")).recordingLazy(
+		original,
+	),
+);
 
 const ID = "tingbok:chat" as PluginId;
 
@@ -46,13 +53,13 @@ async function show(
 	return { screen, asked };
 }
 
-it("adds the administration, the section of a meeting type and the control of a rule", () => {
+it("adds the administration, the section of a meeting type and the control of a rule", async () => {
 	const added: unknown[][] = [];
 	const add = (...args: unknown[]) => added.push(args);
 	client.setup({
 		ui: { settingsPanel: add, slot: add, settingWidget: add },
 	} as never);
-	expect(added).toEqual([
+	expect(await loaded(added)).toEqual([
 		["admin", ChatAdmin],
 		["type.form.section", TypeSettings, { order: 65 }],
 		["tingbok:chat/channel", ChannelWidget],
