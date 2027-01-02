@@ -13,7 +13,7 @@
  */
 import type { Root } from "mdast";
 import type { Access } from "./internal.ts";
-import { isSuppressionNode, type Loose } from "./suppression.ts";
+import { isSuppressionNode, type Loose } from "./suppression-comment.ts";
 
 /** The raster image types an image may embed. SVG is not embeddable in v1. */
 export const EMBEDDABLE_IMAGE_TYPES: readonly string[] = [
