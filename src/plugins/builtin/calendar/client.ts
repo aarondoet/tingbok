@@ -1,19 +1,25 @@
 import { defineClient } from "@tingbok/plugin-sdk";
-import AdminCalendars from "./AdminCalendars.svelte";
-import BlockEvents from "./BlockEvents.svelte";
-import BlockEventsView from "./BlockEventsView.svelte";
-import CalendarBadge from "./CalendarBadge.svelte";
-import CalendarPicker from "./CalendarPicker.svelte";
-import CalendarTypeSettings from "./CalendarTypeSettings.svelte";
-import EventForm from "./EventForm.svelte";
-import EventList from "./EventList.svelte";
-import EventRow from "./EventRow.svelte";
-import EventsPage from "./EventsPage.svelte";
+import { lazy } from "@tingbok/plugin-sdk/client";
 import { m } from "./i18n.gen.js";
-import ReplyPage from "./ReplyPage.svelte";
-import SharedCalendarWidget from "./SharedCalendarWidget.svelte";
-import UpcomingWidget from "./UpcomingWidget.svelte";
-import UserCalendars from "./UserCalendars.svelte";
+
+const AdminCalendars = lazy(() => import("./AdminCalendars.svelte"));
+const BlockEvents = lazy(() => import("./BlockEvents.svelte"));
+const BlockEventsView = lazy(() => import("./BlockEventsView.svelte"));
+const CalendarBadge = lazy(() => import("./CalendarBadge.svelte"));
+const CalendarPicker = lazy(() => import("./CalendarPicker.svelte"));
+const CalendarTypeSettings = lazy(
+	() => import("./CalendarTypeSettings.svelte"),
+);
+const EventForm = lazy(() => import("./EventForm.svelte"));
+const EventList = lazy(() => import("./EventList.svelte"));
+const EventRow = lazy(() => import("./EventRow.svelte"));
+const EventsPage = lazy(() => import("./EventsPage.svelte"));
+const ReplyPage = lazy(() => import("./ReplyPage.svelte"));
+const SharedCalendarWidget = lazy(
+	() => import("./SharedCalendarWidget.svelte"),
+);
+const UpcomingWidget = lazy(() => import("./UpcomingWidget.svelte"));
+const UserCalendars = lazy(() => import("./UserCalendars.svelte"));
 
 // The components other plugins mount (`CalendarPicker`, `EventForm`, `EventList` and its `EventRow`,
 // `CalendarBadge`), and the two settings panels: the user's own calendars, and the instance's (admin).

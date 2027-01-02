@@ -19,7 +19,8 @@ import {
 	findTrailingBlock,
 	mentionsInternal,
 } from "./attributes.ts";
-import { commentRunStart, type Loose } from "./suppression.ts";
+import { commentRunStart } from "./suppression.ts";
+import type { Loose } from "./suppression-comment.ts";
 
 /** A phrasing parent whose last text node may end in a block: a list item's paragraph or a heading. */
 export type Line = Paragraph | Heading;

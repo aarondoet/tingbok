@@ -34,3 +34,4 @@ export {
 export { default as PluginScope } from "./PluginScope.svelte";
 export { default as Replaceable } from "./Replaceable.svelte";
 export { default as Slot } from "./Slot.svelte";
+export { lazy } from "./lazy.ts";

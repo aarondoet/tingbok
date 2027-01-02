@@ -16,11 +16,10 @@
 	} from "@tingbok/plugin-sdk/ui";
 	import { m } from "#lib/i18n/generated/messages.js";
 	import OutlineView from "#lib/protocols/OutlineView.svelte";
-	import ProtocolEditors from "#lib/protocols/ProtocolEditors.svelte";
 	import AgendaLockBanner from "#lib/protocols/AgendaLockBanner.svelte";
 	import ProtocolHeader from "#lib/protocols/ProtocolHeader.svelte";
 	import { statusLabel } from "#lib/protocols/status.ts";
-	import { Replaceable, Slot } from "@tingbok/plugin-sdk/client";
+	import { lazy, Replaceable, Slot } from "@tingbok/plugin-sdk/client";
 	import ProtocolSidebar from "#lib/protocols/ProtocolSidebar.svelte";
 	import ProtocolToolbar from "#lib/protocols/ProtocolToolbar.svelte";
 	import { page } from "$app/state";
@@ -41,6 +40,9 @@
 	} from "#lib/remote/protocols.schema.ts";
 	import type { PageProps } from "./$types";
 
+	const ProtocolEditors = lazy(
+		() => import("#lib/protocols/ProtocolEditors.svelte"),
+	);
 	let { data }: PageProps = $props();
 
 	// Images in the text load through the protocol's attachment route.

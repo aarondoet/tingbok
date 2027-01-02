@@ -28,6 +28,13 @@ import ListPage from "./ListPage.svelte";
 import RecordBlock from "./RecordBlock.svelte";
 import ResolutionPage from "./ResolutionPage.svelte";
 import VotePage from "./VotePage.svelte";
+import { loaded } from "../../tests/helpers/plugin-client/lazy.ts";
+
+vi.mock("@tingbok/plugin-sdk/client", async (original) =>
+	(await import("../../tests/helpers/plugin-client/lazy.ts")).recordingLazy(
+		original,
+	),
+);
 
 const ID = "tingbok:circulation" as PluginId;
 
@@ -111,14 +118,14 @@ function linksFollowed() {
 	};
 }
 
-it("adds its pages, the kinds of a meeting type and the record in the minutes", () => {
+it("adds its pages, the kinds of a meeting type and the record in the minutes", async () => {
 	const added: unknown[][] = [];
 	const add = (...args: unknown[]) => added.push(args);
 	client.setup({
 		ui: { route: add, navItem: add, slot: add, render: add },
 		availability: (name: string) => name,
 	} as never);
-	expect(added).toEqual([
+	expect(await loaded(added)).toEqual([
 		["/", ListPage, { title: expect.any(Function) }],
 		["/resolution", ResolutionPage, { title: expect.any(Function) }],
 		["/edit", DraftPage, { title: expect.any(Function) }],

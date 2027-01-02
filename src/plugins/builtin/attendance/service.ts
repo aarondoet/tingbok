@@ -14,12 +14,8 @@ import {
 	type Represented,
 	wasPresent,
 } from "./model.ts";
-import {
-	attendance,
-	attendanceQuorum,
-	attendeeEntry,
-	PERSON_ID,
-} from "./schema.ts";
+import { attendeeEntry, PERSON_ID } from "./entry.ts";
+import { attendance, attendanceQuorum } from "./schema.ts";
 import type { AttendanceExports } from "./types.ts";
 
 /** The people plugin's exports this service uses, typed through the SDK. */

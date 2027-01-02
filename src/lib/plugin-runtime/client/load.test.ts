@@ -1,9 +1,9 @@
 import { expect, it, vi } from "vitest";
 
-vi.mock("virtual:plugins/manifests", () => ({
-	manifests: [
-		{ id: "builtin:one", manifest: { id: "builtin:one", version: "1.2.0" } },
-		{ id: "builtin:bare", manifest: { id: "builtin:bare", version: "0.1.0" } },
+vi.mock("virtual:plugins/summaries", () => ({
+	summaries: [
+		{ id: "builtin:one", version: "1.2.0" },
+		{ id: "builtin:bare", version: "0.1.0" },
 	],
 }));
 vi.mock("virtual:plugins/client", async () => {

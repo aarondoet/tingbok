@@ -4,7 +4,6 @@
 -->
 <script lang="ts">
 	import { A, Badge, Heading, Icon } from "@tingbok/plugin-sdk/ui";
-	import { textOf } from "./text.ts";
 	import type { SearchResult } from "./types.ts";
 
 	const { result }: { result: SearchResult } = $props();
@@ -12,12 +11,12 @@
 
 <p class="flex flex-wrap items-center gap-2 text-sm">
 	<Icon name={result.kindIcon} />
-	<span>{textOf(result.kindLabel)}</span>
+	<span>{result.kindLabel}</span>
 	{#if result.date}<time datetime={result.date}>{result.date}</time>{/if}
 	{#each result.badges as badge (badge.label)}
 		<Badge>
 			<Icon name={badge.icon} class="size-3" />
-			<span>{textOf(badge.label)}</span>
+			<span>{badge.label}</span>
 		</Badge>
 	{/each}
 </p>

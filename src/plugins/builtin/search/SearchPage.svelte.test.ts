@@ -11,18 +11,6 @@ import type { ResultsDto } from "./actions.ts";
 import SearchPage from "./SearchPage.svelte";
 import type { SearchPageData } from "./page.ts";
 
-vi.mock("@tingbok/plugin-sdk/i18n", async (importOriginal) => {
-	const original =
-		await importOriginal<typeof import("@tingbok/plugin-sdk/i18n")>();
-	return {
-		...original,
-		messageByKey: (key: string) =>
-			key === "builtin:search/known"
-				? () => "Known kind"
-				: original.messageByKey(key),
-	};
-});
-
 vi.mock("./i18n.gen.js", async () => {
 	const { englishSamples } =
 		await import("../../../../tests/helpers/plugin-client/mount.ts");
@@ -179,45 +167,6 @@ describe("the search page", () => {
 		expect(screen.getByRole("link", { name: "Previous page" }).all()).toEqual(
 			[],
 		);
-	});
-
-	it("reads a result kind whose label is a message as that message", async () => {
-		const { screen } = await mount({
-			params: { q: "rat" },
-			output: results({
-				rows: [
-					{
-						id: 3,
-						sourceKey: "builtin:search/known:3",
-						facets: {},
-						kind: "builtin:search/known",
-						kindLabel: "builtin:search/known",
-						kindIcon: "",
-						access: "public",
-						title: "Known row",
-						badges: [],
-						snippet: [],
-					},
-				],
-				total: 1,
-				page: 1,
-				pages: 1,
-				kinds: [
-					{
-						id: "builtin:search/known",
-						label: "builtin:search/known",
-						icon: "",
-						facets: [],
-					},
-				],
-			}),
-		});
-		await settle();
-		await expect.element(screen.getByText("Known kind").last()).toBeVisible();
-		// The filter names the kind the same way.
-		await expect
-			.element(screen.getByRole("checkbox", { name: "Known kind (0)" }))
-			.toBeVisible();
 	});
 
 	it("has no accessibility violations in light and dark themes", async () => {

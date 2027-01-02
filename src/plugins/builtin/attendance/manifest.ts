@@ -13,7 +13,7 @@ import {
 	sameNameGuest,
 	SAME_NAME_GUEST_RULE,
 } from "./lint.ts";
-import { attendeeEntry } from "./schema.ts";
+import { attendeeEntry } from "./entry.ts";
 import { typeSettings } from "./settings.ts";
 
 export default definePlugin({

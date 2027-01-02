@@ -21,17 +21,19 @@ import { applyStructuredEdit, markRewritten } from "#lib/syntax/edit.ts";
 import { headingScopeEnd, type Marked } from "#lib/syntax/internal.ts";
 import type { SyntaxRegistry } from "#lib/syntax/registry.ts";
 import {
-	type Loose,
 	readInstanceComment,
 	readKey,
 	readScopeAttributes,
 	readYamlComment,
-	isSuppressionNode,
 	REASON_KEY,
 	REASON_LIMIT,
 	SUPPRESSION_KEY,
 	type SuppressionItem,
 } from "#lib/syntax/suppression.ts";
+import {
+	type Loose,
+	isSuppressionNode,
+} from "#lib/syntax/suppression-comment.ts";
 
 /** What an action needs to know about a diagnostic. */
 export interface IgnoreTarget {

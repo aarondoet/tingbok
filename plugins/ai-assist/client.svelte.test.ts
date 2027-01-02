@@ -25,6 +25,13 @@ import Panel from "./Panel.svelte";
 import Recordings from "./Recordings.svelte";
 import ServicesAdmin from "./ServicesAdmin.svelte";
 import TypeSettings from "./TypeSettings.svelte";
+import { loaded } from "../../tests/helpers/plugin-client/lazy.ts";
+
+vi.mock("@tingbok/plugin-sdk/client", async (original) =>
+	(await import("../../tests/helpers/plugin-client/lazy.ts")).recordingLazy(
+		original,
+	),
+);
 
 const ID = "tingbok:ai-assist" as PluginId;
 
@@ -89,13 +96,13 @@ const lacks = (screen: Screen, text: string | RegExp) =>
 const answer = (screen: Screen, name: string) =>
 	screen.getByRole("dialog").getByRole("button", { name, exact: true });
 
-it("adds everything it shows", () => {
+it("adds everything it shows", async () => {
 	const added: unknown[][] = [];
 	const add = (...args: unknown[]) => added.push(args);
 	client.setup({
 		ui: { render: add, slot: add, settingsPanel: add, settingWidget: add },
 	} as never);
-	expect(added).toEqual([
+	expect(await loaded(added)).toEqual([
 		["ai-text", AiText, { view: AiText }],
 		["block.actions:ai-text", CheckButton],
 		["admin", ServicesAdmin],

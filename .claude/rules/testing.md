@@ -11,6 +11,7 @@
   | component | `*.svelte.test.ts` | Chromium (Vitest browser mode) |
   | integration | `*.integration.test.ts`, `tests/integration/` | Node + PostgreSQL 19 |
   | multi-instance | `tests/multi-instance/` | several app instances on one database |
+  | load | `tests/load/` | several app instances under load, with the time budgets: `npm run test:load`, nightly in CI (not coverage, not `verify`) |
   | idp | `tests/idp/` | Node + a real identity provider (Keycloak) in a container: `npm run test:idp-keycloak`, nightly in CI (not coverage, not `verify`) |
   | e2e | `tests/e2e/` | Playwright: Chromium; `@smoke` also in Firefox and WebKit; `@no-js` also without JavaScript |
   | visual | `tests/e2e/visual.test.ts` | Playwright project `visual`: screenshots of the gallery in CI's Playwright image (`npm run test:visual`; not coverage) |

@@ -24,11 +24,8 @@ import {
 } from "./diagnostics.ts";
 import { type Marked, headingScopeEnd } from "./internal.ts";
 import { type CoreRule, coreRule } from "./rules.ts";
-import {
-	type Loose,
-	readSuppressions,
-	type SuppressionRecord,
-} from "./suppression.ts";
+import { readSuppressions, type SuppressionRecord } from "./suppression.ts";
+import { type Loose } from "./suppression-comment.ts";
 
 /** A rule that a suppression may name: its ID, its aliases, its level and whether it takes instances. */
 export interface RuleDeclaration {

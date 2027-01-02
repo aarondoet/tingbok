@@ -1,11 +1,13 @@
 import { defineClient } from "@tingbok/plugin-sdk";
-import DetailsPage from "./DetailsPage.svelte";
-import Downloads from "./Downloads.svelte";
+import { lazy } from "@tingbok/plugin-sdk/client";
 import { m } from "./i18n.gen.js";
-import ListPage from "./ListPage.svelte";
-import Panel from "./Panel.svelte";
 import { LIST_PAGE } from "./paths.ts";
-import TypeSettings from "./TypeSettings.svelte";
+
+const DetailsPage = lazy(() => import("./DetailsPage.svelte"));
+const Downloads = lazy(() => import("./Downloads.svelte"));
+const ListPage = lazy(() => import("./ListPage.svelte"));
+const Panel = lazy(() => import("./Panel.svelte"));
+const TypeSettings = lazy(() => import("./TypeSettings.svelte"));
 
 export default defineClient(({ ui, availability }) => {
 	ui.route("/", ListPage, { title: m.heading });

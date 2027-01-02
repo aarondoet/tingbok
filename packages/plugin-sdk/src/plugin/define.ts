@@ -4,7 +4,6 @@
  */
 import type {
 	ActionDeclarations,
-	ClientContext,
 	PluginEnvOf,
 	PluginEnvSchemas,
 	PluginEnvValues,
@@ -35,7 +34,7 @@ export interface PluginEnvDeclaration<
 }
 
 /** What `setup` may return: the plugin's public API, or nothing. */
-type Setup<Ctx, Exports> = (
+export type Setup<Ctx, Exports> = (
 	ctx: Ctx,
 ) =>
 	| Exports
@@ -127,17 +126,4 @@ export function defineServer(
 		}
 	}
 	return { kind: "server", actions, pages, setup };
-}
-
-/** A plugin's client entry: `setup` registers UI and may return exports (functions, components). */
-export interface ClientEntry<E> {
-	readonly kind: "client";
-	readonly setup: Setup<ClientContext, E>;
-}
-
-// No constraint on `E`, as for `defineServer`.
-export function defineClient<E = undefined>(
-	setup: Setup<ClientContext, E>,
-): ClientEntry<E> {
-	return { kind: "client", setup };
 }

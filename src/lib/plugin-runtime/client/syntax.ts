@@ -3,6 +3,8 @@
  * it, so it has the registrations the server has: the enabled plugins (the root layout reports their ids),
  * built from the bundled manifests. The page reloads when enablement changes (the epoch), so the registry
  * built here matches the instance it was loaded from.
+ *
+ * It brings the manifests with their schemas and the parser, so only the code of the editors may import it.
  */
 import { getContext } from "svelte";
 import { manifests } from "virtual:plugins/manifests";
@@ -12,10 +14,8 @@ import {
 } from "#lib/syntax/registry.ts";
 import type { PluginClaim } from "#lib/syntax/frontmatter.ts";
 import { frontMatterClaimsOf } from "../front-matter-claims.ts";
+import { PLUGINS_CONTEXT } from "./active.ts";
 import { registrationsOf } from "../registrations.ts";
-
-/** The context key the root layout provides the registry under. */
-export const SYNTAX_CONTEXT = Symbol("tingbok.syntax-registry");
 
 let cached: { key: string; registry: SyntaxRegistry } | undefined;
 
@@ -28,27 +28,29 @@ export function clientSyntaxRegistry(ids: readonly string[]): SyntaxRegistry {
 	return registry;
 }
 
-/**
- * The registry the root layout provides, for the component that parses. There is no fallback: a page
- * outside the layout must not parse with a guessed registry.
- */
-export function syntaxRegistry(): SyntaxRegistry {
-	const registry = getContext<SyntaxRegistry | undefined>(SYNTAX_CONTEXT);
-	if (registry === undefined) {
-		throw new Error("The syntax registry is not provided by the root layout");
-	}
-	return registry;
-}
-
-/** The context key the root layout provides the front-matter claims under. */
-export const CLAIMS_CONTEXT = Symbol("tingbok.front-matter-claims");
-
 /** The front-matter claims of the enabled plugins `ids`, from the bundled manifests. */
 export function clientFrontMatterClaims(ids: readonly string[]): PluginClaim[] {
 	return frontMatterClaimsOf(ids, manifests);
 }
 
-/** The claims the root layout provides: the keys the enabled plugins own, which the lint must not call unused. */
+/**
+ * The enabled plugins, as the root layout provides them. There is no fallback: a page outside the layout
+ * must not parse with a guessed registry.
+ */
+function activePlugins(): readonly string[] {
+	const ids = getContext<readonly string[] | undefined>(PLUGINS_CONTEXT);
+	if (ids === undefined) {
+		throw new Error("The root layout does not provide the enabled plugins");
+	}
+	return ids;
+}
+
+/** The registry of the page's enabled plugins, for the component that parses. */
+export function syntaxRegistry(): SyntaxRegistry {
+	return clientSyntaxRegistry(activePlugins());
+}
+
+/** The claims of the page's enabled plugins: the keys they own, which the lint must not call unused. */
 export function frontMatterClaims(): readonly PluginClaim[] {
-	return getContext<readonly PluginClaim[] | undefined>(CLAIMS_CONTEXT) ?? [];
+	return clientFrontMatterClaims(activePlugins());
 }

@@ -13,8 +13,6 @@ import {
 	type SuppressionRead,
 	type SuppressionRecord,
 	commentRunStart,
-	isSuppressionHtml,
-	isSuppressionNode,
 	lastContent,
 	readInstanceComment,
 	readKey,
@@ -24,6 +22,7 @@ import {
 	spaceSuppressionComments,
 	withoutSuppressionKey,
 } from "./suppression.ts";
+import { isSuppressionHtml, isSuppressionNode } from "./suppression-comment.ts";
 
 /** Block types for the tests: a Markdown body, and a raw body that no syntax reads. */
 const flowchart = {

@@ -1,7 +1,9 @@
 import { defineClient } from "@tingbok/plugin-sdk";
-import ArchiveAdmin from "./ArchiveAdmin.svelte";
-import Panel from "./Panel.svelte";
-import TypeSettings from "./TypeSettings.svelte";
+import { lazy } from "@tingbok/plugin-sdk/client";
+
+const ArchiveAdmin = lazy(() => import("./ArchiveAdmin.svelte"));
+const Panel = lazy(() => import("./Panel.svelte"));
+const TypeSettings = lazy(() => import("./TypeSettings.svelte"));
 
 export default defineClient(({ ui }) => {
 	ui.settingsPanel("admin", ArchiveAdmin);

@@ -42,11 +42,17 @@ import {
 	sameShape,
 } from "./routes.ts";
 
+/** What the runtime reads of a plugin's manifest. */
+export type PluginSummary = Pick<PluginManifest, "version" | "dependencies"> & {
+	slots?: readonly { name: string }[];
+	components?: readonly { name: string }[];
+};
+
 /** An enabled plugin as the runtime needs it: in dependency order, with its client entry if it has one. */
 export interface LoadedClientPlugin {
 	id: PluginId;
 	version: string;
-	manifest: PluginManifest;
+	manifest: PluginSummary;
 	entry?: ClientEntry<unknown>;
 }
 
@@ -180,7 +186,7 @@ function ownedName(
 }
 
 export class ClientRuntime implements ClientAccess {
-	readonly #manifests = new Map<PluginId, PluginManifest>();
+	readonly #manifests = new Map<PluginId, PluginSummary>();
 	readonly #reports: RuntimeReports;
 	readonly #reported = new Set<string>();
 	readonly #versions = new Map<PluginId, string>();

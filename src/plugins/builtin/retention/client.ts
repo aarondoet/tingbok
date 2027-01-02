@@ -1,6 +1,8 @@
 import { defineClient } from "@tingbok/plugin-sdk";
+import { lazy } from "@tingbok/plugin-sdk/client";
 import { m } from "./i18n.gen.js";
-import RetentionPage from "./RetentionPage.svelte";
+
+const RetentionPage = lazy(() => import("./RetentionPage.svelte"));
 
 // The page is served under /x/builtin/retention; its link shows only to those who may use it.
 export default defineClient(({ ui, availability }) => {

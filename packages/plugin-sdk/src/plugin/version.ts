@@ -3,7 +3,12 @@
  * satisfies a range only if a comparator of the range names the same `major.minor.patch` with a
  * pre-release tag.
  */
-import semver from "semver";
+// The functions one by one: the package's index would bring all of them into every page.
+import compare from "semver/functions/compare.js";
+import inc from "semver/functions/inc.js";
+import satisfies from "semver/functions/satisfies.js";
+import valid from "semver/functions/valid.js";
+import validRange from "semver/ranges/valid.js";
 
 /** The grammar of semver.org: strict, so no leading `v`, no `1.4` and no leading zeros. */
 const SEMVER_2_0 =
@@ -14,13 +19,13 @@ export function isValidVersion(version: unknown): version is string {
 	return (
 		typeof version === "string" &&
 		SEMVER_2_0.test(version) &&
-		semver.valid(version) !== null
+		valid(version) !== null
 	);
 }
 
 /** Whether `range` is a valid npm-style range (`^`, `~`, comparators, hyphen ranges, `||`, `*`). */
 export function isValidRange(range: unknown): range is string {
-	return typeof range === "string" && semver.validRange(range) !== null;
+	return typeof range === "string" && validRange(range) !== null;
 }
 
 /**
@@ -29,13 +34,13 @@ export function isValidRange(range: unknown): range is string {
  */
 export function satisfiesRange(version: string, range: string): boolean {
 	return isValidVersion(version) && isValidRange(range)
-		? semver.satisfies(version, range)
+		? satisfies(version, range)
 		: false;
 }
 
 /** Orders two valid versions (`-1`, `0`, `1`), for sorting and for picking the newest. */
 export function compareVersions(a: string, b: string): -1 | 0 | 1 {
-	return semver.compare(a, b);
+	return compare(a, b);
 }
 
 /** The version `bump` levels up: used by the public-API check to say which bump is needed. */
@@ -43,7 +48,7 @@ export function bumpVersion(
 	version: string,
 	bump: "major" | "minor" | "patch",
 ): string {
-	const next = semver.inc(version, bump);
+	const next = inc(version, bump);
 	if (next === null) {
 		throw new TypeError(`"${version}" is not a valid version`);
 	}

@@ -26,7 +26,7 @@ import {
 	peopleOf,
 	type Vote,
 } from "./rights.ts";
-import { CLOCK_TIME, PERSON_ID } from "./schema.ts";
+import { CLOCK_TIME, PERSON_ID } from "./entry.ts";
 import {
 	entriesOf,
 	exportsOf,

@@ -5,9 +5,7 @@
 import { Temporal } from "@tingbok/plugin-sdk/time";
 import * as v from "valibot";
 
-/** The block types' names as a fence writes them. */
-export const TODO_LANG = "todo";
-export const TODOS_LANG = "todos";
+export { TODO_LANG, TODOS_LANG } from "./lang.ts";
 
 /** A todo's identity as the compile assigns it: `T-<n>`. */
 export const TODO_ID = /^T-\d+$/;

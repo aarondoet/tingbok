@@ -18,9 +18,9 @@ import { auditRequestOf, type AuditActor } from "#lib/server/audit/log.ts";
 import { transaction } from "#lib/server/db/index.ts";
 import { raise } from "#lib/server/errors.ts";
 import { remoteForm } from "#lib/server/remote-functions.ts";
+import { MeetingTypeRef } from "./meeting-type-ref.schema.ts";
 import {
 	CreateMeetingType,
-	MeetingTypeRef,
 	SaveAccessLists,
 	SaveMeetingTypeSettings,
 	SaveRules,

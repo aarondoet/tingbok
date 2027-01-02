@@ -1,13 +1,10 @@
 import { Temporal } from "#lib/time/temporal.ts";
 import { defineClient, type PluginManifest } from "@tingbok/plugin-sdk";
 import { describe, expect, it, vi } from "vitest";
-import { render } from "vitest-browser-svelte";
+import { renderSettled as render } from "../../../../../tests/helpers/render-settled.ts";
 import { expectNoAxeViolationsInBothThemes } from "../../../../../tests/helpers/axe.ts";
 import { useLocale } from "../../../../../tests/helpers/i18n.ts";
-import {
-	clientSyntaxRegistry,
-	SYNTAX_CONTEXT,
-} from "#lib/plugin-runtime/client/syntax.ts";
+import { PLUGINS_CONTEXT } from "#lib/plugin-runtime/client/active.ts";
 import Provide from "../../../../../tests/helpers/plugin-client/Provide.svelte";
 import Text from "../../../../../tests/helpers/plugin-client/Text.svelte";
 import PropsProbe from "../../../../../tests/helpers/plugin-client/PropsProbe.svelte";
@@ -140,10 +137,10 @@ const outline = [
 	},
 ];
 
-/** The registry the root layout provides: core alone, as no plugin is enabled in these tests. */
-const syntax = new Map([[SYNTAX_CONTEXT, clientSyntaxRegistry([])]]);
+/** What the root layout provides: no plugin is enabled in these tests. */
+const syntax = new Map([[PLUGINS_CONTEXT, [] as string[]]]);
 
-/** Renders with that registry: the options are the component's props, or `{ props }` of a wrapper. */
+/** Renders with that: the options are the component's props, or `{ props }` of a wrapper. */
 const renderWith = (target: unknown, options: Record<string, unknown>) =>
 	render(target as never, {
 		props: ("props" in options ? options.props : options) as never,

@@ -1,13 +1,15 @@
 import { defineClient } from "@tingbok/plugin-sdk";
-import DraftPage from "./DraftPage.svelte";
+import { lazy } from "@tingbok/plugin-sdk/client";
 import { m } from "./i18n.gen.js";
-import KindsSection from "./KindsSection.svelte";
-import ListPage from "./ListPage.svelte";
 import { LIST_PAGE } from "./paths.ts";
-import RecordBlock from "./RecordBlock.svelte";
-import ResolutionPage from "./ResolutionPage.svelte";
 import { BLOCK_LANG } from "./types.ts";
-import VotePage from "./VotePage.svelte";
+
+const DraftPage = lazy(() => import("./DraftPage.svelte"));
+const KindsSection = lazy(() => import("./KindsSection.svelte"));
+const ListPage = lazy(() => import("./ListPage.svelte"));
+const RecordBlock = lazy(() => import("./RecordBlock.svelte"));
+const ResolutionPage = lazy(() => import("./ResolutionPage.svelte"));
+const VotePage = lazy(() => import("./VotePage.svelte"));
 
 export default defineClient(({ ui, availability }) => {
 	ui.route("/", ListPage, { title: m.heading });

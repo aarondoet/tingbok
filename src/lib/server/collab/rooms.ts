@@ -49,9 +49,6 @@ export type RoomsDeps = {
 	log: Pick<Logger, "warn" | "error">;
 };
 
-/** The byte length of an update that changes nothing (Yjs writes two empty varuints). */
-const EMPTY_UPDATE_BYTES = 2;
-
 export type Rooms = ReturnType<typeof createRooms>;
 
 export function createRooms({ store, relay, log }: RoomsDeps) {
@@ -109,25 +106,41 @@ export function createRooms({ store, relay, log }: RoomsDeps) {
 		return pending;
 	}
 
-	/** Catches the room up with the log, then applies what it read. */
+	/**
+	 * Catches the room up with the log and sends its peers what was new. The log is read with an overlap,
+	 * so most of what comes back is usually known already. Only what changes the document counts towards
+	 * the room's size and is sent on: Yjs reports exactly that as the update of the transaction.
+	 */
 	async function catchUpNow(room: Room): Promise<void> {
 		const result = await store.readSince(room.protocolId, room.watermark);
-		const before = Y.encodeStateVector(room.doc);
-		if (result.kind === "reload") {
-			const loaded = await store.load(room.protocolId);
-			Y.applyUpdate(room.doc, Y.encodeStateAsUpdate(loaded.doc), "catch-up");
-			room.watermark = Math.max(room.watermark, loaded.upToId);
-			room.bytes = Y.encodeStateAsUpdate(room.doc).byteLength;
-		} else {
-			for (const row of result.updates) {
-				Y.applyUpdate(room.doc, row.update, "catch-up");
-				room.bytes += row.update.byteLength;
-				room.watermark = Math.max(room.watermark, row.id);
-			}
+		const { updates, upToId } =
+			result.kind === "reload"
+				? await store.load(room.protocolId).then((loaded) => ({
+						updates: [Y.encodeStateAsUpdate(loaded.doc)],
+						upToId: loaded.upToId,
+					}))
+				: {
+						updates: result.updates.map(({ update }) => update),
+						upToId: result.updates.at(-1)?.id ?? 0,
+					};
+		const news = (update: Uint8Array) => {
+			room.bytes += update.byteLength;
+			broadcast(room, updateFrame(update));
+		};
+		room.doc.on("update", news);
+		try {
+			room.doc.transact(() => {
+				for (const update of updates) {
+					Y.applyUpdate(room.doc, update, "catch-up");
+				}
+			}, "catch-up");
+		} finally {
+			room.doc.off("update", news);
 		}
-		const diff = Y.encodeStateAsUpdate(room.doc, before);
-		if (diff.byteLength > EMPTY_UPDATE_BYTES)
-			broadcast(room, updateFrame(diff));
+		room.watermark = Math.max(room.watermark, upToId);
+		if (result.kind === "reload") {
+			room.bytes = Y.encodeStateAsUpdate(room.doc).byteLength;
+		}
 	}
 
 	/** Catches a room up with the log, one catch-up after the other. */

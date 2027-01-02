@@ -312,9 +312,12 @@ describe("per-locale loading", () => {
 		expect(resolveDefinition(refs.title, "fr-CA", [1, 0])).toEqual([1, "fr"]);
 		expect(resolveDefinition(refs.title, "fr", [0])).toEqual([0, "en"]);
 		expect(resolveDefinition([], "fr", [0])).toBeUndefined();
-		expect(neededLocales(refs, "fr", [1, 0])).toEqual(["en", "fr"]);
-		expect(neededLocales(refs, "de-AT", [1, 0])).toEqual(["de"]);
-		expect(neededLocales({ none: [] }, "de", [0])).toEqual([]);
+		expect(neededLocales(Object.values(refs), "fr", [1, 0])).toEqual([
+			"en",
+			"fr",
+		]);
+		expect(neededLocales(Object.values(refs), "de-AT", [1, 0])).toEqual(["de"]);
+		expect(neededLocales([[]], "de", [0])).toEqual([]);
 	});
 
 	it("uses loaded bodies for definitions without one", () => {
@@ -335,7 +338,7 @@ describe("loadMessages on Node", () => {
 	it("imports the files with the default loader", async () => {
 		const root = { lang: "en", dataset: {} } as unknown as HTMLElement;
 		const url = `data:text/javascript,${encodeURIComponent('export default { "node_data": [[0, "From Node"]] };')}`;
-		await loadMessages({ en: url }, { node_data: [[0, "en"]] }, { root });
+		await loadMessages({ en: url }, [[[0, "en"]]], { root });
 		expect(msg("node_data", [[0, "en"]])({}, { locale: "en" })).toBe(
 			"From Node",
 		);

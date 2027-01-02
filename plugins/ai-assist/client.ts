@@ -1,11 +1,13 @@
 import { defineClient } from "@tingbok/plugin-sdk";
-import AiText from "./AiText.svelte";
-import CheckButton from "./CheckButton.svelte";
-import NoticeWidget from "./NoticeWidget.svelte";
-import Panel from "./Panel.svelte";
-import ServicesAdmin from "./ServicesAdmin.svelte";
-import TypeSettings from "./TypeSettings.svelte";
+import { lazy } from "@tingbok/plugin-sdk/client";
 import { BLOCK_LANG, NOTICE_WIDGET } from "./types.ts";
+
+const AiText = lazy(() => import("./AiText.svelte"));
+const CheckButton = lazy(() => import("./CheckButton.svelte"));
+const NoticeWidget = lazy(() => import("./NoticeWidget.svelte"));
+const Panel = lazy(() => import("./Panel.svelte"));
+const ServicesAdmin = lazy(() => import("./ServicesAdmin.svelte"));
+const TypeSettings = lazy(() => import("./TypeSettings.svelte"));
 
 export default defineClient(({ ui }) => {
 	ui.render(BLOCK_LANG, AiText, { view: AiText });

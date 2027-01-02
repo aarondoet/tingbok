@@ -65,10 +65,6 @@ export const CreateMeetingType = v.object({
 });
 export type CreateMeetingType = v.InferOutput<typeof CreateMeetingType>;
 
-/** The type a form or command acts on. */
-export const MeetingTypeRef = v.object({ id: Id });
-export type MeetingTypeRef = v.InferOutput<typeof MeetingTypeRef>;
-
 /** A group name of an access list: trimmed, not empty, not longer than 200 characters. */
 const GroupName = v.pipe(
 	v.string(),

@@ -1,12 +1,19 @@
 import type { PluginId } from "@tingbok/plugin-sdk";
 import { setContextProvider } from "@tingbok/plugin-sdk/i18n";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-svelte";
 import { expectNoAxeViolations } from "../../tests/helpers/axe.ts";
 import Provide from "../../tests/helpers/plugin-client/Provide.svelte";
 import { forEachPointer } from "../../tests/helpers/pointer.ts";
 import client from "./client.ts";
 import Downloads from "./Downloads.svelte";
+import { loaded } from "../../tests/helpers/plugin-client/lazy.ts";
+
+vi.mock("@tingbok/plugin-sdk/client", async (original) =>
+	(await import("../../tests/helpers/plugin-client/lazy.ts")).recordingLazy(
+		original,
+	),
+);
 
 const ID = "tingbok:office-export" as PluginId;
 const ROOT = "/api/v1/plugins/tingbok/office-export/protocols/bm-1";
@@ -38,11 +45,11 @@ async function links(canReadInternal: boolean) {
 	]);
 }
 
-it("adds the downloads beside those of the app", () => {
+it("adds the downloads beside those of the app", async () => {
 	const added: unknown[][] = [];
 	const ui = { slot: (...args: unknown[]) => added.push(args) };
 	client.setup({ ui } as never);
-	expect(added).toEqual([["protocol.downloads", Downloads]]);
+	expect(await loaded(added)).toEqual([["protocol.downloads", Downloads]]);
 });
 
 it("links to the public version in both formats", async () => {

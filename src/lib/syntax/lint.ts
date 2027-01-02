@@ -59,7 +59,7 @@ import { checkMotion } from "./motion-rules.ts";
 import { nestingViolations } from "./nesting.ts";
 import type { Registration, SyntaxRegistry } from "./registry.ts";
 import { splitStarts } from "./split.ts";
-import { isSuppressionNode, type Loose } from "./suppression.ts";
+import { isSuppressionNode, type Loose } from "./suppression-comment.ts";
 import {
 	applySuppressions,
 	buildRuleIndex,

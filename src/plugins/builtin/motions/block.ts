@@ -3,9 +3,7 @@
  */
 import * as v from "valibot";
 
-/** The block type's name and its alias, as a fence writes them. */
-export const MOTION_LANG = "motion";
-export const DECISION_ALIAS = "decision";
+export { DECISION_ALIAS, MOTION_LANG } from "./lang.ts";
 
 /** A motion's identity as the compile assigns it: `M-<n>`. */
 export const MOTION_ID = /^M-\d+$/;

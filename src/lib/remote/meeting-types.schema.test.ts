@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 import { useLocale } from "../../../tests/helpers/i18n.ts";
 import { m } from "#lib/i18n/generated/messages.js";
 import { Temporal } from "#lib/time/temporal.ts";
+import { MeetingTypeRef } from "./meeting-type-ref.schema.ts";
 import {
 	CreateMeetingType,
-	MeetingTypeRef,
 	SaveAccessLists,
 	SaveMeetingTypeSettings,
 	SaveRules,

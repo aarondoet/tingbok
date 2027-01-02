@@ -26,7 +26,7 @@ import {
 	splitBlockContent,
 } from "./fences.ts";
 import type { Registration } from "./registry.ts";
-import { isSuppressionNode, type Loose } from "./suppression.ts";
+import { isSuppressionNode, type Loose } from "./suppression-comment.ts";
 
 /** The access of a node: public, or internal (readable only with internal access). */
 export type Access = "public" | "internal";

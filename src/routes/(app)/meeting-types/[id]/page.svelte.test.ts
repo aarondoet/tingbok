@@ -2,7 +2,7 @@ import { callPluginAction } from "#lib/remote/plugin-actions.remote.ts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TRIGGER_KINDS } from "#lib/rules/values.ts";
 import { userEvent } from "vitest/browser";
-import { render } from "vitest-browser-svelte";
+import { renderSettled as render } from "../../../../../tests/helpers/render-settled.ts";
 import { expectNoAxeViolationsInBothThemes } from "../../../../../tests/helpers/axe.ts";
 import { useLocale } from "../../../../../tests/helpers/i18n.ts";
 import PropsProbe from "../../../../../tests/helpers/plugin-client/PropsProbe.svelte";
@@ -106,7 +106,7 @@ vi.mock("#lib/remote/plugin-actions.remote.ts", () => ({
 	callPluginAction: vi.fn(async () => ({ text: "What it would send" })),
 }));
 
-vi.mock("#lib/remote/meeting-types.schema.ts", () => ({
+vi.mock("#lib/remote/meeting-type-ref.schema.ts", () => ({
 	MeetingTypeRef: {},
 }));
 

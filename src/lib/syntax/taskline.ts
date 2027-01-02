@@ -37,8 +37,8 @@ import {
 	commentRunStart,
 	insertBeforeComments,
 	lastContent,
-	type Loose,
 } from "./suppression.ts";
+import { type Loose } from "./suppression-comment.ts";
 
 /** One status of the registry: the checkbox character and the identifier it stands for. */
 export interface StatusEntry {

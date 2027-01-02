@@ -469,6 +469,9 @@ jobs:
           name: app-build
           path: build/
           retention-days: 7
+      # The bundle budget: what each page loads before it is interactive (scripts/bundle-budget.ts). On a
+      # build of its own, as the test-only routes change how the code is split into files.
+      - run: npm run size
 
   # ── image: build, then scan and describe the exact image that is published ─
   build-image:

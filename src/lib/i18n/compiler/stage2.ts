@@ -61,7 +61,7 @@ export function sidecars(
 		});
 }
 
-/** The definitions' places of a chunk's keys, as `loadMessages` and the server need them. */
+/** The definitions' places of a chunk's keys, as the server needs them. */
 export function definitionRefs(
 	keys: readonly string[],
 	bodies: ReadonlyMap<string, readonly CompiledDefinition[]>,
@@ -80,7 +80,8 @@ export function definitionRefs(
 
 /**
  * The statement appended to a chunk: loads the chunk's message files before the chunk finishes
- * evaluating, so its components render with their texts. `urls` are relative to the chunk.
+ * evaluating, so its components render with their texts. `urls` are relative to the chunk. The
+ * loader needs to know where messages are defined, not which ones: equal places are given once.
  */
 export function loaderCall(
 	urls: Readonly<Record<string, string>>,
@@ -92,7 +93,10 @@ export function loaderCall(
 				`${JSON.stringify(locale)}: new URL(${JSON.stringify(url)}, import.meta.url).href`,
 		)
 		.join(", ");
-	return `\nawait globalThis[Symbol.for("tingbok.i18n.loadMessages")]({ ${files} }, ${JSON.stringify(refs)});\n`;
+	const places = new Set(
+		Object.values(refs).map((definitions) => JSON.stringify(definitions)),
+	);
+	return `\nawait globalThis[Symbol.for("tingbok.i18n.loadMessages")]({ ${files} }, [${[...places].join(",")}]);\n`;
 }
 
 /** The file in the server output that maps client chunks to their message files. */
@@ -134,25 +138,28 @@ function walk(
 
 export type Edit = { start: number; end: number; text: string };
 
+/** Names the module of each message that the object `m` of an imported module holds. */
+export type MessageModules = (
+	source: string,
+) => ((key: string) => string) | undefined;
+
 /**
  * Rewrites `m.<key>` to a direct import of that key's module, so a message lands in the chunk of
- * the code that uses it instead of one chunk shared by every page. Returns no edits (the module
+ * the code that uses it instead of one chunk shared by every page. `modulesOf` says which imported
+ * modules export an `m` (the core messages, a plugin's `i18n.gen.js`). Returns no edits (the module
  * stays as it is) when the imported `m` is used any other way, for example passed as a whole.
  */
 export function messageImportEdits(
 	program: unknown,
-	generatedDir: string,
+	modulesOf: MessageModules,
 ): Edit[] {
+	let moduleOf: ((key: string) => string) | undefined;
 	let declaration: AstNode | undefined;
 	let local: string | undefined;
 	walk(program, (node) => {
 		if (node.type !== "ImportDeclaration") return;
-		const source = (node.source as { value: unknown }).value;
-		if (
-			typeof source !== "string" ||
-			!source.endsWith("i18n/generated/messages.js")
-		)
-			return;
+		const modules = modulesOf((node.source as { value: string }).value);
+		if (!modules) return;
 		const specifiers = node.specifiers as AstNode[];
 		const m = specifiers.find(
 			(s) =>
@@ -161,10 +168,12 @@ export function messageImportEdits(
 		);
 		if (m && specifiers.length === 1) {
 			declaration = node;
+			moduleOf = modules;
 			local = (m.local as { name: string }).name;
 		}
 	});
-	if (!declaration) return [];
+	if (!declaration || !moduleOf) return [];
+	const toModule = moduleOf;
 
 	const keys = new Set<string>();
 	const edits: Edit[] = [];
@@ -199,10 +208,7 @@ export function messageImportEdits(
 	if (other) return [];
 	const imports = [...keys]
 		.sort()
-		.map(
-			(key) =>
-				`import __i18n_${key} from ${JSON.stringify(`${generatedDir}/m/${key}.js`)};`,
-		)
+		.map((key) => `import __i18n_${key} from ${JSON.stringify(toModule(key))};`)
 		.join("\n");
 	return [
 		{ start: declaration.start, end: declaration.end, text: imports },

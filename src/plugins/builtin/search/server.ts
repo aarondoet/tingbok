@@ -68,6 +68,7 @@ import {
 	searchRebuild,
 	searchSourceKind,
 } from "./schema.ts";
+import { textOf } from "./text.ts";
 import type {
 	SearchExports,
 	SearchQuery,
@@ -263,7 +264,7 @@ export default defineServer({
 			};
 		};
 
-		/** One page of results for whoever the code acts for, with the labels and links that reader gets. */
+		/** One page of results for whoever the code acts for, with the links that reader gets; labels are message keys. */
 		const resultsFor = async (
 			db: PluginDb,
 			wanted: Wanted,
@@ -337,13 +338,16 @@ export default defineServer({
 				)
 				.map((kind) => ({
 					id: kind.id,
-					label: kind.label,
+					label: textOf(kind.label),
 					icon: kind.icon,
 					facets: kind.facets.map((facet) => ({
 						key: facet.key,
-						label: facet.label,
+						label: textOf(facet.label),
 						type: facet.type,
-						options: facet.options ?? [],
+						options: (facet.options ?? []).map(({ value, label }) => ({
+							value,
+							label: textOf(label),
+						})),
 					})),
 				})),
 			types: (await ctx.types.readable({ level: "public" })).map(
@@ -363,7 +367,14 @@ export default defineServer({
 				kinds,
 			);
 			return {
-				rows: results,
+				rows: results.map((row) => ({
+					...row,
+					kindLabel: textOf(row.kindLabel),
+					badges: row.badges.map(({ label, icon }) => ({
+						label: textOf(label),
+						icon,
+					})),
+				})),
 				...page,
 				...(await filtersOf(kinds)),
 			};
@@ -682,7 +693,7 @@ export default defineServer({
 				return {
 					kinds: kinds.map((kind) => ({
 						id: kind.id,
-						label: kind.label,
+						label: textOf(kind.label),
 						entries: Number(
 							counts.find((row) => row.kind === kind.id)?.entries ?? 0,
 						),

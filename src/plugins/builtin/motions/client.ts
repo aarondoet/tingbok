@@ -1,15 +1,17 @@
 import { defineClient } from "@tingbok/plugin-sdk";
-import { DECISION_ALIAS, MOTION_LANG } from "./block.ts";
+import { lazy } from "@tingbok/plugin-sdk/client";
+import { DECISION_ALIAS, MOTION_LANG } from "./lang.ts";
 import { m } from "./i18n.gen.js";
-import MotionCard from "./MotionCard.svelte";
-import MotionCategories from "./MotionCategories.svelte";
-import MotionPage from "./MotionPage.svelte";
-import MotionsPage from "./MotionsPage.svelte";
-import MotionTypeSettings from "./MotionTypeSettings.svelte";
-import MotionView from "./MotionView.svelte";
-import PrintMotion from "./PrintMotion.svelte";
-import SharedMotion from "./SharedMotion.svelte";
-import VoteBar from "./VoteBar.svelte";
+
+const MotionCard = lazy(() => import("./MotionCard.svelte"));
+const MotionCategories = lazy(() => import("./MotionCategories.svelte"));
+const MotionPage = lazy(() => import("./MotionPage.svelte"));
+const MotionsPage = lazy(() => import("./MotionsPage.svelte"));
+const MotionTypeSettings = lazy(() => import("./MotionTypeSettings.svelte"));
+const MotionView = lazy(() => import("./MotionView.svelte"));
+const PrintMotion = lazy(() => import("./PrintMotion.svelte"));
+const SharedMotion = lazy(() => import("./SharedMotion.svelte"));
+const VoteBar = lazy(() => import("./VoteBar.svelte"));
 
 // The pages are served under /x/builtin/motions/…; any segment is a motion's number.
 export default defineClient(({ ui }) => {
