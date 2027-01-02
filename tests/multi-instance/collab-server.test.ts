@@ -21,6 +21,8 @@ import {
 	step1Frame,
 	updateFrame,
 } from "#lib/server/collab/wire.ts";
+import { COLLAB_LIMITS } from "#lib/server/collab/limits.ts";
+import { Temporal } from "#lib/time/temporal.ts";
 import { useTestDatabase } from "../helpers/postgres.ts";
 import {
 	type Instance,
@@ -260,6 +262,45 @@ it("refuses a reader's update with read-only, and keeps the connection open", as
 	const later = await admit(a, protocolId, editor.cookie);
 	await until(() => textOf(later) === "ok");
 }, 30_000);
+
+it("counts a user's messages on both instances against one budget", async () => {
+	const protocolId = await newProtocol();
+	const editors = group("editors");
+	await grant(a, "editorial", [editors]);
+	const editor = await person("Bea Budget", [editors]);
+	const other = await person("Oda Other", [editors]);
+	const onA = await admit(a, protocolId, editor.cookie);
+	const onB = await admit(b, protocolId, editor.cookie);
+	const otherOnA = await admit(a, protocolId, other.cookie);
+	// Once their edits are acknowledged, the frames that the clients sent on connect are counted.
+	await type(onA, "a");
+	await type(onB, "b");
+
+	const { limit, windowSeconds } = COLLAB_LIMITS.userBudget;
+	// The windows are aligned to the clock: begin where this one still has room for the whole test.
+	const window = windowSeconds * 1000;
+	const left = window - (Temporal.Now.instant().epochMilliseconds % window);
+	if (left < 15_000) await new Promise((resolve) => setTimeout(resolve, left));
+	await type(onA, "c");
+	// raw-sql: uses up the budget but for two messages; sending them all would outlast the window.
+	const used = await database.sql`
+		UPDATE rate_limit_bucket SET count = ${limit - 2}
+		WHERE key = (SELECT 'collab-budget:' || id FROM "user" WHERE email = ${editor.email})
+		RETURNING key`;
+	expect(used).toHaveLength(1);
+
+	await type(onA, "d");
+	await type(onB, "e");
+	expect([onA.errors, onB.errors]).toEqual([[], []]);
+	for (const client of [onA, onB]) {
+		client.doc.get("t").insert(0, "x");
+		await until(() => client.errors.length > 0);
+		expect(client.errors).toEqual(["rate-limited"]);
+	}
+	// Somebody else in the same room is not affected.
+	await type(otherOnA, "f");
+	expect(otherOnA.errors).toEqual([]);
+}, 60_000);
 
 it("closes an open connection on the other instance when internal access is revoked", async () => {
 	const protocolId = await newProtocol();
