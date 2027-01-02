@@ -9,13 +9,12 @@
 	import HandleField from "./HandleField.svelte";
 	import { m } from "./i18n.gen.js";
 	import { listOf } from "./page.ts";
-	import { textOf } from "./text.ts";
 
 	const { facet, params }: { facet: FacetDto; params: Record<string, string> } =
 		$props();
 
 	const name = $derived(`facet.${facet.key}`);
-	const label = $derived(textOf(facet.label));
+	const label = $derived(facet.label);
 	const value = $derived(params[name] ?? "");
 	const chosen = $derived(listOf(value));
 	// A link may give both days of a range in one parameter.
@@ -31,7 +30,7 @@
 					value={option.value}
 					checked={chosen.includes(option.value)}
 				>
-					{textOf(option.label)}
+					{option.label}
 				</Checkbox>
 			{/each}
 		</div>

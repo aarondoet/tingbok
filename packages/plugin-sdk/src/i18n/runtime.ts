@@ -293,7 +293,10 @@ export const LOADER = Symbol.for("tingbok.i18n.loadMessages");
 /** Every message created so far, by its key: a stored key (a label kept as text) resolves back to its message. */
 const created = new Map<string, Msg<never, never>>();
 
-/** The message a key names, or `undefined` when no loaded module creates it (a plugin that is not in the build). */
+/**
+ * The message a key names, or `undefined` when no loaded module creates it (a plugin that is not in the build).
+ * Use it on the server: in the browser it finds only the messages that the code of the page uses.
+ */
 export function messageByKey(key: string): Msg<never, never> | undefined {
 	return created.get(key);
 }

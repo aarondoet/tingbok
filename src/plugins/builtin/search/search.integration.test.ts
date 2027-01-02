@@ -30,6 +30,15 @@ vi.mock("./i18n.gen.js", () =>
 	sampleMessages("plugin_builtin_search_", Object.keys(en)),
 );
 
+const PREFIX = "plugin_builtin_search_";
+/** The plugin's own messages have texts; any other key has none, like that of a kind that is gone. */
+vi.mock("@tingbok/plugin-sdk/i18n", async (original) => ({
+	...(await original<object>()),
+	messageByKey: (key: string) =>
+		key.startsWith(PREFIX) ? () => `Text of ${key}` : undefined,
+}));
+const textOf = (name: string) => `Text of ${PREFIX}${name}`;
+
 const SEARCH = "builtin:search" as PluginId;
 const NOTES = "builtin:notes" as PluginId;
 const ADMIN = { kind: "user", id: "u-admin" } as const;
@@ -1166,6 +1175,39 @@ describe("search edge cases", () => {
 			SYSTEM,
 		);
 		expect(Array.isArray(found.rows)).toBe(true);
+	});
+
+	it("answers the page with the texts of the labels, which the browser has not loaded", async () => {
+		const protocolKind = textOf("kind_protocol");
+		const { kinds } = await call<{
+			kinds: {
+				id: string;
+				label: string;
+				facets: { label: string; options: { label: string }[] }[];
+			}[];
+		}>("filters", {}, ANNA);
+		const kind = kinds.find(({ id }) => id === "builtin:search/protocol")!;
+		expect(kind.label).toBe(protocolKind);
+		expect(kind.facets[0]).toMatchObject({
+			label: textOf("facet_status"),
+			options: expect.arrayContaining([
+				{ value: "planned", label: textOf("status_planned") },
+			]),
+		});
+		const found = await call<{ rows: { kindLabel: string }[] }>(
+			"query",
+			{ kind: "builtin:search/protocol", q: "" },
+			SYSTEM,
+		);
+		expect(new Set(found.rows.map((row) => row.kindLabel))).toEqual(
+			new Set([protocolKind]),
+		);
+		const index = await call<{ kinds: { label: string }[] }>(
+			"overview",
+			{},
+			ADMIN,
+		);
+		expect(index.kinds.map(({ label }) => label)).toContain(protocolKind);
 	});
 
 	it("labels an entry whose kind is no longer registered by the kind's id", async () => {

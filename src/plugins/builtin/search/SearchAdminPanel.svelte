@@ -19,7 +19,6 @@
 	} from "@tingbok/plugin-sdk/ui";
 	import { onMount } from "svelte";
 	import { m } from "./i18n.gen.js";
-	import { textOf } from "./text.ts";
 
 	const actions = usePluginActions("builtin:search");
 	type Overview = Awaited<ReturnType<typeof actions.overview>>;
@@ -86,7 +85,7 @@
 			<TableBody>
 				{#each overview.kinds as kind (kind.id)}
 					<TableRow>
-						<TableCell>{textOf(kind.label)}</TableCell>
+						<TableCell>{kind.label}</TableCell>
 						<TableCell>{kind.entries}</TableCell>
 					</TableRow>
 				{/each}

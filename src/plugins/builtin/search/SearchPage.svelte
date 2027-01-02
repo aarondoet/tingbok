@@ -20,7 +20,6 @@
 	import { m } from "./i18n.gen.js";
 	import { type SearchPageData, listOf, pageHref } from "./page.ts";
 	import ResultList from "./ResultList.svelte";
-	import { textOf } from "./text.ts";
 
 	const { data }: { data: SearchPageData } = $props();
 
@@ -51,8 +50,8 @@
 	/** A kind's name, with the number of its results when there was a search. */
 	const kindLabel = ({ id, label }: { id: string; label: string }): string =>
 		results === undefined
-			? textOf(label)
-			: m.kind_count({ kind: textOf(label), count: results.counts[id] ?? 0 });
+			? label
+			: m.kind_count({ kind: label, count: results.counts[id] ?? 0 });
 </script>
 
 <div class="space-y-4">
@@ -117,7 +116,7 @@
 		{#if only !== undefined && only.facets.length > 0}
 			<fieldset class="space-y-2">
 				<legend class="text-sm font-medium">
-					{m.facets_label({ kind: textOf(only.label) })}
+					{m.facets_label({ kind: only.label })}
 				</legend>
 				<div class="flex flex-wrap items-end gap-3">
 					{#each only.facets as facet (`${only.id} ${facet.key}`)}
