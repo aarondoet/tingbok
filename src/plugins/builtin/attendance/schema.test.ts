@@ -1,6 +1,7 @@
 import { getTableConfig } from "drizzle-orm/pg-core";
 import { describe, expect, it, vi } from "vitest";
-import { attendance, attendeeEntry, CLOCK_TIME, PERSON_ID } from "./schema.ts";
+import { attendeeEntry, CLOCK_TIME, PERSON_ID } from "./entry.ts";
+import { attendance } from "./schema.ts";
 import * as v from "valibot";
 
 vi.mock("./i18n.gen.js", () => ({

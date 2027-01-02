@@ -1,9 +1,13 @@
 import { defineClient } from "@tingbok/plugin-sdk";
-import ApprovalPanel from "./ApprovalPanel.svelte";
-import MeetingBlock from "./MeetingBlock.svelte";
-import NextMeetingCard from "./NextMeetingCard.svelte";
-import TypeSettings from "./TypeSettings.svelte";
-import UpcomingMeetingsWidget from "./UpcomingMeetingsWidget.svelte";
+import { lazy } from "@tingbok/plugin-sdk/client";
+
+const ApprovalPanel = lazy(() => import("./ApprovalPanel.svelte"));
+const MeetingBlock = lazy(() => import("./MeetingBlock.svelte"));
+const NextMeetingCard = lazy(() => import("./NextMeetingCard.svelte"));
+const TypeSettings = lazy(() => import("./TypeSettings.svelte"));
+const UpcomingMeetingsWidget = lazy(
+	() => import("./UpcomingMeetingsWidget.svelte"),
+);
 
 // The `meeting` block is drawn in the text and in its previews; the "Next meeting" card sits in the sidebar of
 // every protocol, after the attendance panel; the approval panel sits below the read-only view of a published one.

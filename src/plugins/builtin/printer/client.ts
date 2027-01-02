@@ -1,8 +1,10 @@
 import { defineClient } from "@tingbok/plugin-sdk";
-import JobsPage from "./JobsPage.svelte";
+import { lazy } from "@tingbok/plugin-sdk/client";
 import { m } from "./i18n.gen.js";
-import PrintButton from "./PrintButton.svelte";
-import PrinterAdmin from "./PrinterAdmin.svelte";
+
+const JobsPage = lazy(() => import("./JobsPage.svelte"));
+const PrintButton = lazy(() => import("./PrintButton.svelte"));
+const PrinterAdmin = lazy(() => import("./PrinterAdmin.svelte"));
 
 // The button sits in every protocol's toolbar; the jobs page is served under /x/builtin/printer/jobs and its
 // navigation link shows while the user may print (the server answers `jobs`).

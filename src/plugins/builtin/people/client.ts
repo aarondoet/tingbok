@@ -1,12 +1,14 @@
 import { defineClient } from "@tingbok/plugin-sdk";
-import GroupPicker from "./GroupPicker.svelte";
-import GroupSettingWidget from "./GroupSettingWidget.svelte";
-import GroupsPage from "./GroupsPage.svelte";
+import { lazy } from "@tingbok/plugin-sdk/client";
 import { m } from "./i18n.gen.js";
-import PeoplePage from "./PeoplePage.svelte";
-import PersonChip from "./PersonChip.svelte";
-import PersonPicker from "./PersonPicker.svelte";
-import SearchHandleField from "./SearchHandleField.svelte";
+
+const GroupPicker = lazy(() => import("./GroupPicker.svelte"));
+const GroupSettingWidget = lazy(() => import("./GroupSettingWidget.svelte"));
+const GroupsPage = lazy(() => import("./GroupsPage.svelte"));
+const PeoplePage = lazy(() => import("./PeoplePage.svelte"));
+const PersonChip = lazy(() => import("./PersonChip.svelte"));
+const PersonPicker = lazy(() => import("./PersonPicker.svelte"));
+const SearchHandleField = lazy(() => import("./SearchHandleField.svelte"));
 
 // The pages are served under /x/builtin/people/…; both need `builtin:people.manage` on the server.
 export default defineClient(({ ui }) => {

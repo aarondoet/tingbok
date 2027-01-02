@@ -1,8 +1,10 @@
 import { defineClient } from "@tingbok/plugin-sdk";
-import ChannelWidget from "./ChannelWidget.svelte";
-import ChatAdmin from "./ChatAdmin.svelte";
-import TypeSettings from "./TypeSettings.svelte";
+import { lazy } from "@tingbok/plugin-sdk/client";
 import { CHANNEL_WIDGET } from "./types.ts";
+
+const ChannelWidget = lazy(() => import("./ChannelWidget.svelte"));
+const ChatAdmin = lazy(() => import("./ChatAdmin.svelte"));
+const TypeSettings = lazy(() => import("./TypeSettings.svelte"));
 
 export default defineClient(({ ui }) => {
 	ui.settingsPanel("admin", ChatAdmin);

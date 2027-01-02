@@ -1,8 +1,10 @@
 import { defineClient } from "@tingbok/plugin-sdk";
+import { lazy } from "@tingbok/plugin-sdk/client";
 import { m } from "./i18n.gen.js";
-import JoinPage from "./JoinPage.svelte";
-import RoomPanel from "./RoomPanel.svelte";
-import TypeSettings from "./TypeSettings.svelte";
+
+const JoinPage = lazy(() => import("./JoinPage.svelte"));
+const RoomPanel = lazy(() => import("./RoomPanel.svelte"));
+const TypeSettings = lazy(() => import("./TypeSettings.svelte"));
 
 export default defineClient(({ ui }) => {
 	ui.route("/join", JoinPage, { title: m.heading });

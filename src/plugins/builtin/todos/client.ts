@@ -1,19 +1,21 @@
 import { defineClient } from "@tingbok/plugin-sdk";
-import AllTodosPage from "./AllTodosPage.svelte";
-import { TODO_LANG } from "./block.ts";
+import { lazy } from "@tingbok/plugin-sdk/client";
+import { TODO_LANG } from "./lang.ts";
 import { m } from "./i18n.gen.js";
-import MyTodosPage from "./MyTodosPage.svelte";
-import ProtocolTodos from "./ProtocolTodos.svelte";
-import ReminderField from "./ReminderField.svelte";
-import SharedTodo from "./SharedTodo.svelte";
-import SharedTodos from "./SharedTodos.svelte";
-import TodoAdminSettings from "./TodoAdminSettings.svelte";
-import TodoPage from "./TodoPage.svelte";
-import TodosBlock from "./TodosBlock.svelte";
-import TodosView from "./TodosView.svelte";
-import TodoSettings from "./TodoSettings.svelte";
-import TodosWidget from "./TodosWidget.svelte";
-import TypeSettings from "./TypeSettings.svelte";
+
+const AllTodosPage = lazy(() => import("./AllTodosPage.svelte"));
+const MyTodosPage = lazy(() => import("./MyTodosPage.svelte"));
+const ProtocolTodos = lazy(() => import("./ProtocolTodos.svelte"));
+const ReminderField = lazy(() => import("./ReminderField.svelte"));
+const SharedTodo = lazy(() => import("./SharedTodo.svelte"));
+const SharedTodos = lazy(() => import("./SharedTodos.svelte"));
+const TodoAdminSettings = lazy(() => import("./TodoAdminSettings.svelte"));
+const TodoPage = lazy(() => import("./TodoPage.svelte"));
+const TodosBlock = lazy(() => import("./TodosBlock.svelte"));
+const TodosView = lazy(() => import("./TodosView.svelte"));
+const TodoSettings = lazy(() => import("./TodoSettings.svelte"));
+const TodosWidget = lazy(() => import("./TodosWidget.svelte"));
+const TypeSettings = lazy(() => import("./TypeSettings.svelte"));
 
 // The pages are served under /x/builtin/todos/…; `all` is a page of its own, any other segment a todo's number.
 export default defineClient(({ ui }) => {

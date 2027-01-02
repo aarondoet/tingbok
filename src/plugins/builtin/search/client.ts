@@ -1,10 +1,12 @@
 import { defineClient } from "@tingbok/plugin-sdk";
+import { lazy } from "@tingbok/plugin-sdk/client";
 import { m } from "./i18n.gen.js";
-import PublicSearchField from "./PublicSearchField.svelte";
-import SearchAdminPanel from "./SearchAdminPanel.svelte";
-import SearchField from "./SearchField.svelte";
-import SearchPage from "./SearchPage.svelte";
-import TypeSettings from "./TypeSettings.svelte";
+
+const PublicSearchField = lazy(() => import("./PublicSearchField.svelte"));
+const SearchAdminPanel = lazy(() => import("./SearchAdminPanel.svelte"));
+const SearchField = lazy(() => import("./SearchField.svelte"));
+const SearchPage = lazy(() => import("./SearchPage.svelte"));
+const TypeSettings = lazy(() => import("./TypeSettings.svelte"));
 
 // The search page under /x/builtin/search (signed in) and /p/x/builtin/search (public, when anonymous search is on).
 export default defineClient(({ ui }) => {

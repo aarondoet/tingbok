@@ -1,10 +1,12 @@
 import { defineClient } from "@tingbok/plugin-sdk";
+import { lazy } from "@tingbok/plugin-sdk/client";
 import { m } from "./i18n.gen.js";
 import { forgetBallot } from "./papers.ts";
-import VoteBox from "./VoteBox.svelte";
-import VoteOnMotion from "./VoteOnMotion.svelte";
-import VotesPage from "./VotesPage.svelte";
-import VotesPanel from "./VotesPanel.svelte";
+
+const VoteBox = lazy(() => import("./VoteBox.svelte"));
+const VoteOnMotion = lazy(() => import("./VoteOnMotion.svelte"));
+const VotesPage = lazy(() => import("./VotesPage.svelte"));
+const VotesPanel = lazy(() => import("./VotesPanel.svelte"));
 
 export default defineClient(({ ui }) => {
 	ui.route("/votes", VotesPage, { title: m.heading });
