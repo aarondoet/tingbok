@@ -19,7 +19,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import { runnerImport } from "vite";
+import { type Plugin, runnerImport } from "vite";
 import { plugins } from "../plugins.config.ts";
 import {
 	type ApiSnapshot,
@@ -53,6 +53,17 @@ import {
 
 /** The options of the module runner the build uses. */
 type RunnerOptions = NonNullable<Parameters<typeof runnerImport>[1]>;
+
+/**
+ * Empty components in place of the `.svelte` files that a server entry reaches, for example through
+ * `@tingbok/plugin-sdk/i18n`. Nothing is rendered here, so they need not be compiled.
+ */
+const componentStandIns = (): Plugin => ({
+	name: "tingbok:component-stand-ins",
+	enforce: "pre",
+	load: (id) =>
+		id.endsWith(".svelte") ? "export default () => {};" : undefined,
+});
 
 /** The default export of a module, evaluated through the module runner. */
 async function defaultExport<T>(
@@ -183,7 +194,7 @@ export async function runPluginChecks({
 		root,
 		configFile: false as const,
 		logLevel: "silent" as const,
-		plugins: [messageResolver(() => root)],
+		plugins: [componentStandIns(), messageResolver(() => root)],
 	};
 	const programOver = (over: readonly PluginFolder[], old?: ts.Program) =>
 		ts.createProgram(

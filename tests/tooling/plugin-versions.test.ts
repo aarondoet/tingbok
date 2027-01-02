@@ -80,6 +80,12 @@ beforeAll(() => {
 			recursive: true,
 		},
 	);
+	// Server code may use message functions, whose module also has a Svelte component.
+	const server = join(root, PLUGIN, "server.ts");
+	writeFileSync(
+		server,
+		`import { messageByKey } from "@tingbok/plugin-sdk/i18n";\n${readFileSync(server, "utf8")}\nexport const title = () => messageByKey("title");\n`,
+	);
 	// The plugin's messages compile into the core catalogue, which the temporary repository lacks: a
 	// message is a function carrying its key, which is all the manifest and the snapshot need.
 	const generated = join(root, "src/lib/i18n/generated/m");
