@@ -24,7 +24,6 @@
 	import { m } from "#lib/i18n/generated/messages.js";
 	import { resolve } from "$app/paths";
 	import { namerOf } from "#lib/remote/field-names.ts";
-	import AgendaEditor from "#lib/components/AgendaEditor.svelte";
 	import { namedLanguages } from "#lib/i18n/language-names.ts";
 	import { lazy, Slot } from "@tingbok/plugin-sdk/client";
 	import { createSectionSaves } from "#lib/meeting-types/section-saves.ts";
@@ -48,6 +47,9 @@
 	let { data }: PageProps = $props();
 
 	// The long parts of the form are loaded after the page itself.
+	const AgendaEditor = lazy(
+		() => import("#lib/components/AgendaEditor.svelte"),
+	);
 	const FieldsEditor = lazy(
 		() => import("#lib/components/FieldsEditor.svelte"),
 	);
