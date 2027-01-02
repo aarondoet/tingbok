@@ -5,12 +5,16 @@
 -->
 <script lang="ts">
 	import { getContext, onMount, type Snippet } from "svelte";
-	import { RUNTIME_CONTEXT, Slot } from "@tingbok/plugin-sdk/client";
-	import { P, SettingsForm } from "@tingbok/plugin-sdk/ui";
+	import { lazy, RUNTIME_CONTEXT, Slot } from "@tingbok/plugin-sdk/client";
+	import { P } from "@tingbok/plugin-sdk/ui";
 	import type { Field as SettingField } from "@tingbok/plugin-sdk/runtime";
 	import { m } from "#lib/i18n/generated/messages.js";
 	import type { ClientRuntime } from "#lib/plugin-runtime/client/runtime.ts";
 	import type { LanguageChoice } from "#lib/components/FieldsEditor.svelte";
+
+	const SettingsForm = lazy(
+		() => import("#lib/components/on-demand/settings-form.ts"),
+	);
 
 	type Props = {
 		/** The name of the hidden field that carries the settings, as the form posts it. */

@@ -16,7 +16,6 @@
 		Heading,
 		Li,
 		P,
-		SettingsForm,
 		Table,
 		TableBody,
 		TableCaption,
@@ -27,7 +26,7 @@
 		Ul,
 	} from "@tingbok/plugin-sdk/ui";
 	import HelpLink from "#lib/docs/HelpLink.svelte";
-	import { RUNTIME_CONTEXT, Slot } from "@tingbok/plugin-sdk/client";
+	import { lazy, RUNTIME_CONTEXT, Slot } from "@tingbok/plugin-sdk/client";
 	import { namedLanguages } from "#lib/i18n/language-names.ts";
 	import { getContext, onMount } from "svelte";
 	import type { ClientRuntime } from "#lib/plugin-runtime/client/runtime.ts";
@@ -47,6 +46,10 @@
 
 	// Custom controls of settings fields (`widget`) come from the plugins' client entries.
 	const runtime = getContext<ClientRuntime | undefined>(RUNTIME_CONTEXT);
+
+	const SettingsForm = lazy(
+		() => import("#lib/components/on-demand/settings-form.ts"),
+	);
 
 	// The settings form needs JavaScript: it stays hidden until the page has mounted in the browser, so
 	// without JavaScript only the notice is shown.

@@ -10,7 +10,6 @@
 		A,
 		Button,
 		Checkbox,
-		Combobox,
 		ConfirmDialog,
 		Code,
 		Field,
@@ -19,19 +18,15 @@
 		Input,
 		P,
 		Radio,
-		RecurrenceBuilder,
 		Select,
-		TimePicker,
 	} from "@tingbok/plugin-sdk/ui";
 	import HelpLink from "#lib/docs/HelpLink.svelte";
 	import { m } from "#lib/i18n/generated/messages.js";
 	import { resolve } from "$app/paths";
 	import { namerOf } from "#lib/remote/field-names.ts";
 	import AgendaEditor from "#lib/components/AgendaEditor.svelte";
-	import FieldsEditor from "#lib/components/FieldsEditor.svelte";
 	import { namedLanguages } from "#lib/i18n/language-names.ts";
-	import RulesEditor from "#lib/components/RulesEditor.svelte";
-	import { Slot } from "@tingbok/plugin-sdk/client";
+	import { lazy, Slot } from "@tingbok/plugin-sdk/client";
 	import { createSectionSaves } from "#lib/meeting-types/section-saves.ts";
 	import {
 		remove,
@@ -39,7 +34,7 @@
 		saveRules,
 		saveSettings,
 	} from "#lib/remote/meeting-types.remote.ts";
-	import { MeetingTypeRef } from "#lib/remote/meeting-types.schema.ts";
+	import { MeetingTypeRef } from "#lib/remote/meeting-type-ref.schema.ts";
 	import {
 		ACCESS_LEVELS,
 		type AccessLevelName,
@@ -51,6 +46,20 @@
 	import type { PageProps } from "./$types";
 
 	let { data }: PageProps = $props();
+
+	// The long parts of the form are loaded after the page itself.
+	const FieldsEditor = lazy(
+		() => import("#lib/components/FieldsEditor.svelte"),
+	);
+	const Combobox = lazy(() => import("#lib/components/on-demand/combobox.ts"));
+	const TimePicker = lazy(
+		() => import("#lib/components/on-demand/time-picker.ts"),
+	);
+	const RulesEditor = lazy(() => import("#lib/components/RulesEditor.svelte"));
+	// It brings the recurrence library, which no other part of the page needs.
+	const RecurrenceBuilder = lazy(
+		() => import("#lib/components/on-demand/recurrence-builder.ts"),
+	);
 
 	const { fields } = saveSettings;
 	const rulesFields = saveRules.fields;

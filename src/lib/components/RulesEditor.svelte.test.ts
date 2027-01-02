@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { render } from "vitest-browser-svelte";
+import { renderSettled as render } from "../../../tests/helpers/render-settled.ts";
 import { expectNoAxeViolationsInBothThemes } from "../../../tests/helpers/axe.ts";
 import { forEachPointer } from "../../../tests/helpers/pointer.ts";
 import { useLocale } from "../../../tests/helpers/i18n.ts";
