@@ -21,7 +21,11 @@ const folders = testedPlugins(import.meta.dirname);
 const inPlugins = (pattern: string) =>
 	folders.map((folder) => `${folder}/${pattern}`);
 
-const COMPONENT = inPlugins("**/*.svelte.test.ts");
+const COMPONENT = [
+	...inPlugins("**/*.svelte.test.ts"),
+	// What all official plugins have in common.
+	"tests/official/**/*.svelte.test.ts",
+];
 const INTEGRATION = inPlugins("**/*.integration.test.ts");
 const MULTI_INSTANCE = inPlugins("tests/multi-instance/**/*.test.ts");
 const E2E = inPlugins("tests/e2e/**");
