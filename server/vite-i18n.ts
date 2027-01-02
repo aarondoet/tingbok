@@ -16,6 +16,7 @@ import {
 	messageSources,
 	pluginEntries,
 } from "../src/lib/plugin-runtime/build/sources.ts";
+import { pluginMessagePrefix } from "../packages/plugin-sdk/src/tooling/i18n.ts";
 import { localPluginFolders } from "./plugin-local.ts";
 import {
 	definitionRefs,
@@ -51,6 +52,8 @@ export function i18n(
 	const manifest: SidecarManifest = {};
 	/** Plugin sources and test-only fixtures, after core (set when Vite's config is read). */
 	let extraSources: SourceDirs[] = [];
+	/** The prefix of each plugin's keys, by the path of its `i18n.gen.js`. */
+	let pluginPrefixes = new Map<string, string>();
 	/** Catalogue folders whose changes recompile the messages. */
 	let catalogueDirs: string[] = [];
 
@@ -79,10 +82,17 @@ export function i18n(
 			root = resolve(config.root ?? process.cwd());
 			command = viteEnv.command;
 			const local = await localPluginFolders(root);
-			extraSources = messageSources(
-				loadPluginFolders(root, pluginEntries([...configured, ...local], env)),
-				env,
+			const folders = loadPluginFolders(
+				root,
+				pluginEntries([...configured, ...local], env),
 			);
+			pluginPrefixes = new Map(
+				folders.map(({ dir, id }) => [
+					join(dir, "i18n.gen.js"),
+					pluginMessagePrefix(id),
+				]),
+			);
+			extraSources = messageSources(folders, env);
 			catalogueDirs = [
 				...CORE_MESSAGE_DIRS.map((dir) => join(root, dir)),
 				...extraSources.flatMap((source) =>
@@ -180,8 +190,15 @@ export function i18n(
 		transform(code, id) {
 			if (!clientBuild(this.environment)) return;
 			if (id.startsWith(generatedDir())) return;
-			if (!code.includes("i18n/generated/messages.js")) return;
-			const edits = messageImportEdits(this.parse(code), generatedDir());
+			if (!/i18n\/generated\/messages\.js|i18n\.gen\.js/.test(code)) return;
+			const edits = messageImportEdits(this.parse(code), (source) => {
+				if (source.endsWith("i18n/generated/messages.js"))
+					return (key) => `${generatedDir()}/m/${key}.js`;
+				const prefix = pluginPrefixes.get(resolve(dirname(id), source));
+				return prefix === undefined
+					? undefined
+					: (key) => `${generatedDir()}/m/${prefix}${key}.js`;
+			});
 			if (edits.length === 0) return;
 			const output = new MagicString(code);
 			for (const { start, end, text } of edits) {

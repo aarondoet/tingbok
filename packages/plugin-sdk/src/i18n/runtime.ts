@@ -243,14 +243,14 @@ export function registerMessages(
 	loadedVersion++;
 }
 
-/** The locales a set of keys resolves to for a locale and the active sources. */
+/** The locales that messages defined in `places` resolve to for a locale and the active sources. */
 export function neededLocales(
-	keys: Readonly<Record<string, readonly DefinitionRef[]>>,
+	places: readonly (readonly DefinitionRef[])[],
 	locale: string,
 	sources: readonly number[],
 ): string[] {
 	const locales = new Set<string>();
-	for (const definitions of Object.values(keys)) {
+	for (const definitions of places) {
 		const found = resolveDefinition(definitions, locale, sources);
 		if (found) locales.add(found[1]);
 	}
@@ -260,11 +260,12 @@ export function neededLocales(
 /**
  * Loads the message files a chunk needs (stage 2; the build appends a call to every client chunk
  * that contains messages). The locale and the active sources come from the page's `<html>`,
- * written by the server.
+ * written by the server. `places` says where the chunk's messages are defined, each place once: most
+ * messages of a chunk share theirs, and every chunk carries the list.
  */
 export async function loadMessages(
 	files: Readonly<Record<string, string>>,
-	keys: Readonly<Record<string, readonly DefinitionRef[]>>,
+	places: readonly (readonly DefinitionRef[])[],
 	{
 		root = document.documentElement,
 		load = (url: string) => import(/* @vite-ignore */ url),
@@ -276,7 +277,7 @@ export async function loadMessages(
 	} = {},
 ): Promise<void> {
 	const sources = (root.dataset.i18nSources ?? "0").split(",").map(Number);
-	const locales = neededLocales(keys, root.lang, sources);
+	const locales = neededLocales(places, root.lang, sources);
 	const modules = await Promise.all(
 		locales.map((locale) => load(files[locale]!)),
 	);

@@ -102,7 +102,7 @@ export function addSidecarPreloads(
 		const prefix = href.slice(0, at);
 		return (
 			tag +
-			neededLocales(entry.keys, locale, sources)
+			neededLocales(Object.values(entry.keys), locale, sources)
 				.map(
 					(l) => `<link rel="modulepreload" href="${prefix}${entry.files[l]}">`,
 				)

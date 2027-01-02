@@ -29,7 +29,7 @@ describe("loadMessages in the browser", () => {
 		const loaded: string[] = [];
 		await loadMessages(
 			{ de: "/x.de.js", en: "/x.en.js", fr: "/x.fr.js" },
-			{ lazy_hint: refs.hint, lazy_label: refs.title },
+			[refs.hint, refs.title],
 			{
 				root,
 				load: async (url) => {
@@ -60,7 +60,7 @@ describe("loadMessages in the browser", () => {
 		const root = document.createElement("html");
 		root.lang = "en";
 		const url = `data:text/javascript,${encodeURIComponent('export default { "lazy_data": [[0, "From data"]] };')}`;
-		await loadMessages({ en: url }, { lazy_data: [[0, "en"]] }, { root });
+		await loadMessages({ en: url }, [[[0, "en"]]], { root });
 		expect(msg("lazy_data", [[0, "en"]])({}, { locale: "en" })).toBe(
 			"From data",
 		);

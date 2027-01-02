@@ -95,6 +95,14 @@ describe("sidecars", () => {
 });
 
 describe("definitionRefs and loaderCall", () => {
+	it("names a place that several messages share once", () => {
+		const call = loaderCall(
+			{ en: "x" },
+			{ a: [[0, "en"]], b: [[0, "en"]], c: [[1, "en"]] },
+		);
+		expect(call).toContain('}, [[[0,"en"]],[[1,"en"]]]);');
+	});
+
 	it("describe the chunk's keys and load its files relative to the chunk", () => {
 		const refs = definitionRefs(["hello", "missing"], bodies);
 		expect(refs).toEqual({
@@ -106,14 +114,21 @@ describe("definitionRefs and loaderCall", () => {
 			missing: [],
 		});
 		expect(loaderCall({ en: "../i18n/x.en.js" }, refs)).toBe(
-			'\nawait globalThis[Symbol.for("tingbok.i18n.loadMessages")]({ "en": new URL("../i18n/x.en.js", import.meta.url).href }, {"hello":[[0,"de"],[0,"en"],[1,"fr"]],"missing":[]});\n',
+			'\nawait globalThis[Symbol.for("tingbok.i18n.loadMessages")]({ "en": new URL("../i18n/x.en.js", import.meta.url).href }, [[[0,"de"],[0,"en"],[1,"fr"]],[]]);\n',
 		);
 	});
 });
 
 describe("messageImportEdits", () => {
+	const modulesOf = (source: string) => {
+		if (source.endsWith("i18n/generated/messages.js"))
+			return (key: string) => `/gen/m/${key}.js`;
+		if (source === "./i18n.gen.js")
+			return (key: string) => `/gen/m/plugin_acme_box_${key}.js`;
+		return undefined;
+	};
 	const apply = (code: string) => {
-		const edits = messageImportEdits(parseAst(code), "/gen");
+		const edits = messageImportEdits(parseAst(code), modulesOf);
 		let out = code;
 		for (const { start, end, text } of [...edits].sort(
 			(a, b) => b.start - a.start,
@@ -139,6 +154,14 @@ describe("messageImportEdits", () => {
 				'import { m as t } from "../i18n/generated/messages.js";\nt.save();',
 			),
 		).toBe('import __i18n_save from "/gen/m/save.js";\n__i18n_save();');
+	});
+
+	it("imports the messages of a plugin from the modules of its own keys", () => {
+		expect(
+			apply('import { m } from "./i18n.gen.js";\nexport const a = m.title;'),
+		).toBe(
+			'import __i18n_title from "/gen/m/plugin_acme_box_title.js";\nexport const a = __i18n_title;',
+		);
 	});
 
 	it("leaves modules alone that use m any other way or import nothing from it", () => {
