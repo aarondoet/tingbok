@@ -7,7 +7,8 @@
  */
 import postgres, { type Sql } from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
-import type { ClientEntry, ServerEntry } from "../plugin/define.ts";
+import type { ClientEntry } from "../plugin/define-client.ts";
+import type { ServerEntry } from "../plugin/define.ts";
 import type { IdentityAssign } from "../syntax/types.ts";
 import type {
 	ActionDeclarations,

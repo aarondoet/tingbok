@@ -6,7 +6,8 @@ import type { AccessChecker } from "../syntax/types.ts";
 import type { OutboundPolicy } from "../outbound/policy.ts";
 import { outboundAllowList } from "../outbound/allow-list.ts";
 import type { ServerEntry } from "./define.ts";
-import { defineClient, defineServer } from "./define.ts";
+import { defineClient } from "./define-client.ts";
+import { defineServer } from "./define.ts";
 
 describe("defineServer and defineClient", () => {
 	it("wrap the setup function and tag the entry", async () => {

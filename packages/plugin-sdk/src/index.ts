@@ -12,14 +12,9 @@
  */
 export type * from "./editor/types.ts";
 export type * from "./plugin/context.ts";
-export {
-	defineClient,
-	defineServer,
-	definePlugin,
-	type PageLoads,
-} from "./plugin/define.ts";
+export { type ClientEntry, defineClient } from "./plugin/define-client.ts";
+export { defineServer, definePlugin, type PageLoads } from "./plugin/define.ts";
 export type {
-	ClientEntry,
 	NoActions,
 	PluginEnvDeclaration,
 	ServerEntry,
