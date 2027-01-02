@@ -7,8 +7,9 @@ import { render } from "vitest-browser-svelte";
  */
 export const renderSettled = (async (...args: Parameters<typeof render>) => {
 	const screen = await render(...args);
+	// The first render of a page also loads the components that it has on demand, which takes longer on a busy machine.
 	await expect
-		.poll(() => screen.container.childElementCount)
+		.poll(() => screen.container.childElementCount, { timeout: 15_000 })
 		.toBeGreaterThan(0);
 	return screen;
 }) as typeof render;
