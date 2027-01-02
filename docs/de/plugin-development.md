@@ -883,7 +883,7 @@ export default defineClient(({ ui }) => {
 
 - **Verwende es für jede Komponente, die du registrierst**: Seiten, Slots, Widgets, Ansichten, Ersetzungen und Einstellungen. Sie nimmt dieselben Props und Bindungen wie die Komponente selbst, und auch der Server gibt sie aus; eine Seite funktioniert also weiterhin ohne JavaScript.
 - **Halte `client.ts` klein.** Was es selbst importiert, liegt auf jeder Seite. Lege Namen und kleine Funktionen, die es mit einer Komponente teilt, in eine eigene Datei, getrennt von Prüfschemas und großen Bibliotheken.
-- **Warte in einem Komponententest** auf den Inhalt (`await expect.element(…)`), statt die Seite gleich nach `render` zu lesen.
+- **Warte in einem Komponententest** auf den Inhalt (`await expect.element(…)`), statt die Seite gleich nach `render` zu lesen. Die Komponenten müssen wie in der App übersetzt werden: `svelte({ compilerOptions: { experimental: { async: true } } })` in deiner `vitest.config.ts`, wie in der Vorlage.
 - **`bind:this` erreicht die Komponente** hinter `lazy` nicht.
 
 ## Slots

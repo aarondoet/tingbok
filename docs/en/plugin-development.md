@@ -883,7 +883,7 @@ export default defineClient(({ ui }) => {
 
 - **Use it for every component that you register**: pages, slots, widgets, views, overrides and settings. It takes the same props and bindings as the component itself, and the server renders it too, so a page still works without JavaScript.
 - **Keep `client.ts` small.** What it imports itself is on every page. Put names and small functions that it shares with a component into a file of their own, away from validation schemas and large libraries.
-- **In a component test**, wait for the content (`await expect.element(…)`) instead of reading the page right after `render`.
+- **In a component test**, wait for the content (`await expect.element(…)`) instead of reading the page right after `render`. The components must be compiled as in the app: `svelte({ compilerOptions: { experimental: { async: true } } })` in your `vitest.config.ts`, as in the template.
 - **`bind:this` does not reach the component** behind `lazy`.
 
 ## Slots
